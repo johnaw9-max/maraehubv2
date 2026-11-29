@@ -553,7 +553,7 @@ export default function CalendarView({ isTrustee }) {
           <div className="panel" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: showMonthList ? 10 : 0 }}>
               <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 15, fontWeight: 600, color: 'var(--text1)' }}>
-                {showMaint ? 'Maintenance due' : 'Scheduled'} in {MONTHS[month]} {year}
+                {showMaint ? 'Maintenance due' : 'On the calendar'} in {MONTHS[month]} {year}
               </div>
               <button onClick={() => setShowMonthList(v => !v)} style={{ fontSize: 14, background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 11px', cursor: 'pointer', color: 'var(--text2)' }}>
                 {showMonthList ? 'Hide list' : 'Show list'}
@@ -561,7 +561,7 @@ export default function CalendarView({ isTrustee }) {
             </div>
             {MONTH_MAINT_ON && showMonthList && (
               <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-                {[['scheduled', 'Scheduled'], ['maintenance', 'Maintenance due']].map(([k, l]) => (
+                {[['scheduled', 'On the calendar'], ['maintenance', 'Maintenance due']].map(([k, l]) => (
                   <button key={k} onClick={() => setListMode(k)} style={{ fontSize: 14, borderRadius: 6, padding: '4px 11px', cursor: 'pointer', border: '1px solid var(--border)', background: listMode === k ? 'var(--text1)' : 'none', color: listMode === k ? '#fff' : 'var(--text2)' }}>{l}</button>
                 ))}
               </div>
