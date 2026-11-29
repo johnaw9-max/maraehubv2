@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 
+// Help for features that are switched on per marae only appears where the feature is on.
+const EVENTS_HELP_ON = process.env.REACT_APP_CALENDAR_EVENTS === 'on';
+const REPEAT_HELP_ON = process.env.REACT_APP_REPEAT_MEETINGS === 'on';
+
 const HELP_TOPICS = {
   trustee: [
     {
@@ -77,9 +81,44 @@ const HELP_TOPICS = {
         { q: 'Can trustees edit an existing booking?', a: 'Yes. In the Bookings tab, click "✏️ Edit" on any booking. You can change the occasion, organisation, contact name, phone and email, dates, guests, overnight, facilities and notes, which is handy for filling in new fields on older bookings. The booking keeps its status (approved stays approved) and nobody has to re-approve. If you change the dates, MaraeHub checks they do not clash with another approved booking or a blocked date.' },
         { q: 'How do I approve a booking?', a: 'Go to the Bookings tab. You will see all pending requests. Click the green "Approve" button to confirm a booking, or the red "Decline" button to reject it. The community member will need to check back to see the status.' },
         { q: 'How do I block dates so no one can book?', a: 'Go to the Calendar tab and click "Block Dates" in the top right. Enter the dates and a reason (e.g. Maintenance, Private event). Blocked dates show in red on the calendar and prevent community members from booking those days.' },
-        { q: 'Can I see all upcoming bookings?', a: 'Yes — go to the Calendar tab to see a visual overview of all approved bookings and blocked dates. You can also go to the Bookings tab and filter by status (pending, approved, declined).' },
+        { q: 'Can I see all upcoming bookings?', a: 'Yes — go to the Calendar tab to see a visual overview of all approved bookings and blocked dates. You can also go to the Bookings tab and filter by status (pending, approved, declined). Under the calendar, the list "On the calendar" shows everything for the month you are looking at in date order: bookings, blocked dates, meetings and events.' },
         { q: 'How do I complete the exit checklist?', a: 'After a booking, go to the Bookings tab, find the relevant booking, and click "Checklist". Tick off each item — cleaning, securing the building, returning keys, etc — and submit. This creates an accountability record for the marae and confirms the hirers met their obligations.' },
         { q: 'How do I view feedback ratings?', a: 'After a booking, community members can submit star ratings and comments. Go to the Bookings tab and click on a completed booking to see any feedback received. An overall summary of ratings across all bookings is also shown on the main Dashboard under Community Feedback Reports.' },
+      ]
+    },
+    {
+      category: 'Calendar (trustees)',
+      icon: '🗓️',
+      items: [
+        { q: 'What is the list under the calendar?', a: [
+          { text: 'Under the calendar you will see a list headed "On the calendar in" the month you are viewing. Use the arrows to change month and the list changes with it.' },
+          { header: 'It shows, in date order:', items: [
+            'Approved bookings',
+            'Blocked dates',
+            'Meetings',
+            'Events you have added',
+          ]},
+          { text: 'It does not show tasks, projects or grants. Those still show as dots on the calendar days. Click "Hide list" if you only want the calendar, and "Show list" to bring it back.' },
+        ] },
+        { q: 'How do I see maintenance that is due?', a: [
+          { text: 'Under the calendar, click "Maintenance due" next to "On the calendar". It lists the asset service reminders that fall due in the month you are viewing.' },
+          { text: 'The names come from the reminders you set up on the Assets tab. If nothing is due that month it will say so. A past date that is still listed means the reminder has not been marked as serviced yet.' },
+        ] },
+        ...(EVENTS_HELP_ON ? [
+          { q: 'How do I add an event to the calendar?', a: [
+            { text: 'Click "+ Add Event" at the top of the Calendar tab. Only trustees can add events.' },
+            { header: 'Fill in:', items: [
+              'A title',
+              'The date, and the last day if it runs over several days',
+              'A note (optional)',
+              'Repeat (optional) — repeats the event on later dates, up to 12 times in total',
+            ]},
+            { text: 'Click "Add Event" to save. Events show on the calendar and in the "On the calendar" list.' },
+          ] },
+          { q: 'How do I change an event I added?', a: [
+            { text: 'Click the day, find the event, and click "Edit". For an event that repeats, choose "This date only" to change just that day, or "All … dates in the series" to change every date at once.' },
+          ] },
+        ] : []),
       ]
     },
     {
@@ -157,6 +196,25 @@ const HELP_TOPICS = {
         { q: 'What is "Link to Asset Service Reminder"?', a: 'If a compliance item is really the same real-world obligation as one of your asset service reminders — for example, an annual fire extinguisher service tracked as both an Asset reminder and a Compliance item — you can link them together instead of tracking the same task twice. Once linked, marking either one done (Mark Done here, or Mark as Serviced on the Assets tab) automatically updates the other, each using its own renewal schedule.' },
         { q: 'What is "Link to Existing Document"?', a: 'Instead of uploading a fresh copy of a supporting document every time, you can link a compliance item to a document already saved in your Document Library — useful when one document (like a full Emergency Preparedness Plan) is genuinely evidence for more than one compliance item. This is separate from the regular "Document" upload field above it — you can use either, or both, depending on whether the evidence already exists in your Document Library.' },
         { q: 'What is "Link to Existing Expense"?', a: 'If a compliance renewal has a real cost behind it — a fire extinguisher servicing invoice, a BWOF inspection fee — you can link the compliance item to the actual expense already recorded in Finance, instead of the two living as separate, disconnected records. Once linked, the item shows a "💰 Cost" badge with the real amount, and the expense itself shows a matching "🆘 Linked" badge back to the compliance item in Finance — so either screen tells you the full picture, not just half of it.' },
+        { q: 'What is the "Questions for your marae" box?', a: [
+          { text: 'Some items only apply to some marae, for example if the marae has employees, supplies drinking water, or is a registered charity. This box asks those questions in everyday words, and one answer covers every item that depends on it.' },
+          { items: [
+            'Each question has a "Why we ask" line and a "How to find out" line.',
+            'Click the answer that fits your marae. If you answer No, give a short reason for the next trustee.',
+            'If you do not know yet, leave it. The report will say it is not yet answered.',
+          ]},
+          { text: 'Your answers are the marae\'s own assessment. They are not legal advice.' },
+        ] },
+        { q: 'What does "Yes, this applies to us" do?', a: 'Some items show a short question with a "Yes, this applies to us" link. Clicking it records that the item applies to your marae, so it joins your to-do list. You can answer from the item or from the "Questions for your marae" box.' },
+        { q: 'What is "What to do next"?', a: 'Once you have answered the questions, a "What to do next" box lists the first items that apply to your marae and have not been checked yet. Open one, do the check, then click ✓ Done and add evidence.' },
+        { q: 'How do I mark an item as not applicable?', a: [
+          { text: 'Click "Mark as not applicable to us…" on the item. Write a few words on why not, then Save.' },
+          { items: [
+            'The item is not deleted. It moves to the "Not applicable to us" section with your reason and the date, and you can put it back at any time.',
+            'Items marked not applicable are left out of the counts and lists.',
+            'Safety items such as the first aid kit and the H&S policy show a warning. Most marae with a building need them, so only use it if the marae has no building or the item cannot apply.',
+          ]},
+        ] },
         { q: 'Who can access the Compliance Tracker?', a: 'Trustees only. The community role cannot access this module. This is intentional — marae are PCBUs under the Health and Safety at Work Act 2015 and trustees have personal legal liability for compliance. The tracker protects trustees by keeping a digital record of all obligations and actions taken.' },
       ]
     },
@@ -1125,6 +1183,18 @@ const HELP_TOPICS = {
           { text: 'Real, honest limitation: it works best in English and may not accurately transcribe te reo Māori, since it relies on your browser\'s built-in speech-recognition service rather than anything built by MaraeHub. It is available in Chrome, Edge, and Safari — the button shows as unavailable in browsers that do not support it, and typing directly always works as a fallback.' },
           { text: "Your voice is processed by your browser's own speech-recognition service, not sent to MaraeHub's servers — the same as any other website using this browser feature." },
         ] },
+        { q: 'How do I close a resolution?', a: [
+          { text: 'Board View lists resolutions that are still open under Decisions Required, with a "Review →" button that takes you to Minutes. To close one:' },
+          { items: [
+            'Open the meeting where it was passed.',
+            'Click "Edit" on the resolution.',
+            'Set the status to "Completed" (it has been done) or "Cancelled" (it will not go ahead), then save.',
+          ]},
+          { text: 'Board View counts every status except Completed and Cancelled as still open, so use one of those two when you are finished with it.' },
+        ] },
+        ...(REPEAT_HELP_ON ? [
+          { q: 'Can I add a meeting that repeats?', a: 'Yes. When you add a new meeting, use "Repeat" to choose every week, every 2 weeks or every month, then enter how many meetings in total (up to 12). MaraeHub creates one meeting for each date. You can then open, edit or delete each meeting on its own.' },
+        ] : []),
         { q: 'How do I add a resolution?', a: [
           { text: 'Open a meeting from the Minutes tab and click the "Resolutions" section, then "+ Add Resolution".' },
           { header: 'Enter:', items: [
