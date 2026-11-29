@@ -6,6 +6,7 @@ import { REPEAT_OPTIONS, MAX_REPEATS, clampCount, buildEventRows, addDays, daysB
 // Add Event is switched on per app with REACT_APP_CALENDAR_EVENTS=on (needs the calendar_events table).
 const EVENTS_ON = process.env.REACT_APP_CALENDAR_EVENTS === 'on';
 const MONTH_BOOKINGS_ON = process.env.REACT_APP_MONTH_BOOKINGS === 'on';
+const MONTH_MAINT_ON = process.env.REACT_APP_MONTH_MAINT === 'on';
 // Month list under the calendar: on for all apps.
 const EMPTY_EVENT = { title: '', event_date: '', end_date: '', note: '', repeat: 'none', repeat_count: 4 };
 
@@ -45,6 +46,7 @@ export default function CalendarView({ isTrustee }) {
   const [meetings, setMeetings]           = useState([]);
   const [calEvents, setCalEvents]         = useState([]);
   const [showMonthList, setShowMonthList] = useState(true);
+  const [listMode, setListMode] = useState('scheduled');
   const [showEventForm, setShowEventForm] = useState(false);
   const [eventForm, setEventForm]         = useState(EMPTY_EVENT);
   const [editEventId, setEditEventId]    = useState(null);
@@ -539,21 +541,34 @@ export default function CalendarView({ isTrustee }) {
             rows.push({ from: ds, to, icon: t.icon, label: t.label, name: e.name });
           });
         }
-        rows.sort((x, y) => x.from.localeCompare(y.from));
+        const maintRows = serviceReminders
+          .map(r => ({ d: normaliseDate(r.due_date), r }))
+          .filter(x => x.d && x.d >= first && x.d <= last)
+          .map(x => ({ from: x.d, to: x.d, icon: '🔧', label: 'Maintenance', name: x.r.type || 'Service reminder' }));
+        const showMaint = MONTH_MAINT_ON && listMode === 'maintenance';
+        const shown = showMaint ? maintRows : rows;
+        shown.sort((x, y) => x.from.localeCompare(y.from));
         return (
           <div className="panel" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: showMonthList ? 10 : 0 }}>
               <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 15, fontWeight: 600, color: 'var(--text1)' }}>
-                Scheduled in {MONTHS[month]} {year}
+                {showMaint ? 'Maintenance due' : 'Scheduled'} in {MONTHS[month]} {year}
               </div>
               <button onClick={() => setShowMonthList(v => !v)} style={{ fontSize: 14, background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 11px', cursor: 'pointer', color: 'var(--text2)' }}>
                 {showMonthList ? 'Hide list' : 'Show list'}
               </button>
             </div>
-            {showMonthList && rows.length === 0 && (
-              <div style={{ fontSize: 14, color: 'var(--text3)' }}>Nothing scheduled this month</div>
+            {MONTH_MAINT_ON && showMonthList && (
+              <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                {[['scheduled', 'Scheduled'], ['maintenance', 'Maintenance due']].map(([k, l]) => (
+                  <button key={k} onClick={() => setListMode(k)} style={{ fontSize: 14, borderRadius: 6, padding: '4px 11px', cursor: 'pointer', border: '1px solid var(--border)', background: listMode === k ? 'var(--text1)' : 'none', color: listMode === k ? '#fff' : 'var(--text2)' }}>{l}</button>
+                ))}
+              </div>
             )}
-            {showMonthList && rows.map((r, i) => (
+            {showMonthList && shown.length === 0 && (
+              <div style={{ fontSize: 14, color: 'var(--text3)' }}>{showMaint ? 'No maintenance due this month' : 'Nothing scheduled this month'}</div>
+            )}
+            {showMonthList && shown.map((r, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none', fontSize: 14 }}>
                 <span style={{ color: 'var(--text1)' }}>
                   <span style={{ marginRight: 8 }}>{r.icon}</span>
