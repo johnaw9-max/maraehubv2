@@ -131,10 +131,8 @@ function Section({ title, children }) {
 
 function DataStorageTable() {
   const rows = [
-    { marae: 'Ōpeke Marae', region: 'Seoul, South Korea (AWS ap-northeast-2)' },
-    { marae: 'Terere Marae', region: 'Sydney, Australia (AWS ap-southeast-2)' },
-    { marae: 'Test / sandbox', region: 'Sydney, Australia (AWS ap-southeast-2)' },
-    { marae: 'Iwi Hub data', region: 'Sydney, Australia (AWS ap-southeast-2)' },
+    { marae: 'All current marae, the test site and Iwi Hub data', region: 'Sydney, Australia (AWS ap-southeast-2)' },
+    { marae: 'An old copy from before November 2026 (the live app no longer uses it; kept only until it is deleted)', region: 'Seoul, South Korea (AWS ap-northeast-2)' },
   ];
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginTop: 10 }}>
