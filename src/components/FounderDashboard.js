@@ -207,6 +207,7 @@ export default function FounderDashboard({ profile }) {
 
   const [opeke,    setOpeke]    = useState({ status: 'Active', note: '' });
   const [tineka,   setTineka]   = useState({ status: 'Trial',  note: '' });
+  const [terere,   setTerere]   = useState({ status: 'Active', note: '' });
 
   const [taskCount,    setTaskCount]    = useState(0);
   const [activeUsers,  setActiveUsers]  = useState(0);
@@ -315,6 +316,7 @@ export default function FounderDashboard({ profile }) {
       if (m.weekFocus) setWeekFocus(m.weekFocus);
       if (m.opeke)     setOpeke(m.opeke);
       if (m.tineka)    setTineka(m.tineka);
+      if (m.terere)    setTerere(m.terere);
     }
 
     setTaskCount(tasksRes.count || 0);
@@ -457,7 +459,7 @@ export default function FounderDashboard({ profile }) {
   }
 
   async function saveMetrics() {
-    const payload = { mrr, signedMarae, shipped, weekFocus, opeke, tineka };
+    const payload = { mrr, signedMarae, shipped, weekFocus, opeke, tineka, terere };
     if (metricsId) {
       await supabase.from('founder_metrics')
         .update({ data: payload, updated_at: new Date().toISOString() })
@@ -488,6 +490,8 @@ export default function FounderDashboard({ profile }) {
   const fixedSections = [
     { label: 'Opeke Marae',  kpi: kpiOpeke,  prefix: 'opeke',  custom: false },
     { label: 'Tineka Marae', kpi: kpiTineka, prefix: 'tineka', custom: false },
+    // Terere has its own database; live numbers are not connected here yet.
+    { label: 'Terere Marae', kpi: null,      prefix: 'terere', custom: false, noKpi: true },
   ];
   const envSections = [
     ...fixedSections,
@@ -563,6 +567,7 @@ export default function FounderDashboard({ profile }) {
           {[
             { label: 'Opeke',    state: opeke,    set: setOpeke },
             { label: 'Tineka',   state: tineka,   set: setTineka },
+            { label: 'Terere',   state: terere,   set: setTerere },
           ].map(({ label, state, set }, i, arr) => {
             const pill = MARAE_PILL[state.status] || { color: TEXT3, bg: CREAM };
             return (
@@ -658,7 +663,7 @@ export default function FounderDashboard({ profile }) {
 
       {/* ── PER-ENVIRONMENT CARDS ──────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 16 }}>
-        {envSections.map(({ label, kpi, prefix, custom }) => (
+        {envSections.map(({ label, kpi, prefix, custom, noKpi }) => (
           <Card key={prefix}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 2 }}>
               <SectionTitle style={{ flex: 1 }}>🏛️ {label}</SectionTitle>
@@ -673,7 +678,11 @@ export default function FounderDashboard({ profile }) {
 
             {/* KPI block — fixed marae only */}
             {!custom && (
-              kpi === null ? (
+              noKpi ? (
+                <div style={{ fontSize: 13, color: TEXT3, marginBottom: 16 }}>
+                  Live numbers are not connected for this marae yet. Status, notes and the checklist below work.
+                </div>
+              ) : kpi === null ? (
                 <div style={{ fontSize: 13, color: TEXT3, marginBottom: 16 }}>
                   Not configured — check the API connection for this project.
                 </div>
