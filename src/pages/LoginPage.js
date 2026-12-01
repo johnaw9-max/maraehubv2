@@ -84,7 +84,7 @@ export default function LoginPage() {
             <span style={{ fontFamily: 'serif', fontWeight: 700, fontSize: 26, color: 'var(--accent)' }}>M</span>
           </div>
           <h1 style={{ fontSize: 28, color: 'var(--text1)', marginBottom: 4 }}>MaraeHub</h1>
-          <p style={{ fontSize: 13, color: 'var(--text3)' }}>Te Marae o Tainui · Manurewa</p>
+          <p style={{ fontSize: 13, color: 'var(--text3)' }}>Governance and compliance for marae</p>
         </div>
 
         {/* ── SIGN IN FORM ─────────────────────────────────────────────── */}
