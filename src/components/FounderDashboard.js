@@ -124,34 +124,50 @@ async function fetchEnvKPIs(client, label = '') {
 // 401. Fix: call get-terere-kpis through the main Opeke supabase client
 // (where the founder IS authenticated), which queries Terere via
 // TERERE_SERVICE_ROLE_KEY server-side. Returns the same shape as fetchEnvKPIs.
-async function fetchTerereKPIs(opekeClient) {
-  if (!opekeClient) return null;
-  const res = await opekeClient.functions.invoke('get-terere-kpis');
-  if (res.error || res.data?.error) {
-    // Build detailed error: include queryErrors if present so we can diagnose
-    const bodyErr = res.data?.error || '';
-    const queryErrs = res.data?.queryErrors ? JSON.stringify(res.data.queryErrors) : '';
-    const detail = [bodyErr, queryErrs].filter(Boolean).join(' | ') || res.error?.message || 'Failed to load Terere data';
+async function fetchTerereKPIs() {
+  // Call get-terere-kpis deployed on the Terere project itself.
+  // Uses SUPABASE_SERVICE_ROLE_KEY (auto-injected) + FOUNDER_SECRET header.
+  // No cross-project JWT issue — same pattern as get-founder-kpis on Opeke.
+  const secret = process.env.REACT_APP_TERERE_FOUNDER_SECRET;
+  if (!secret) return {
+    trustees: [], trusteesError: 'REACT_APP_TERERE_FOUNDER_SECRET not set in Vercel',
+    compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
+    documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
+  };
+  try {
+    const res = await fetch(
+      'https://fwtxbirekiyhbxqdctkq.supabase.co/functions/v1/get-terere-kpis',
+      { headers: { 'x-founder-secret': secret, 'Content-Type': 'application/json' } }
+    );
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      const detail = data.queryErrors ? `${data.error} | ${JSON.stringify(data.queryErrors)}` : (data.error || 'Failed to load Terere data');
+      return {
+        trustees: [], trusteesError: detail,
+        compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
+        documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
+      };
+    }
     return {
-      trustees: [], trusteesError: detail,
+      trustees:       data.trustees      || [],
+      trusteesError:  null,
+      compliance:     data.compliance    || 0,
+      bookings:       data.bookings      || 0,
+      assets:         data.assets        || 0,
+      meetings:       data.meetings      || 0,
+      resolutions:    data.resolutions   || 0,
+      documents:      data.documents     || 0,
+      tasksCompleted: data.tasksCompleted || 0,
+      complianceDone: data.complianceDone || 0,
+      logins30d:      data.logins30d     || 0,
+    };
+  } catch (err) {
+    return {
+      trustees: [], trusteesError: err.message || 'Network error calling Terere',
       compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
       documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
     };
   }
-  const d = res.data || {};
-  return {
-    trustees:      d.trustees      || [],
-    trusteesError: null,
-    compliance:    d.compliance    || 0,
-    bookings:      d.bookings      || 0,
-    assets:        d.assets        || 0,
-    meetings:      d.meetings      || 0,
-    resolutions:   d.resolutions   || 0,
-    documents:     d.documents     || 0,
-    tasksCompleted: d.tasksCompleted || 0,
-    complianceDone: d.complianceDone || 0,
-    logins30d:     d.logins30d     || 0,
-  };
 }
 
 function MaraeDatesAndChecklist({
@@ -345,7 +361,7 @@ export default function FounderDashboard({ profile }) {
       supabase.from('profiles').select('id', { count: 'exact', head: true }),
       fetchEnvKPIs(supabase, 'Opeke'),
       fetchEnvKPIs(supabaseTineka, 'Tineka'),
-      fetchTerereKPIs(supabase),
+      fetchTerereKPIs(),
       supabase.from('founder_notes').select('marae_name, step_key, completed, data'),
       // ux_pulse rows excluded here -- shown as their own summary below, not
       // mixed in with real bug reports/suggestions/questions/compliments.
