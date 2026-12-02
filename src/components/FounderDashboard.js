@@ -83,27 +83,13 @@ const PIPELINE_STATUSES = ['Warm', 'Cold', 'Meeting Booked', 'Waiting on Committ
 
 async function fetchEnvKPIs(client, label = '') {
   if (!client) return null;
-  const todayStr = new Date().toISOString().split('T')[0];
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
 
-  const [
-    trusteesRes, compTotalRes, bookRes, assetsRes,
-    meetingsRes, resolutionsRes, docsRes, tasksCompletedRes,
-    compDoneRes, loginsRes,
-  ] = await Promise.all([
+  // Run both edge functions in parallel:
+  // - get-trustee-login-activity  → trustees list (names, last login) — has its own service-role bypass
+  // - get-founder-kpis            → all 9 engagement counts via service-role, bypassing RLS
+  const [trusteesRes, kpisRes] = await Promise.all([
     client.functions.invoke('get-trustee-login-activity'),
-    client.from('compliance_items').select('id', { count: 'exact', head: true }),
-    client.from('bookings').select('id', { count: 'exact', head: true }).gte('start_date', todayStr),
-    client.from('assets').select('id', { count: 'exact', head: true }),
-    // Engagement metrics
-    client.from('meetings').select('id', { count: 'exact', head: true }),
-    client.from('resolutions').select('id', { count: 'exact', head: true }),
-    client.from('documents').select('id', { count: 'exact', head: true }),
-    client.from('tasks').select('id', { count: 'exact', head: true }).eq('status', 'completed'),
-    client.from('compliance_completions').select('id', { count: 'exact', head: true }),
-    client.from('login_attempts').select('id', { count: 'exact', head: true }).eq('success', true).gte('attempted_at', thirtyDaysAgoStr),
+    client.functions.invoke('get-founder-kpis'),
   ]);
 
   // Fail visibly, not silently (86d40pp1u) -- the old fallback queried
@@ -114,18 +100,20 @@ async function fetchEnvKPIs(client, label = '') {
   const trusteesError = trusteesRes.error?.message || trusteesRes.data?.error || null;
   const trustees = trusteesRes.data?.trustees || [];
 
+  const kpis = kpisRes.data || {};
+
   return {
     trustees,
     trusteesError,
-    compliance:      compTotalRes.count || 0,
-    bookings:        bookRes.count || 0,
-    assets:          assetsRes.count || 0,
-    meetings:        meetingsRes.count || 0,
-    resolutions:     resolutionsRes.count || 0,
-    documents:       docsRes.count || 0,
-    tasksCompleted:  tasksCompletedRes.count || 0,
-    complianceDone:  compDoneRes.count || 0,
-    logins30d:       loginsRes.count || 0,
+    compliance:      kpis.compliance     || 0,
+    bookings:        kpis.bookings       || 0,
+    assets:          kpis.assets         || 0,
+    meetings:        kpis.meetings       || 0,
+    resolutions:     kpis.resolutions    || 0,
+    documents:       kpis.documents      || 0,
+    tasksCompleted:  kpis.tasksCompleted || 0,
+    complianceDone:  kpis.complianceDone || 0,
+    logins30d:       kpis.logins30d      || 0,
   };
 }
 
