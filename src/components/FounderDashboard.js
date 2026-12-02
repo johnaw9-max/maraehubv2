@@ -117,6 +117,39 @@ async function fetchEnvKPIs(client, label = '') {
   };
 }
 
+// Terere lives on a separate Supabase project. supabaseTerere has its own
+// auth storage (storageKey: 'maraehub-terere-auth') which never has a
+// session — the founder never signs in there. Calling edge functions through
+// supabaseTerere sends no Authorization header, so get-founder-kpis returns
+// 401. Fix: call get-terere-kpis through the main Opeke supabase client
+// (where the founder IS authenticated), which queries Terere via
+// TERERE_SERVICE_ROLE_KEY server-side. Returns the same shape as fetchEnvKPIs.
+async function fetchTerereKPIs(opekeClient) {
+  if (!opekeClient) return null;
+  const res = await opekeClient.functions.invoke('get-terere-kpis');
+  if (res.error || res.data?.error) {
+    return {
+      trustees: [], trusteesError: res.error?.message || res.data?.error || 'Failed to load Terere data',
+      compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
+      documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
+    };
+  }
+  const d = res.data || {};
+  return {
+    trustees:      d.trustees      || [],
+    trusteesError: null,
+    compliance:    d.compliance    || 0,
+    bookings:      d.bookings      || 0,
+    assets:        d.assets        || 0,
+    meetings:      d.meetings      || 0,
+    resolutions:   d.resolutions   || 0,
+    documents:     d.documents     || 0,
+    tasksCompleted: d.tasksCompleted || 0,
+    complianceDone: d.complianceDone || 0,
+    logins30d:     d.logins30d     || 0,
+  };
+}
+
 function MaraeDatesAndChecklist({
   prefix, checklist, trialDates, setTrialDate,
   openStepNote, setOpenStepNote, stepNotes, saveStepNote, toggleStep,
@@ -308,7 +341,7 @@ export default function FounderDashboard({ profile }) {
       supabase.from('profiles').select('id', { count: 'exact', head: true }),
       fetchEnvKPIs(supabase, 'Opeke'),
       fetchEnvKPIs(supabaseTineka, 'Tineka'),
-      fetchEnvKPIs(supabaseTerere, 'Terere'),
+      fetchTerereKPIs(supabase),
       supabase.from('founder_notes').select('marae_name, step_key, completed, data'),
       // ux_pulse rows excluded here -- shown as their own summary below, not
       // mixed in with real bug reports/suggestions/questions/compliments.
