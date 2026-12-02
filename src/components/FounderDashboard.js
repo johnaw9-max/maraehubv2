@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { supabaseTineka } from '../lib/supabaseMulti';
+import { supabaseTineka, supabaseTerere } from '../lib/supabaseMulti';
 
 const FOUNDER_EMAILS = ['johnaw9@gmail.com', 'waj@maraehub.co.nz'];
 
@@ -84,11 +84,26 @@ const PIPELINE_STATUSES = ['Warm', 'Cold', 'Meeting Booked', 'Waiting on Committ
 async function fetchEnvKPIs(client, label = '') {
   if (!client) return null;
   const todayStr = new Date().toISOString().split('T')[0];
-  const [trusteesRes, compRes, bookRes, assetsRes] = await Promise.all([
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
+
+  const [
+    trusteesRes, compTotalRes, bookRes, assetsRes,
+    meetingsRes, resolutionsRes, docsRes, tasksCompletedRes,
+    compDoneRes, loginsRes,
+  ] = await Promise.all([
     client.functions.invoke('get-trustee-login-activity'),
     client.from('compliance_items').select('id', { count: 'exact', head: true }),
     client.from('bookings').select('id', { count: 'exact', head: true }).gte('start_date', todayStr),
     client.from('assets').select('id', { count: 'exact', head: true }),
+    // Engagement metrics
+    client.from('meetings').select('id', { count: 'exact', head: true }),
+    client.from('resolutions').select('id', { count: 'exact', head: true }),
+    client.from('documents').select('id', { count: 'exact', head: true }),
+    client.from('tasks').select('id', { count: 'exact', head: true }).eq('status', 'completed'),
+    client.from('compliance_completions').select('id', { count: 'exact', head: true }),
+    client.from('login_attempts').select('id', { count: 'exact', head: true }).eq('success', true).gte('attempted_at', thirtyDaysAgoStr),
   ]);
 
   // Fail visibly, not silently (86d40pp1u) -- the old fallback queried
@@ -102,9 +117,15 @@ async function fetchEnvKPIs(client, label = '') {
   return {
     trustees,
     trusteesError,
-    compliance: compRes.count || 0,
-    bookings:   bookRes.count || 0,
-    assets:     assetsRes.count || 0,
+    compliance:      compTotalRes.count || 0,
+    bookings:        bookRes.count || 0,
+    assets:          assetsRes.count || 0,
+    meetings:        meetingsRes.count || 0,
+    resolutions:     resolutionsRes.count || 0,
+    documents:       docsRes.count || 0,
+    tasksCompleted:  tasksCompletedRes.count || 0,
+    complianceDone:  compDoneRes.count || 0,
+    logins30d:       loginsRes.count || 0,
   };
 }
 
@@ -214,6 +235,7 @@ export default function FounderDashboard({ profile }) {
   const [checklist,    setChecklist]    = useState({});
   const [kpiOpeke,  setKpiOpeke]  = useState(null);
   const [kpiTineka, setKpiTineka] = useState(null);
+  const [kpiTerere, setKpiTerere] = useState(null);
   const [recentFeedback, setRecentFeedback] = useState([]);
   const [uxPulseSummary, setUxPulseSummary] = useState({ up: 0, down: 0 });
   const [uxPulseEntries, setUxPulseEntries] = useState([]);
@@ -286,7 +308,7 @@ export default function FounderDashboard({ profile }) {
     const startOfMonth = new Date(); startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
     const startOfMonthIso = startOfMonth.toISOString();
 
-    const [metricsRes, tasksRes, profilesRes, kpiT, kpiTi, notesRes, fbOpekeRes, fbTinekaRes, uxOpekeRes, uxTinekaRes] = await Promise.all([
+    const [metricsRes, tasksRes, profilesRes, kpiT, kpiTi, kpiTe, notesRes, fbOpekeRes, fbTinekaRes, uxOpekeRes, uxTinekaRes, fbTerereRes, uxTerereRes] = await Promise.all([
       // founder_metrics used to live as a column on marae_settings, but
       // RLS is row-level -- it moved to its own table (2026-09-26) so it
       // can be founder-only without locking every trustee out of the
@@ -298,6 +320,7 @@ export default function FounderDashboard({ profile }) {
       supabase.from('profiles').select('id', { count: 'exact', head: true }),
       fetchEnvKPIs(supabase, 'Opeke'),
       fetchEnvKPIs(supabaseTineka, 'Tineka'),
+      fetchEnvKPIs(supabaseTerere, 'Terere'),
       supabase.from('founder_notes').select('marae_name, step_key, completed, data'),
       // ux_pulse rows excluded here -- shown as their own summary below, not
       // mixed in with real bug reports/suggestions/questions/compliments.
@@ -305,6 +328,8 @@ export default function FounderDashboard({ profile }) {
       supabaseTineka.from('feedback').select('id, type, user_name, user_email, message, created_at, status').neq('type', 'ux_pulse').order('created_at', { ascending: false }).limit(20),
       supabase.from('feedback').select('rating, message, created_at').eq('type', 'ux_pulse').gte('created_at', startOfMonthIso),
       supabaseTineka.from('feedback').select('rating, message, created_at').eq('type', 'ux_pulse').gte('created_at', startOfMonthIso),
+      supabaseTerere.from('feedback').select('id, type, user_name, user_email, message, created_at, status').neq('type', 'ux_pulse').order('created_at', { ascending: false }).limit(20),
+      supabaseTerere.from('feedback').select('rating, message, created_at').eq('type', 'ux_pulse').gte('created_at', startOfMonthIso),
     ]);
 
     if (metricsRes.data) {
@@ -323,14 +348,17 @@ export default function FounderDashboard({ profile }) {
     setActiveUsers(profilesRes.count || 0);
     setKpiOpeke(kpiT);
     setKpiTineka(kpiTi);
+    setKpiTerere(kpiTe);
 
     const fbOpeke  = (fbOpekeRes.data  || []).map(f => ({ ...f, envLabel: 'Opeke' }));
     const fbTineka = (fbTinekaRes.data || []).map(f => ({ ...f, envLabel: 'Tineka' }));
-    setRecentFeedback([...fbOpeke, ...fbTineka].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 20));
+    const fbTerere = (fbTerereRes.data || []).map(f => ({ ...f, envLabel: 'Terere' }));
+    setRecentFeedback([...fbOpeke, ...fbTineka, ...fbTerere].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 20));
 
     const uxOpeke  = (uxOpekeRes.data  || []).map(r => ({ ...r, envLabel: 'Opeke' }));
     const uxTineka = (uxTinekaRes.data || []).map(r => ({ ...r, envLabel: 'Tineka' }));
-    const uxAll = [...uxOpeke, ...uxTineka];
+    const uxTerere = (uxTerereRes.data || []).map(r => ({ ...r, envLabel: 'Terere' }));
+    const uxAll = [...uxOpeke, ...uxTineka, ...uxTerere];
     setUxPulseSummary({
       up:   uxAll.filter(r => r.rating === 'up').length,
       down: uxAll.filter(r => r.rating === 'down').length,
@@ -405,7 +433,7 @@ export default function FounderDashboard({ profile }) {
 
   async function markFeedbackResolved(f) {
     setRecentFeedback(fb => fb.map(row => row.id === f.id ? { ...row, status: 'resolved' } : row));
-    const client = f.envLabel === 'Tineka' ? supabaseTineka : supabase;
+    const client = f.envLabel === 'Tineka' ? supabaseTineka : f.envLabel === 'Terere' ? supabaseTerere : supabase;
     await client.from('feedback').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', f.id);
   }
 
@@ -490,8 +518,7 @@ export default function FounderDashboard({ profile }) {
   const fixedSections = [
     { label: 'Opeke Marae',  kpi: kpiOpeke,  prefix: 'opeke',  custom: false },
     { label: 'Tineka Marae', kpi: kpiTineka, prefix: 'tineka', custom: false },
-    // Terere has its own database; live numbers are not connected here yet.
-    { label: 'Terere Marae', kpi: null,      prefix: 'terere', custom: false, noKpi: true },
+    { label: 'Terere Marae', kpi: kpiTerere, prefix: 'terere', custom: false },
   ];
   const envSections = [
     ...fixedSections,
@@ -678,25 +705,38 @@ export default function FounderDashboard({ profile }) {
 
             {/* KPI block — fixed marae only */}
             {!custom && (
-              noKpi ? (
-                <div style={{ fontSize: 13, color: TEXT3, marginBottom: 16 }}>
-                  Live numbers are not connected for this marae yet. Status, notes and the checklist below work.
-                </div>
-              ) : kpi === null ? (
+              kpi === null ? (
                 <div style={{ fontSize: 13, color: TEXT3, marginBottom: 16 }}>
                   Not configured — check the API connection for this project.
                 </div>
               ) : (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 20, paddingBottom: 16, borderBottom: `1px solid ${BORDER}` }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12, paddingBottom: 12, borderBottom: `1px solid ${BORDER}` }}>
                     {[
-                      { label: 'Trustees',   value: kpi.trustees.length },
-                      { label: 'Compliance', value: kpi.compliance },
-                      { label: 'Bookings',   value: kpi.bookings },
-                      { label: 'Assets',     value: kpi.assets },
+                      { label: 'Trustees',    value: kpi.trustees.length },
+                      { label: 'Logins (30d)', value: kpi.logins30d },
+                      { label: 'Bookings',    value: kpi.bookings },
+                      { label: 'Assets',      value: kpi.assets },
                     ].map(({ label: kLabel, value }) => (
                       <div key={kLabel} style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: 22, fontWeight: 700, color: value > 0 ? GREEN : TEXT3 }}>{value}</div>
+                        <div style={{ fontSize: 10, color: TEXT3, marginTop: 2 }}>{kLabel}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 20, paddingBottom: 16, borderBottom: `1px solid ${BORDER}` }}>
+                    {[
+                      { label: 'Meetings',    value: kpi.meetings },
+                      { label: 'Resolutions', value: kpi.resolutions },
+                      { label: 'Documents',   value: kpi.documents },
+                      {
+                        label: 'Compliance',
+                        value: kpi.compliance > 0 ? `${kpi.complianceDone}/${kpi.compliance}` : '—',
+                        raw: kpi.complianceDone,
+                      },
+                    ].map(({ label: kLabel, value, raw }) => (
+                      <div key={kLabel} style={{ textAlign: 'center' }}>
+                        <div style={{ fontSize: raw !== undefined ? 18 : 22, fontWeight: 700, color: (raw !== undefined ? raw : value) > 0 ? GREEN : TEXT3 }}>{value}</div>
                         <div style={{ fontSize: 10, color: TEXT3, marginTop: 2 }}>{kLabel}</div>
                       </div>
                     ))}
