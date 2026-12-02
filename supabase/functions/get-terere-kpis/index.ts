@@ -36,6 +36,9 @@ serve(async (req) => {
     if (!FOUNDER_EMAILS.includes(user.email ?? '')) return json({ error: 'Founder access required' }, 403);
 
     // Query Terere's tables as service-role, bypassing RLS.
+    // Fail fast if secret is missing
+    if (!terereSecret) return json({ error: 'TERERE_SERVICE_ROLE_KEY secret is not set on this function' }, 500);
+
     const terereAdmin = createClient(TERERE_URL, terereSecret);
 
     const thirtyDaysAgo = new Date();
@@ -59,8 +62,25 @@ serve(async (req) => {
       terereAdmin.from('bookings').select('id', { count: 'exact', head: true })
         .gte('start_date', todayStr),
       terereAdmin.from('assets').select('id', { count: 'exact', head: true }),
-      terereAdmin.from('profiles').select('id, full_name, email, last_sign_in_at').order('last_sign_in_at', { ascending: false }),
+      terereAdmin.rpc('get_trustee_login_activity'),
     ]);
+
+    // Collect any per-query errors for diagnostics
+    const queryErrors: Record<string, string> = {};
+    if (meetingsRes.error)      queryErrors.meetings      = meetingsRes.error.message;
+    if (resolutionsRes.error)   queryErrors.resolutions   = resolutionsRes.error.message;
+    if (docsRes.error)          queryErrors.documents     = docsRes.error.message;
+    if (tasksCompletedRes.error) queryErrors.tasks        = tasksCompletedRes.error.message;
+    if (compDoneRes.error)      queryErrors.compDone      = compDoneRes.error.message;
+    if (compTotalRes.error)     queryErrors.compTotal     = compTotalRes.error.message;
+    if (loginsRes.error)        queryErrors.logins        = loginsRes.error.message;
+    if (bookingsRes.error)      queryErrors.bookings      = bookingsRes.error.message;
+    if (assetsRes.error)        queryErrors.assets        = assetsRes.error.message;
+    if (trusteesRes.error)      queryErrors.trustees      = trusteesRes.error.message;
+
+    if (Object.keys(queryErrors).length > 0) {
+      return json({ error: 'One or more Terere queries failed', queryErrors }, 500);
+    }
 
     return json({
       meetings:       meetingsRes.count ?? 0,

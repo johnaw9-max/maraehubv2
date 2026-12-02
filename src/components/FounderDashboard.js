@@ -128,8 +128,12 @@ async function fetchTerereKPIs(opekeClient) {
   if (!opekeClient) return null;
   const res = await opekeClient.functions.invoke('get-terere-kpis');
   if (res.error || res.data?.error) {
+    // Build detailed error: include queryErrors if present so we can diagnose
+    const bodyErr = res.data?.error || '';
+    const queryErrs = res.data?.queryErrors ? JSON.stringify(res.data.queryErrors) : '';
+    const detail = [bodyErr, queryErrs].filter(Boolean).join(' | ') || res.error?.message || 'Failed to load Terere data';
     return {
-      trustees: [], trusteesError: res.error?.message || res.data?.error || 'Failed to load Terere data',
+      trustees: [], trusteesError: detail,
       compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
       documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
     };
