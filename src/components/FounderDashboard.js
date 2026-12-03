@@ -81,6 +81,38 @@ const BLANK_LEAD     = { name: '', date: '', reason: '', lesson: '' };
 const BLANK_PIPELINE = { name: '', contact: '', status: 'Warm', next_action: '', next_action_date: '' };
 const PIPELINE_STATUSES = ['Warm', 'Cold', 'Meeting Booked', 'Waiting on Committee'];
 
+// "Most used areas (last 30 days)": counts of opens and different people per area.
+// Counts only. No names and no content. Founder/support visits are left out in the database.
+const AREA_LABELS = {
+  our_marae: 'Our Marae', board: 'Board View', bookings: 'Bookings', calendar: 'Calendar',
+  noticeboard: 'Noticeboard', minutes: 'Minutes', projects: 'Projects', assets: 'Assets',
+  documents: 'Documents', tasks: 'Tasks', finance: 'Finance', grants: 'Grants',
+  contacts: 'Contacts', compliance: 'Compliance', risks: 'Risks',
+  emergency_plan: 'Emergency Plan', goals: 'Goals', workflows: 'Workflows', settings: 'Settings',
+};
+
+function AreaUsagePanel({ usage }) {
+  const rows = Array.isArray(usage) ? usage : [];
+  return (
+    <div style={{ marginBottom: 16, paddingBottom: 12, borderBottom: `1px solid ${BORDER}` }}>
+      <div style={{ fontSize: 10, fontWeight: 700, color: TEXT3, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
+        Most used areas (last 30 days)
+      </div>
+      {rows.length === 0 ? (
+        <div style={{ fontSize: 12, color: TEXT3 }}>
+          No area opens recorded yet. Counting starts once trustees next open the app.
+        </div>
+      ) : rows.slice(0, 8).map(r => (
+        <div key={r.area} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: 12, padding: '4px 0', fontSize: 12 }}>
+          <span style={{ color: TEXT1, fontWeight: 500 }}>{AREA_LABELS[r.area] || r.area}</span>
+          <span style={{ color: GREEN, fontWeight: 600 }}>{r.opens} opens</span>
+          <span style={{ color: TEXT3 }}>{r.people} {Number(r.people) === 1 ? 'person' : 'people'}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 async function fetchEnvKPIs(client, label = '') {
   if (!client) return null;
 
@@ -114,6 +146,7 @@ async function fetchEnvKPIs(client, label = '') {
     tasksCompleted:  kpis.tasksCompleted || 0,
     complianceDone:  kpis.complianceDone || 0,
     logins30d:       kpis.logins30d      || 0,
+    areaUsage:       kpis.areaUsage      || [],
   };
 }
 
@@ -160,6 +193,7 @@ async function fetchTerereKPIs() {
       tasksCompleted: data.tasksCompleted || 0,
       complianceDone: data.complianceDone || 0,
       logins30d:      data.logins30d     || 0,
+      areaUsage:      data.areaUsage     || [],
     };
   } catch (err) {
     return {
@@ -782,6 +816,7 @@ export default function FounderDashboard({ profile }) {
                       </div>
                     ))}
                   </div>
+                  <AreaUsagePanel usage={kpi.areaUsage} />
                   {kpi.trusteesError ? (
                     <div style={{ fontSize: 13, color: RED, marginBottom: 16 }}>⚠️ Could not load trustee login activity: {kpi.trusteesError}</div>
                   ) : kpi.trustees.length === 0 ? (

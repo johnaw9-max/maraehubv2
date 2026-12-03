@@ -63,7 +63,12 @@ serve(async (req) => {
       adminClient.from('assets').select('id', { count: 'exact', head: true }),
     ]);
 
+    // Area usage (founder/support accounts excluded inside the function). Failure here never hides the other counts.
+    const areaRes = await adminClient.rpc('get_area_usage', { p_days: 30 });
+    const areaUsage = areaRes.error ? [] : (areaRes.data ?? []);
+
     return json({
+      areaUsage,
       meetings:       meetingsRes.count ?? 0,
       resolutions:    resolutionsRes.count ?? 0,
       documents:      docsRes.count ?? 0,

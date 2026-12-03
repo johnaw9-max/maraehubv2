@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { logAreaView } from '../lib/areaViews';
 import { supabase } from '../lib/supabase';
 import { isResolutionOpen } from '../lib/resolutionStatus';
 import { isAssetInPoorCondition } from '../lib/assetCondition';
@@ -148,6 +149,8 @@ export default function TrusteeDashboard({ profile, onLogout }) {
     () => readSavedTab(profile?.id, visibleNavGroups.flatMap(g => g.tabs.map(t => t.key))) || 'our_marae'
   );
   useEffect(() => { saveTab(profile?.id, activeTab); }, [profile?.id, activeTab]);
+  // Count which area is opened (area name, person and day only; never content).
+  useEffect(() => { if (profile?.id) logAreaView(activeTab, supabase); }, [profile?.id, activeTab]);
   const [pendingWorkflow, setPendingWorkflow] = useState(null);
   const [pendingRisk, setPendingRisk] = useState(null);
   const [boardKey, setBoardKey] = useState(0);

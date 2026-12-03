@@ -44,6 +44,7 @@ export default function PrivacyPolicy() {
             <li><strong>Marae governance records:</strong> meeting minutes, resolutions, action items, compliance documents, incident reports, financial income and expense records, booking information, and goal tracking data entered by trustees.</li>
             <li><strong>Files and documents:</strong> PDFs, images, and other files you upload (compliance certificates, finance receipts, emergency response evidence, general documents).</li>
             <li><strong>Usage data:</strong> an audit log of who accessed or changed sensitive records within the platform (used to protect your marae, never shared externally).</li>
+            <li><strong>Which areas are opened:</strong> we count which area of the app (for example Compliance or Bookings) a signed-in trustee opens, recorded as the area name, the person and the day. We do not record what you view or type there. MaraeHub looks at the totals for each area to see what is useful and what is not, and the totals do not name people.</li>
             <li><strong>Authentication data:</strong> managed by Supabase Auth — we store email addresses and hashed passwords only.</li>
           </ul>
           <p>We do not collect payment card details. Subscription payments are processed by Stripe, who have their own privacy policy.</p>
