@@ -5,6 +5,8 @@ import { logAudit } from '../lib/audit';
 import { loadGoogleMapsScript } from '../lib/googleMapsLoader';
 import FormError from './FormError';
 import BuildingPlans from './BuildingPlans';
+import HostingCapacity from './HostingCapacity';
+import { CAPACITY_COLUMNS, capacityRows, capacityStatus } from '../lib/hostingCapacity';
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -71,6 +73,20 @@ function fmtDate(d) {
   return new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// Hosting capacity block for the two printouts. Figures are the trustees' own,
+// so the printout says so and shows when they were last confirmed.
+function capacityPrintHtml(row) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
+  const st = capacityStatus(row, today);
+  if (st.recorded === 0) return '<h2>Hosting Capacity</h2><p class="note">Not yet recorded.</p>';
+  const trs = capacityRows(row).map(r => `<tr><td>${escapeHtml(r.label)}</td><td style="text-align:right">${r.value ? escapeHtml(r.value) : '<span style="color:#a63020">Not recorded</span>'}</td></tr>`).join('');
+  const confirmed = row.capacity_confirmed_on ? `, last confirmed ${fmtDate(row.capacity_confirmed_on)}` : ', with no confirmed date';
+  return `<h2>Hosting Capacity</h2>
+<table><tr><th>What</th><th style="text-align:right">Figure</th></tr>${trs}</table>
+${row.capacity_notes ? `<p><strong>Notes:</strong> ${escapeHtml(row.capacity_notes).replace(/\n/g, '<br>')}</p>` : ''}
+<p class="note">Figures entered by the trustees${confirmed}${st.stale ? ' (over a year ago, so check them)' : ''}. They are the marae's own figures, not a safety check.</p>`;
+}
+
 const EMPTY_EVENT_FORM = { event_date: new Date().toISOString().split('T')[0], event_name: '', description: '', people_served: '', duration_days: '', entity_id: '' };
 
 // Deliberately POINTS, not routed lines -- a real evacuation route needs real
@@ -127,6 +143,10 @@ export default function EmergencyPlanManager() {
   const [maraeName, setMaraeName] = useState('');
   const [historyForm, setHistoryForm] = useState({ supported_by: '', history: '' });
   const [historySaving, setHistorySaving] = useState(false);
+
+  // Hosting capacity (stays hidden until the database has the columns)
+  const [capacity, setCapacity] = useState(null);
+  const [capacityAvailable, setCapacityAvailable] = useState(false);
 
   // Hazards
   const [hazards, setHazards] = useState([]);
@@ -195,7 +215,7 @@ export default function EmergencyPlanManager() {
 
   async function fetchAll() {
     setLoading(true);
-    const [settingsRes, hazardsRes, peopleRes, entRes, eventsRes, pointsRes, welfareRes] = await Promise.all([
+    const [settingsRes, hazardsRes, peopleRes, entRes, eventsRes, pointsRes, welfareRes, capacityRes] = await Promise.all([
       supabase.from('marae_settings').select('id, marae_name, emergency_plan_history, emergency_plan_supported_by, latitude, longitude').limit(1).single(),
       supabase.from('emergency_plan_hazards').select('*'),
       supabase.from('emergency_plan_people').select('*').order('full_name'),
@@ -203,6 +223,7 @@ export default function EmergencyPlanManager() {
       supabase.from('emergency_response_events').select('*').order('event_date', { ascending: false }),
       supabase.from('emergency_map_points').select('*').order('created_at'),
       supabase.from('emergency_welfare_checks').select('*').order('full_name'),
+      supabase.from('marae_settings').select(CAPACITY_COLUMNS.join(', ')).limit(1).single(),
     ]);
     if (settingsRes.data) {
       setSettingsId(settingsRes.data.id);
@@ -223,6 +244,9 @@ export default function EmergencyPlanManager() {
     setResponseEvents(eventsRes.data || []);
     setMapPoints(pointsRes.data || []);
     setWelfare(welfareRes.data || []);
+    // A missing row (PGRST116) is fine. Any other error means the columns are not there yet.
+    setCapacityAvailable(!capacityRes.error || capacityRes.error.code === 'PGRST116');
+    setCapacity(capacityRes.data || null);
     setLoading(false);
   }
 
@@ -718,6 +742,8 @@ ${rows || '<tr><td colspan="6">No one on the list yet</td></tr>'}
   ${contactCounts.map(c => `<tr><td>${c.label}</td><td style="text-align:right">${c.count}</td></tr>`).join('')}
 </table>
 
+${capacityPrintHtml(capacity)}
+
 <h2>Emergency Preparedness Compliance (${(complianceItems || []).length} items)</h2>
 <table><tr><th>Item</th><th>Last Checked</th><th>Evidence on File</th></tr>${compRows || '<tr><td colspan="3">No items recorded</td></tr>'}</table>
 
@@ -728,7 +754,7 @@ ${rows || '<tr><td colspan="6">No one on the list yet</td></tr>'}
   ${eventRows || '<tr><td colspan="6">No events recorded</td></tr>'}
 </table>
 
-<p class="note" style="margin-top:20px">This summary deliberately excludes the Assets Register — generator and water-tank capacity are recorded as free-text equipment entries, not a structured field, so an automated figure here would be a guess, not a fact. See the Assets Register directly for that information.</p>
+<p class="note" style="margin-top:20px">This summary does not draw on the Assets Register, because equipment there is free text and an automated figure would be a guess. The Hosting Capacity figures above are entered by the trustees.</p>
 <p style="font-size:11px;color:#999;margin-top:24px">Generated by MaraeHub · maraehub.co.nz</p>
 </body></html>`);
     win.document.close();
@@ -806,6 +832,8 @@ ${mapUrl ? `<img src="${mapUrl}" alt="Map of marae location and marked points" s
 
 ${hazardBlocks || '<p class="note">No hazard guidance has been recorded yet.</p>'}
 ${mapSection}
+
+${capacityPrintHtml(capacity)}
 
 ${contactSections}
 ${skillSections}
@@ -898,6 +926,7 @@ ${specialisedSection}
             { key: 'warnings',       label: '📡 How We\'ll Be Warned' },
             { key: 'skilled_people', label: '👷 Skilled People' },
             { key: 'contacts',       label: '📞 Contacts' },
+            { key: 'capacity',       label: '🏠 Can We Host?' },
             { key: 'welfare',        label: '🤝 Welfare Check' },
             { key: 'response_history', label: '📖 Response History' },
             { key: 'map',              label: '🗺️ Map' },
@@ -1003,6 +1032,12 @@ ${specialisedSection}
             <div style={{ fontSize: 14, fontWeight: 700, color: '#8b0000', marginBottom: 4 }}>WE WILL GET WARNINGS FROM A NUMBER OF SOURCES</div>
             <div style={{ fontSize: 14, color: '#a63020' }}>These will come from the radio, tv, sirens, text messages, email, social media, or a phone call.</div>
           </div>
+          <div style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, padding: '14px 16px', fontSize: 14, color: 'var(--text1)' }}>
+            Your local Civil Defence group may also use apps such as the <strong>Red Cross Hazards App</strong> to share emergency updates and warnings. Ask your local group which ones it uses.
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6 }}>
+              Source: <a href="https://civildefence.govt.nz/cdem-sector/consistent-messages/readiness" target="_blank" rel="noopener noreferrer">Civil Defence: get prepared to respond to an emergency</a> (the page shows no date)
+            </div>
+          </div>
         </div>
       )}
 
@@ -1047,6 +1082,16 @@ ${specialisedSection}
           Whānau who may need checking on or help in an emergency (e.g.
           kaumātua). Private: trustees only, tick-box needs, consent
           required, printed separately from the Emergency Guide. */}
+      {/* ── CAN WE HOST? ──────────────────────────────────────────────────── */}
+      {section === 'capacity' && (
+        <HostingCapacity
+          settingsId={settingsId}
+          row={capacity}
+          available={capacityAvailable}
+          onSaved={saved => setCapacity(prev => ({ ...(prev || {}), ...saved }))}
+        />
+      )}
+
       {section === 'welfare' && (
         <div>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 14, gap: 12, flexWrap: 'wrap' }}>
