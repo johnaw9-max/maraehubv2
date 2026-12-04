@@ -99,9 +99,9 @@ afterEach(() => {
   containers = [];
 });
 
-async function renderTracker(props = {}, items = []) {
+async function renderTracker(props = {}, items = [], extraResponses = {}) {
   __reset();
-  __setResponses({ compliance_items: items, tasks: TASKS_FIXTURE });
+  __setResponses({ compliance_items: items, tasks: TASKS_FIXTURE, ...extraResponses });
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -173,9 +173,11 @@ test('compact row menu offers "View Document" as a button, and only when the ite
 test('the Incident Register section mounts with the new code', async () => {
   const container = await renderTracker({}, [EP_MARKER]);
 
-  const incidentsTab = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Incident Register'));
-  expect(incidentsTab).toBeTruthy();
-  await act(async () => { Simulate.click(incidentsTab); });
+  // Incident Register now sits under the "More…" drop-down
+  const more = container.querySelector('select[aria-label="More compliance sections"]');
+  expect(more).toBeTruthy();
+  more.value = 'incidents';
+  await act(async () => { Simulate.change(more); });
 
   expect(container.textContent).toContain('Log Incident');
   expect(container.querySelector('.list-row')).toBeNull(); // incidents have no compact-list rendering of their own
@@ -399,5 +401,60 @@ describe('sources on an item', () => {
     await open(c, 'Practice item');
     expect(c.querySelector('[data-testid="item-source-tag"]')).toBeNull();
     expect(c.querySelector('[data-testid="item-sources-none"]').textContent).toContain('No source recorded');
+  });
+});
+
+// ── Simpler filters (4 Dec 2026): layout only, same items ───────────────────
+describe('compliance filters are simple', () => {
+  const ITEMS = [EP_MARKER, WORKFLOW_ITEM, DOCUMENT_ITEM];
+
+  function selectByLabel(c, label) {
+    return c.querySelector(`select[aria-label="${label}"]`);
+  }
+  async function choose(select, value) {
+    select.value = value;
+    await act(async () => { Simulate.change(select); });
+  }
+
+  test('no Task / Template / Workflow filter buttons', async () => {
+    const c = await renderTracker({}, ITEMS);
+    const labels = Array.from(c.querySelectorAll('button')).map(b => b.textContent.trim());
+    ['📅 Task', '📄 Template', '🔄 Workflow'].forEach(l => expect(labels).not.toContain(l));
+    // the items themselves are all still listed
+    expect(c.textContent).toContain('Workflow Linked Item');
+    expect(c.textContent).toContain('Document Linked Item');
+  });
+
+  test('area is one drop-down that filters the list, and All areas brings it back', async () => {
+    const c = await renderTracker({}, ITEMS);
+    const sel = selectByLabel(c, 'Filter by area');
+    expect(sel).not.toBeNull();
+    expect(Array.from(sel.options).map(o => o.textContent)).toEqual(expect.arrayContaining(['📌 All areas', '🏛️ Building', '🛡️ Insurance']));
+    await choose(sel, 'insurance');
+    expect(c.textContent).toContain('Document Linked Item');
+    expect(c.textContent).not.toContain('Workflow Linked Item');
+    await choose(selectByLabel(c, 'Filter by area'), 'all');
+    expect(c.textContent).toContain('Workflow Linked Item');
+  });
+
+  test('entity filter is hidden with one entity and shown with several', async () => {
+    const one = await renderTracker({}, ITEMS, { entities: [{ id: 'e1', name: 'Trust Board' }] });
+    expect(selectByLabel(one, 'Filter by entity')).toBeNull();
+    const two = await renderTracker({}, ITEMS, { entities: [{ id: 'e1', name: 'Trust Board' }, { id: 'e2', name: 'Kōhanga' }] });
+    expect(selectByLabel(two, 'Filter by entity')).not.toBeNull();
+  });
+
+  test('More… opens the Incident Register and a back button returns to the items', async () => {
+    const c = await renderTracker({}, ITEMS);
+    expect(c.textContent).toContain('Compliance Items');
+    expect(c.textContent).not.toContain('Log Incident');
+    await choose(selectByLabel(c, 'More compliance sections'), 'incidents');
+    expect(c.textContent).toContain('Log Incident');
+    expect(c.textContent).toContain('Incident Register');
+    const back = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('← Compliance Items'));
+    expect(back).toBeDefined();
+    await act(async () => { Simulate.click(back); });
+    expect(c.textContent).toContain('Workflow Linked Item');
+    expect(c.textContent).not.toContain('Log Incident');
   });
 });

@@ -302,7 +302,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const [loading, setLoading]   = useState(true);
   const [section, setSection]   = useState('items');
   const [catFilter, setCatFilter] = useState('all');
-  const [classFilter, setClassFilter] = useState('all');
   // null = not chosen yet: opens on Start here when any item is staged, else All
   const [stageFilter, setStageFilter] = useState(null);
   const [entityFilter, setEntityFilter] = useState('all');
@@ -874,7 +873,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const stageCount = n => activeItems.filter(i => i.stage === n).length;
 
   const filteredItems = (catFilter === 'all' ? activeItems : activeItems.filter(i => i.category === catFilter))
-    .filter(i => classFilter === 'all' || i.classification === classFilter)
     .filter(i => !hasStages || activeStage === 'all' || i.stage === activeStage)
     .filter(i => entityFilter === 'all' || i.entity_id === entityFilter || i.entity_id === null)
     .slice()
@@ -1274,26 +1272,26 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
 
       {/* ── SECTION TOGGLE ───────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
-          {[
-            { key: 'items',     label: '📋 Compliance Items' },
-            ...(historyAvailable ? [{ key: 'history', label: '🛠 Maintenance History' }] : []),
-            { key: 'incidents', label: '⚠️ Incident Register' },
-          ].map((s, i) => (
-            <button
-              key={s.key}
-              onClick={() => setSection(s.key)}
-              style={{
-                padding: '9px 20px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                background: section === s.key ? 'var(--brand)' : 'var(--surface)',
-                color: section === s.key ? '#fff' : 'var(--text2)',
-                border: 'none', borderRight: i < (historyAvailable ? 2 : 1) ? '1px solid var(--border)' : 'none',
-                fontFamily: 'DM Sans, sans-serif',
-              }}
-            >
-              {s.label}
-            </button>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {section === 'items' ? (
+            <div style={{ fontSize: 18, fontWeight: 700 }}>📋 Compliance Items</div>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={() => setSection('items')} style={{ fontSize: 14 }}>← Compliance Items</button>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{section === 'history' ? '🛠 Maintenance History' : '⚠️ Incident Register'}</div>
+            </>
+          )}
+          <select
+            aria-label="More compliance sections"
+            className="form-input"
+            value=""
+            onChange={e => { if (e.target.value) setSection(e.target.value); }}
+            style={{ width: 'auto', fontSize: 14, padding: '6px 12px', borderRadius: 20 }}
+          >
+            <option value="">More…</option>
+            {historyAvailable && section !== 'history' && <option value="history">🛠 Maintenance History</option>}
+            {section !== 'incidents' && <option value="incidents">⚠️ Incident Register</option>}
+          </select>
         </div>
         {section === 'items' && (
           <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
@@ -1404,44 +1402,22 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
             </div>
           )}
 
-          {/* Classification filter — primary grouping */}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-            {[{ key: 'all', label: 'All', icon: '📌' }, ...Object.entries(CLASSIFICATIONS).map(([k, v]) => ({ key: k, label: v.label, icon: v.icon }))].map(c => (
-              <button
-                key={c.key}
-                onClick={() => setClassFilter(c.key)}
-                style={{
-                  padding: '6px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                  borderRadius: 20, border: '1px solid var(--border)',
-                  background: classFilter === c.key ? 'var(--brand)' : 'var(--surface)',
-                  color: classFilter === c.key ? '#fff' : 'var(--text2)',
-                  fontFamily: 'DM Sans, sans-serif',
-                }}
-              >
-                {c.icon} {c.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Category filter */}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
-            {[{ key: 'all', label: 'All', icon: '📌' }, ...Object.entries(CATEGORIES).map(([k, v]) => ({ key: k, label: v.label, icon: v.icon }))].map(c => (
-              <button
-                key={c.key}
-                onClick={() => setCatFilter(c.key)}
-                style={{
-                  padding: '6px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                  borderRadius: 20, border: '1px solid var(--border)',
-                  background: catFilter === c.key ? 'var(--brand)' : 'var(--surface)',
-                  color: catFilter === c.key ? '#fff' : 'var(--text2)',
-                  fontFamily: 'DM Sans, sans-serif',
-                }}
-              >
-                {c.icon} {c.label}
-              </button>
-            ))}
-            {entities.length > 0 && (
+          {/* Area filter: one drop-down instead of nine buttons. Class (Task/Template/Workflow)
+              is no longer a filter: it is a builder's idea and means nothing to a trustee. */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+            <select
+              aria-label="Filter by area"
+              className="form-input"
+              value={catFilter}
+              onChange={e => setCatFilter(e.target.value)}
+              style={{ width: 'auto', fontSize: 14, padding: '6px 12px', borderRadius: 20 }}
+            >
+              <option value="all">📌 All areas</option>
+              {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
+            </select>
+            {entities.length > 1 && (
               <select
+                aria-label="Filter by entity"
                 className="form-input"
                 value={entityFilter}
                 onChange={e => setEntityFilter(e.target.value)}
