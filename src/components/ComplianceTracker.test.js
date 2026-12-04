@@ -411,6 +411,11 @@ describe('compliance filters are simple', () => {
   function selectByLabel(c, label) {
     return c.querySelector(`select[aria-label="${label}"]`);
   }
+  async function openControls(c) {
+    const btn = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Filter and sort'));
+    expect(btn).toBeDefined();
+    await act(async () => { Simulate.click(btn); });
+  }
   async function choose(select, value) {
     select.value = value;
     await act(async () => { Simulate.change(select); });
@@ -427,6 +432,8 @@ describe('compliance filters are simple', () => {
 
   test('area is one drop-down that filters the list, and All areas brings it back', async () => {
     const c = await renderTracker({}, ITEMS);
+    expect(selectByLabel(c, 'Filter by area')).toBeNull(); // tucked away until asked for
+    await openControls(c);
     const sel = selectByLabel(c, 'Filter by area');
     expect(sel).not.toBeNull();
     expect(Array.from(sel.options).map(o => o.textContent)).toEqual(expect.arrayContaining(['📌 All areas', '🏛️ Building', '🛡️ Insurance']));
@@ -439,8 +446,10 @@ describe('compliance filters are simple', () => {
 
   test('entity filter is hidden with one entity and shown with several', async () => {
     const one = await renderTracker({}, ITEMS, { entities: [{ id: 'e1', name: 'Trust Board' }] });
+    await openControls(one);
     expect(selectByLabel(one, 'Filter by entity')).toBeNull();
     const two = await renderTracker({}, ITEMS, { entities: [{ id: 'e1', name: 'Trust Board' }, { id: 'e2', name: 'Kōhanga' }] });
+    await openControls(two);
     expect(selectByLabel(two, 'Filter by entity')).not.toBeNull();
   });
 
@@ -456,5 +465,22 @@ describe('compliance filters are simple', () => {
     await act(async () => { Simulate.click(back); });
     expect(c.textContent).toContain('Workflow Linked Item');
     expect(c.textContent).not.toContain('Log Incident');
+  });
+});
+
+describe('calmer top of the page', () => {
+  test('the Ask box starts as a small button and opens when tapped', async () => {
+    const c = await renderTracker({}, [EP_MARKER, WORKFLOW_ITEM]);
+    expect(c.textContent).not.toContain('Answers come only from your compliance items');
+    const btn = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Ask a question'));
+    expect(btn).toBeDefined();
+    await act(async () => { Simulate.click(btn); });
+    expect(c.textContent).toContain('Answers come only from your compliance items');
+  });
+
+  test('no red emergency banner, and the items are still all listed', async () => {
+    const c = await renderTracker({}, [EP_MARKER, OVERDUE_ITEM]);
+    expect(c.textContent).not.toContain('need attention');
+    expect(c.textContent).toContain(OVERDUE_ITEM.name);
   });
 });

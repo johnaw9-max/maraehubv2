@@ -571,7 +571,10 @@ export default function TrusteeDashboard({ profile, onLogout }) {
         {/* ── COMPLIANCE ─────────────────────────────────────────────────── */}
         {activeTab === 'compliance' && (
           <>
-            <KpiBar tiles={kpis.compliance || []} loading={kpiLoading.compliance} count={4} />
+            {/* One quiet line instead of four big tiles */}
+            <div data-testid="compliance-summary-line" style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 12, minHeight: 20 }}>
+              {kpiLoading.compliance ? '' : (kpis.compliance || []).map(t => `${t.icon} ${t.value} ${String(t.label).toLowerCase()}`).join('  ·  ')}
+            </div>
             <ComplianceTracker onStartWorkflow={handleStartWorkflow} onCreateRisk={handleCreateRisk} />
           </>
         )}
