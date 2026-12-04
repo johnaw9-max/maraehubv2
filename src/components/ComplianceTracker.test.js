@@ -469,12 +469,8 @@ describe('compliance filters are simple', () => {
 });
 
 describe('calmer top of the page', () => {
-  test('the Ask box starts as a small button and opens when tapped', async () => {
+  test('the Ask box stays as the open box', async () => {
     const c = await renderTracker({}, [EP_MARKER, WORKFLOW_ITEM]);
-    expect(c.textContent).not.toContain('Answers come only from your compliance items');
-    const btn = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Ask a question'));
-    expect(btn).toBeDefined();
-    await act(async () => { Simulate.click(btn); });
     expect(c.textContent).toContain('Answers come only from your compliance items');
   });
 
@@ -483,4 +479,17 @@ describe('calmer top of the page', () => {
     expect(c.textContent).not.toContain('need attention');
     expect(c.textContent).toContain(OVERDUE_ITEM.name);
   });
+
+  test('unanswered questions fold into one line and open when tapped', async () => {
+    const Q_ITEM = { ...DOCUMENT_ITEM, id: 'q1', name: 'Charity return filed', framework_class: 'conditional_legal', applies: 'not_answered', applicability_test: 'Does the marae employ anyone?', category: 'other' };
+    const c = await renderTracker({}, [Q_ITEM]);
+    expect(c.querySelector('[data-testid="question-panel"]')).toBeNull();
+    const toggle = c.querySelector('[data-testid="setup-toggle"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle.textContent).toMatch(/question/);
+    await act(async () => { Simulate.click(toggle); });
+    expect(c.querySelector('[data-testid="question-panel"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="group-yes"]')).not.toBeNull();
+  });
 });
+

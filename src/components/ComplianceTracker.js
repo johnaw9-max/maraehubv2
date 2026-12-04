@@ -301,7 +301,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const [fireWardens, setFireWardens] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [section, setSection]   = useState('items');
-  const [askOpen, setAskOpen]     = useState(false);
+  const [setupOpen, setSetupOpen]   = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
   // null = not chosen yet: opens on Start here when any item is staged, else All
@@ -1290,11 +1290,20 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
       {/* ── COMPLIANCE ITEMS SECTION ─────────────────────────────────────── */}
       {section === 'items' && (
         <>
-          {askOpen ? (
-            <AskCompliance items={items} sourcesByKey={sourcesByKey} />
-          ) : (
-            <button type="button" className="btn" onClick={() => setAskOpen(true)} style={{ fontSize: 14, marginBottom: 12 }}>💬 Ask a question</button>
-          )}
+          <AskCompliance items={items} sourcesByKey={sourcesByKey} />
+          {/* Setup questions and "what to do next" fold into one line until tapped */}
+          {(() => {
+            const nOpenQ = groupOpenQuestions(items).length;
+            const nNext = items.some(i => 'applies' in i) ? nextSteps(items).total : 0;
+            if (nOpenQ === 0 && nNext === 0) return null;
+            const label = nOpenQ > 0 ? `${nOpenQ} question${nOpenQ !== 1 ? 's' : ''} to answer` : `What to do next (${nNext})`;
+            return (
+              <button type="button" className="btn" data-testid="setup-toggle" aria-expanded={setupOpen} onClick={() => setSetupOpen(o => !o)} style={{ fontSize: 14, marginBottom: 12 }}>
+                ❓ {label} {setupOpen ? '▲' : '▼'}
+              </button>
+            );
+          })()}
+          {setupOpen && <>
           {/* Stage tabs: only shown when items have been staged */}
           {(() => {
             const groups = groupOpenQuestions(items);
@@ -1350,6 +1359,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
               </div>
             );
           })()}
+          </>}
 
           {hasStages && (
             <div style={{ marginBottom: 12 }}>
