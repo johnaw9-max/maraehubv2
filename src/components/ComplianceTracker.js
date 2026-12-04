@@ -301,6 +301,8 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const [fireWardens, setFireWardens] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [section, setSection]   = useState('items');
+  const [setupOpen, setSetupOpen]   = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
   // null = not chosen yet: opens on Start here when any item is staged, else All
   const [stageFilter, setStageFilter] = useState(null);
@@ -860,11 +862,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const counts = { overdue: 0, due_soon: 0, compliant: 0, not_set: 0 };
   activeItems.forEach(item => counts[getItemComplianceStatus(item)]++);
 
-  const epItems = activeItems.filter(i => i.category === 'emergency_preparedness');
-  const epOverdue  = epItems.filter(i => getItemComplianceStatus(i) === 'overdue');
-  const epNotSet   = epItems.filter(i => getItemComplianceStatus(i) === 'not_set');
-  const epAlert    = epOverdue.length + epNotSet.length;
-
   const hasStages = activeItems.some(i => i.stage);
   // A marae with a mix of staged and unstaged items (older items have no stage) opens on All, so no item is hidden
   // behind a stage tab it does not belong to. Only a fully staged list opens on 'Start here'.
@@ -1244,32 +1241,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
         </div>
       )}
 
-      {/* ── EMERGENCY PREPAREDNESS ALERT ─────────────────────────────────── */}
-      {epItems.length > 0 && epAlert > 0 && (
-        <div
-          style={{
-            background: '#fce8e8', border: '1px solid #f5b8b8', borderLeft: '4px solid #8b0000',
-            borderRadius: 8, padding: '12px 16px', marginBottom: 16,
-            display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer',
-          }}
-          onClick={() => { setSection('items'); setCatFilter('emergency_preparedness'); }}
-        >
-          <span style={{ fontSize: 18 }}>🆘</span>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#8b0000' }}>
-              Emergency Preparedness — {epAlert} item{epAlert !== 1 ? 's' : ''} need attention
-            </div>
-            <div style={{ fontSize: 14, color: '#a63020', marginTop: 2 }}>
-              {epOverdue.length > 0 && `${epOverdue.length} overdue`}
-              {epOverdue.length > 0 && epNotSet.length > 0 && ' · '}
-              {epNotSet.length > 0 && `${epNotSet.length} not yet scheduled`}
-              {' — click to review'}
-            </div>
-          </div>
-          <span style={{ fontSize: 11, color: '#a63020', opacity: 0.7 }}>→</span>
-        </div>
-      )}
-
       {/* ── SECTION TOGGLE ───────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -1281,17 +1252,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
               <div style={{ fontSize: 18, fontWeight: 700 }}>{section === 'history' ? '🛠 Maintenance History' : '⚠️ Incident Register'}</div>
             </>
           )}
-          <select
-            aria-label="More compliance sections"
-            className="form-input"
-            value=""
-            onChange={e => { if (e.target.value) setSection(e.target.value); }}
-            style={{ width: 'auto', fontSize: 14, padding: '6px 12px', borderRadius: 20 }}
-          >
-            <option value="">More…</option>
-            {historyAvailable && section !== 'history' && <option value="history">🛠 Maintenance History</option>}
-            {section !== 'incidents' && <option value="incidents">⚠️ Incident Register</option>}
-          </select>
+          {historyAvailable && section !== 'history' && (
+            <button type="button" className="btn" onClick={() => setSection('history')} style={{ fontSize: 14 }}>🛠 Maintenance History</button>
+          )}
+          {section !== 'incidents' && (
+            <button type="button" className="btn" onClick={() => setSection('incidents')} style={{ fontSize: 14 }}>⚠️ Incident Register</button>
+          )}
         </div>
         {section === 'items' && (
           <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
@@ -1320,6 +1286,19 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
       {section === 'items' && (
         <>
           <AskCompliance items={items} sourcesByKey={sourcesByKey} />
+          {/* Setup questions and "what to do next" fold into one line until tapped */}
+          {(() => {
+            const nOpenQ = groupOpenQuestions(items).length;
+            const nNext = items.some(i => 'applies' in i) ? nextSteps(items).total : 0;
+            if (nOpenQ === 0 && nNext === 0) return null;
+            const label = nOpenQ > 0 ? `${nOpenQ} question${nOpenQ !== 1 ? 's' : ''} to answer` : `What to do next (${nNext})`;
+            return (
+              <button type="button" className="btn" data-testid="setup-toggle" aria-expanded={setupOpen} onClick={() => setSetupOpen(o => !o)} style={{ fontSize: 14, marginBottom: 12 }}>
+                ❓ {label} {setupOpen ? '▲' : '▼'}
+              </button>
+            );
+          })()}
+          {setupOpen && <>
           {/* Stage tabs: only shown when items have been staged */}
           {(() => {
             const groups = groupOpenQuestions(items);
@@ -1375,6 +1354,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
               </div>
             );
           })()}
+          </>}
 
           {hasStages && (
             <div style={{ marginBottom: 12 }}>
@@ -1404,6 +1384,15 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
 
           {/* Area filter: one drop-down instead of nine buttons. Class (Task/Template/Workflow)
               is no longer a filter: it is a builder's idea and means nothing to a trustee. */}
+          {(() => {
+            const filtersInUse = catFilter !== 'all' || entityFilter !== 'all';
+            return (
+              <button type="button" className="btn" onClick={() => setControlsOpen(o => !o)} aria-expanded={controlsOpen || filtersInUse} style={{ fontSize: 14, marginBottom: 12 }}>
+                ⚙️ Filter and sort{filtersInUse ? ' (filtered)' : ''} {controlsOpen || filtersInUse ? '▲' : '▼'}
+              </button>
+            );
+          })()}
+          {(controlsOpen || catFilter !== 'all' || entityFilter !== 'all') && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
             <select
               aria-label="Filter by area"
@@ -1430,6 +1419,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
             <SortSelect value={sortMode} onChange={setSortMode} options={COMPLIANCE_SORT_OPTIONS} />
             <ViewToggle mode={itemsViewMode} onChange={setItemsViewMode} />
           </div>
+          )}
 
           {itemsViewMode === 'compact' && <style>{LIST_ROW_RESPONSIVE_CSS}</style>}
 

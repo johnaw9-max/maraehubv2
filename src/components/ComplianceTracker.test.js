@@ -173,11 +173,9 @@ test('compact row menu offers "View Document" as a button, and only when the ite
 test('the Incident Register section mounts with the new code', async () => {
   const container = await renderTracker({}, [EP_MARKER]);
 
-  // Incident Register now sits under the "More…" drop-down
-  const more = container.querySelector('select[aria-label="More compliance sections"]');
-  expect(more).toBeTruthy();
-  more.value = 'incidents';
-  await act(async () => { Simulate.change(more); });
+  const incidentsTab = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Incident Register'));
+  expect(incidentsTab).toBeTruthy();
+  await act(async () => { Simulate.click(incidentsTab); });
 
   expect(container.textContent).toContain('Log Incident');
   expect(container.querySelector('.list-row')).toBeNull(); // incidents have no compact-list rendering of their own
@@ -411,6 +409,11 @@ describe('compliance filters are simple', () => {
   function selectByLabel(c, label) {
     return c.querySelector(`select[aria-label="${label}"]`);
   }
+  async function openControls(c) {
+    const btn = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Filter and sort'));
+    expect(btn).toBeDefined();
+    await act(async () => { Simulate.click(btn); });
+  }
   async function choose(select, value) {
     select.value = value;
     await act(async () => { Simulate.change(select); });
@@ -427,6 +430,8 @@ describe('compliance filters are simple', () => {
 
   test('area is one drop-down that filters the list, and All areas brings it back', async () => {
     const c = await renderTracker({}, ITEMS);
+    expect(selectByLabel(c, 'Filter by area')).toBeNull(); // tucked away until asked for
+    await openControls(c);
     const sel = selectByLabel(c, 'Filter by area');
     expect(sel).not.toBeNull();
     expect(Array.from(sel.options).map(o => o.textContent)).toEqual(expect.arrayContaining(['📌 All areas', '🏛️ Building', '🛡️ Insurance']));
@@ -439,16 +444,20 @@ describe('compliance filters are simple', () => {
 
   test('entity filter is hidden with one entity and shown with several', async () => {
     const one = await renderTracker({}, ITEMS, { entities: [{ id: 'e1', name: 'Trust Board' }] });
+    await openControls(one);
     expect(selectByLabel(one, 'Filter by entity')).toBeNull();
     const two = await renderTracker({}, ITEMS, { entities: [{ id: 'e1', name: 'Trust Board' }, { id: 'e2', name: 'Kōhanga' }] });
+    await openControls(two);
     expect(selectByLabel(two, 'Filter by entity')).not.toBeNull();
   });
 
-  test('More… opens the Incident Register and a back button returns to the items', async () => {
+  test('the Incident Register has its own named button and a back button returns to the items', async () => {
     const c = await renderTracker({}, ITEMS);
     expect(c.textContent).toContain('Compliance Items');
     expect(c.textContent).not.toContain('Log Incident');
-    await choose(selectByLabel(c, 'More compliance sections'), 'incidents');
+    const incBtn = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Incident Register'));
+    expect(incBtn).toBeDefined();
+    await act(async () => { Simulate.click(incBtn); });
     expect(c.textContent).toContain('Log Incident');
     expect(c.textContent).toContain('Incident Register');
     const back = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('← Compliance Items'));
@@ -458,3 +467,29 @@ describe('compliance filters are simple', () => {
     expect(c.textContent).not.toContain('Log Incident');
   });
 });
+
+describe('calmer top of the page', () => {
+  test('the Ask box stays as the open box', async () => {
+    const c = await renderTracker({}, [EP_MARKER, WORKFLOW_ITEM]);
+    expect(c.textContent).toContain('Answers come only from your compliance items');
+  });
+
+  test('no red emergency banner, and the items are still all listed', async () => {
+    const c = await renderTracker({}, [EP_MARKER, OVERDUE_ITEM]);
+    expect(c.textContent).not.toContain('need attention');
+    expect(c.textContent).toContain(OVERDUE_ITEM.name);
+  });
+
+  test('unanswered questions fold into one line and open when tapped', async () => {
+    const Q_ITEM = { ...DOCUMENT_ITEM, id: 'q1', name: 'Charity return filed', framework_class: 'conditional_legal', applies: 'not_answered', applicability_test: 'Does the marae employ anyone?', category: 'other' };
+    const c = await renderTracker({}, [Q_ITEM]);
+    expect(c.querySelector('[data-testid="question-panel"]')).toBeNull();
+    const toggle = c.querySelector('[data-testid="setup-toggle"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle.textContent).toMatch(/question/);
+    await act(async () => { Simulate.click(toggle); });
+    expect(c.querySelector('[data-testid="question-panel"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="group-yes"]')).not.toBeNull();
+  });
+});
+
