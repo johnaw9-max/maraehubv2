@@ -173,11 +173,9 @@ test('compact row menu offers "View Document" as a button, and only when the ite
 test('the Incident Register section mounts with the new code', async () => {
   const container = await renderTracker({}, [EP_MARKER]);
 
-  // Incident Register now sits under the "More…" drop-down
-  const more = container.querySelector('select[aria-label="More compliance sections"]');
-  expect(more).toBeTruthy();
-  more.value = 'incidents';
-  await act(async () => { Simulate.change(more); });
+  const incidentsTab = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Incident Register'));
+  expect(incidentsTab).toBeTruthy();
+  await act(async () => { Simulate.click(incidentsTab); });
 
   expect(container.textContent).toContain('Log Incident');
   expect(container.querySelector('.list-row')).toBeNull(); // incidents have no compact-list rendering of their own
@@ -453,11 +451,13 @@ describe('compliance filters are simple', () => {
     expect(selectByLabel(two, 'Filter by entity')).not.toBeNull();
   });
 
-  test('More… opens the Incident Register and a back button returns to the items', async () => {
+  test('the Incident Register has its own named button and a back button returns to the items', async () => {
     const c = await renderTracker({}, ITEMS);
     expect(c.textContent).toContain('Compliance Items');
     expect(c.textContent).not.toContain('Log Incident');
-    await choose(selectByLabel(c, 'More compliance sections'), 'incidents');
+    const incBtn = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Incident Register'));
+    expect(incBtn).toBeDefined();
+    await act(async () => { Simulate.click(incBtn); });
     expect(c.textContent).toContain('Log Incident');
     expect(c.textContent).toContain('Incident Register');
     const back = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('← Compliance Items'));

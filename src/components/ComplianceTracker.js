@@ -1252,17 +1252,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
               <div style={{ fontSize: 18, fontWeight: 700 }}>{section === 'history' ? '🛠 Maintenance History' : '⚠️ Incident Register'}</div>
             </>
           )}
-          <select
-            aria-label="More compliance sections"
-            className="form-input"
-            value=""
-            onChange={e => { if (e.target.value) setSection(e.target.value); }}
-            style={{ width: 'auto', fontSize: 14, padding: '6px 12px', borderRadius: 20 }}
-          >
-            <option value="">More…</option>
-            {historyAvailable && section !== 'history' && <option value="history">🛠 Maintenance History</option>}
-            {section !== 'incidents' && <option value="incidents">⚠️ Incident Register</option>}
-          </select>
+          {historyAvailable && section !== 'history' && (
+            <button type="button" className="btn" onClick={() => setSection('history')} style={{ fontSize: 14 }}>🛠 Maintenance History</button>
+          )}
+          {section !== 'incidents' && (
+            <button type="button" className="btn" onClick={() => setSection('incidents')} style={{ fontSize: 14 }}>⚠️ Incident Register</button>
+          )}
         </div>
         {section === 'items' && (
           <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
