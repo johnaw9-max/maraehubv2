@@ -9,6 +9,7 @@ import { useSortPreference } from '../lib/useSortPreference';
 import SortSelect from './SortSelect';
 import CommentModal from './CommentModal';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { matchesQuery } from '../lib/listSearch';
 
 const COLUMNS = [
   { key: 'open',        label: 'Open',        icon: '📋', headerBg: '#e8eef8', headerColor: '#1a4a8a' },
@@ -571,6 +572,7 @@ export default function TaskBoard() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [search, setSearch] = useState('');
+  const [personFilter, setPersonFilter] = useState('all'); // 'all', '__none__' (unassigned) or a person's name
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [showArchive, setShowArchive] = useState(false);
   const [commentCounts, setCommentCounts] = useState({});
@@ -618,11 +620,32 @@ export default function TaskBoard() {
     completedToday: visibleTasks.filter(t => isCompletedToday(t)).length,
   }), [visibleTasks]);
 
-  const filtered = useMemo(() => {
-    if (!search.trim()) return visibleTasks;
-    const q = search.toLowerCase();
-    return visibleTasks.filter(t => t.title?.toLowerCase().includes(q));
-  }, [visibleTasks, search]);
+  // People who have tasks, with how many are still open, for the Person filter (like monday.com's Person filter).
+  const people = useMemo(() => {
+    const byName = new Map();
+    visibleTasks.forEach(t => {
+      const name = (t.assigned_to || '').trim();
+      if (!name) return;
+      const entry = byName.get(name) || { name, open: 0 };
+      if (t.status !== 'completed' && t.status !== 'cancelled') entry.open += 1;
+      byName.set(name, entry);
+    });
+    return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [visibleTasks]);
+  const unassignedOpen = useMemo(
+    () => visibleTasks.filter(t => !(t.assigned_to || '').trim() && t.status !== 'completed' && t.status !== 'cancelled').length,
+    [visibleTasks]
+  );
+
+  // Search matches the task title or the person it is assigned to; the Person filter narrows to one person (or nobody).
+  const filtered = useMemo(() => visibleTasks
+    .filter(t => {
+      const who = (t.assigned_to || '').trim();
+      if (personFilter === 'all') return true;
+      return personFilter === '__none__' ? !who : who === personFilter;
+    })
+    .filter(t => matchesQuery([t.title, t.assigned_to], search)),
+  [visibleTasks, search, personFilter]);
 
   const ARCHIVE_THRESHOLD = 50;
   const archivedTasks = useMemo(() => {
@@ -782,13 +805,20 @@ export default function TaskBoard() {
           <input
             type="text"
             className="form-input"
-            placeholder="Search tasks by title..."
+            placeholder="Search tasks by title or person..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             style={{ paddingLeft: 32, width: 300 }}
           />
         </div>
-        {search.trim() && (
+        <select aria-label="Filter tasks by person" className="form-input" value={personFilter}
+          onChange={e => setPersonFilter(e.target.value)}
+          style={{ width: 'auto', fontSize: 14, flex: '0 0 auto' }}>
+          <option value="all">👤 All people</option>
+          {people.map(p => <option key={p.name} value={p.name}>{p.name} ({p.open} open)</option>)}
+          <option value="__none__">Unassigned ({unassignedOpen} open)</option>
+        </select>
+        {(search.trim() || personFilter !== 'all') && (
           <span style={{ fontSize: 14, color: 'var(--text3)' }}>
             {filtered.length} result{filtered.length !== 1 ? 's' : ''}
           </span>
