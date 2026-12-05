@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { buildMonthColumns, buildBoardRows, buildGapSummary, buildBoardPrintHtml, formatDay, filterRowsByName } from '../lib/complianceEvidence';
 import { getItemComplianceStatus } from '../lib/complianceStatus';
+import SearchBox from './SearchBox';
 
 // One-page board: every compliance item against the last 12 months, showing when it was
 // actually done. Click a row to open its full history, proof and print page.
@@ -90,17 +91,7 @@ export default function MaintenanceHistoryBoard({ items, categories, refreshKey,
         A blank row just means nothing has been recorded yet. Tap ✓ Done on an item when it is done, or tap a row to add a past record, see its proof and print an evidence page.
         {withRecord === 0 && recurring.length > 0 && <strong> Nothing is recorded yet, so nothing counts as compliant.</strong>}
       </p>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-        <input type="search" className="form-input" value={query} onChange={e => setQuery(e.target.value)}
-          placeholder="🔍 Search for a check, e.g. generator" aria-label="Search checks by name"
-          style={{ flex: '1 1 260px', maxWidth: 420 }} />
-        {searching && (
-          <>
-            <button type="button" className="btn btn-secondary" onClick={() => setQuery('')}>✕ Clear</button>
-            <span style={{ fontSize: 13, color: 'var(--text3)' }}>{shownCount} of {rows.length} shown</span>
-          </>
-        )}
-      </div>
+      <SearchBox value={query} onChange={setQuery} placeholder="🔍 Search for a check, e.g. generator" label="Search checks by name" shown={shownCount} total={rows.length} />
       <div className="panel" style={{ padding: '12px 14px', marginBottom: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Gaps to look at</div>

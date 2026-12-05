@@ -1,3 +1,5 @@
+import { normaliseSearch, matchesQuery } from './listSearch';
+export { normaliseSearch };
 // Builds the printable "evidence of completion" page for one compliance item.
 // Pure functions (no React, no network) so they are easy to test.
 
@@ -193,17 +195,7 @@ export function itemUpdatesForDone(item, doneOn) {
   return updates;
 }
 
-// Plain-text search for the history board. Ignores capitals and macrons, so "kaumatua" finds "kaumātua".
-export function normaliseSearch(text) {
-  return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
-
 // Rows whose item name contains every word typed. An empty search returns every row.
 export function filterRowsByName(rows, query) {
-  const words = normaliseSearch(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return rows || [];
-  return (rows || []).filter(r => {
-    const name = normaliseSearch(r && r.item && r.item.name);
-    return words.every(w => name.includes(w));
-  });
+  return (rows || []).filter(r => matchesQuery([r && r.item && r.item.name], query));
 }
