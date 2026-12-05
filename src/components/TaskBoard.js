@@ -562,7 +562,7 @@ function TaskListView({
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function TaskBoard() {
+export default function TaskBoard({ myName = '' }) {
   const profiles = useProfiles();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -632,6 +632,7 @@ export default function TaskBoard() {
     });
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [visibleTasks]);
+  const me = (myName || '').trim();
   const unassignedOpen = useMemo(
     () => visibleTasks.filter(t => !(t.assigned_to || '').trim() && t.status !== 'completed' && t.status !== 'cancelled').length,
     [visibleTasks]
@@ -811,10 +812,23 @@ export default function TaskBoard() {
             style={{ paddingLeft: 32, width: 300 }}
           />
         </div>
+        {me && (
+          <button type="button" onClick={() => setPersonFilter(personFilter === me ? 'all' : me)}
+            aria-pressed={personFilter === me} title="Show only the tasks assigned to me"
+            style={{
+              flex: '0 0 auto', padding: '8px 14px', borderRadius: 20, fontSize: 14, fontWeight: 600, cursor: 'pointer',
+              border: '1px solid var(--border)', fontFamily: 'DM Sans, sans-serif',
+              background: personFilter === me ? 'var(--brand)' : 'var(--surface)',
+              color: personFilter === me ? '#fff' : 'var(--text2)',
+            }}>
+            👤 Mine
+          </button>
+        )}
         <select aria-label="Filter tasks by person" className="form-input" value={personFilter}
           onChange={e => setPersonFilter(e.target.value)}
           style={{ width: 'auto', fontSize: 14, flex: '0 0 auto' }}>
           <option value="all">👤 All people</option>
+          {me && !people.some(p => p.name === me) && <option value={me}>{me} (0 open)</option>}
           {people.map(p => <option key={p.name} value={p.name}>{p.name} ({p.open} open)</option>)}
           <option value="__none__">Unassigned ({unassignedOpen} open)</option>
         </select>

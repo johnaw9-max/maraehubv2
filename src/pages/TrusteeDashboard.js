@@ -540,7 +540,7 @@ export default function TrusteeDashboard({ profile, onLogout }) {
         {activeTab === 'documents' && <DocumentsManager />}
 
         {/* ── TASKS ──────────────────────────────────────────────────────── */}
-        {activeTab === 'tasks' && <TaskBoard />}
+        {activeTab === 'tasks' && <TaskBoard myName={profile?.full_name} />}
 
         {/* ── FINANCE ────────────────────────────────────────────────────── */}
         {activeTab === 'finance' && (
