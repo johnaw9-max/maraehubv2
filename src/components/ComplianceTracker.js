@@ -13,6 +13,8 @@ import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import ViewToggle from './ViewToggle';
 import { recordCompletion } from '../lib/complianceCompletions';
 import ComplianceHistoryModal from './ComplianceHistoryModal';
+import SearchBox from './SearchBox';
+import { matchesQuery } from '../lib/listSearch';
 import MaintenanceHistoryBoard from './MaintenanceHistoryBoard';
 import ItemSources from './ItemSources';
 import AskCompliance from './AskCompliance';
@@ -315,6 +317,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const [expandedWhy, setExpandedWhy] = useState(null);
   const [sourcesByKey, setSourcesByKey] = useState({});
   const [showNeverAssessed, setShowNeverAssessed] = useState(false);
+  const [itemSearch, setItemSearch] = useState('');
   // "Not applicable, with a reason": an item the marae records as not applying to it. Kept, never deleted.
   const [showNotApplicable, setShowNotApplicable] = useState(false);
   const [naTarget, setNaTarget] = useState(null);
@@ -869,9 +872,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const activeStage = stageFilter ?? (hasStages && !someUnstaged ? 1 : 'all');
   const stageCount = n => activeItems.filter(i => i.stage === n).length;
 
-  const filteredItems = (catFilter === 'all' ? activeItems : activeItems.filter(i => i.category === catFilter))
-    .filter(i => !hasStages || activeStage === 'all' || i.stage === activeStage)
+  // Typing in the search box looks across every area and stage, so a check is never hidden behind a tab or filter.
+  const searchingItems = itemSearch.trim().length > 0;
+  const filteredItems = (catFilter === 'all' || searchingItems ? activeItems : activeItems.filter(i => i.category === catFilter))
+    .filter(i => !hasStages || activeStage === 'all' || searchingItems || i.stage === activeStage)
     .filter(i => entityFilter === 'all' || i.entity_id === entityFilter || i.entity_id === null)
+    .filter(i => matchesQuery([i.name, i.notes, i.responsible_name], itemSearch))
     .slice()
     .sort(compareComplianceByMode(sortMode));
 
@@ -1278,6 +1284,11 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
           categories={CATEGORIES}
           refreshKey={historyVersion}
           onOpenHistory={setHistoryItem}
+          onAddItem={(name) => {
+            setSection('items');
+            setEditItem(null); setItemForm({ ...EMPTY_ITEM, name });
+            setItemFile(null); setItemError(''); setShowItemModal(true);
+          }}
           maraeName={maraeName}
         />
       )}
@@ -1382,6 +1393,9 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
             </div>
           )}
 
+          <SearchBox value={itemSearch} onChange={setItemSearch} placeholder="🔍 Search checks by name, notes or who is responsible"
+            label="Search compliance items" shown={filteredItems.length} total={activeItems.length} />
+
           {/* Area filter: one drop-down instead of nine buttons. Class (Task/Template/Workflow)
               is no longer a filter: it is a builder's idea and means nothing to a trustee. */}
           {(() => {
@@ -1424,7 +1438,16 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
           {itemsViewMode === 'compact' && <style>{LIST_ROW_RESPONSIVE_CSS}</style>}
 
           {/* Items list */}
-          {filteredItems.length === 0 ? (
+          {filteredItems.length === 0 && searchingItems ? (
+            <div className="empty-state">
+              <div className="emoji">🔍</div>
+              <div>No check matches “{itemSearch.trim()}”.</div>
+              <button type="button" className="btn-primary" style={{ marginTop: 12 }}
+                onClick={() => { setEditItem(null); setItemForm({ ...EMPTY_ITEM, name: itemSearch.trim() }); setItemFile(null); setItemError(''); setShowItemModal(true); }}>
+                + Add “{itemSearch.trim()}” as a new check
+              </button>
+            </div>
+          ) : filteredItems.length === 0 ? (
             <div className="empty-state"><div className="emoji">✅</div><div>No compliance items in this category</div></div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1446,10 +1469,10 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
                   fontFamily: 'DM Sans, sans-serif',
                 }}
               >
-                <span>{showNeverAssessed ? '▲' : '▼'}</span>
+                <span>{(showNeverAssessed || searchingItems) ? '▲' : '▼'}</span>
                 <span>📋 Never Assessed — {neverAssessedItems.length} item{neverAssessedItems.length !== 1 ? 's' : ''}</span>
               </button>
-              {showNeverAssessed && (
+              {(showNeverAssessed || searchingItems) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
                   {neverAssessedItems.map(item => (
                     <div key={item.id}>

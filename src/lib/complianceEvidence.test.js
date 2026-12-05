@@ -150,3 +150,34 @@ describe('Board View: regular checks with no record yet', () => {
     expect(describeNoRecord([])).toBeNull();
   });
 });
+
+describe('filterRowsByName (history board search)', () => {
+  const { filterRowsByName, normaliseSearch } = require('./complianceEvidence');
+  const rows = [
+    { item: { id: 1, name: 'Generator — tested, fuelled, serviced' } },
+    { item: { id: 2, name: 'Community welfare register — vulnerable whānau who need checking on' } },
+    { item: { id: 3, name: 'Fire extinguishers — inspected and serviced' } },
+  ];
+  test('empty search shows everything', () => {
+    expect(filterRowsByName(rows, '')).toHaveLength(3);
+    expect(filterRowsByName(rows, '   ')).toHaveLength(3);
+    expect(filterRowsByName(rows, undefined)).toHaveLength(3);
+  });
+  test('ignores capitals and finds part of a name', () => {
+    expect(filterRowsByName(rows, 'GENERATOR').map(r => r.item.id)).toEqual([1]);
+    expect(filterRowsByName(rows, 'serviced').map(r => r.item.id)).toEqual([1, 3]);
+  });
+  test('ignores macrons both ways', () => {
+    expect(filterRowsByName(rows, 'whanau').map(r => r.item.id)).toEqual([2]);
+    expect(filterRowsByName(rows, 'whānau').map(r => r.item.id)).toEqual([2]);
+  });
+  test('every word typed must match', () => {
+    expect(filterRowsByName(rows, 'fire serviced').map(r => r.item.id)).toEqual([3]);
+    expect(filterRowsByName(rows, 'fire generator')).toEqual([]);
+  });
+  test('no match gives an empty list, and a row with no name does not crash', () => {
+    expect(filterRowsByName(rows, 'zzz')).toEqual([]);
+    expect(filterRowsByName([{ item: {} }, { item: null }], 'a')).toEqual([]);
+    expect(normaliseSearch(null)).toBe('');
+  });
+});

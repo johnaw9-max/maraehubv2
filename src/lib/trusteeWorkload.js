@@ -81,6 +81,24 @@ export function normalizeItems(dataByTable, fullName = null) {
   });
 }
 
+// Pure: how many open items have no owner at all, so they appear on nobody's
+// list. Compliance checks that are not applicable, or never assessed (no due
+// date and no check recorded), are left out -- they are shown elsewhere as
+// "not yet assessed" and would only add noise here.
+export function countUnowned(dataByTable) {
+  return SOURCES.reduce((sum, src) => {
+    const rows = dataByTable[src.table] || [];
+    return sum + rows.filter(r => {
+      if (!src.isOpen(r) || (r[src.field] || '').trim()) return false;
+      if (src.table === 'compliance_items') {
+        if (r.not_applicable_at) return false;
+        if (!r.due_date && !r.last_checked_date) return false;
+      }
+      return true;
+    }).length;
+  }, 0);
+}
+
 // Async: fetches every assignee-bearing table fresh, for callers that don't
 // already have this data loaded (e.g. MaraeSettings' offboarding/handover
 // flows, which run on demand rather than on every page load).

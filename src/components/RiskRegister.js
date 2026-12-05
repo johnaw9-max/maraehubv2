@@ -9,6 +9,8 @@ import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import { calcRating } from '../lib/riskRating';
 import SourceHuiLink from './SourceHuiLink';
+import SearchBox from './SearchBox';
+import { matchesQuery } from '../lib/listSearch';
 
 const CATEGORIES   = ['Health & Safety', 'Financial', 'Governance', 'Environmental', 'Reputational'];
 const LIKELIHOODS  = ['Low', 'Medium', 'High'];
@@ -132,6 +134,7 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
   const [catFilter, setCatFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [entityFilter, setEntityFilter] = useState('all');
+  const [riskSearch, setRiskSearch] = useState('');
   const [sortMode, setSortMode] = useSortPreference('risks', 'urgency');
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing table is unchanged for anyone
@@ -340,10 +343,13 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
 
   function field(key, val) { setForm(f => ({ ...f, [key]: val })); }
 
+  // Typing in the search box looks across every category and status, so a risk is never hidden behind a filter.
+  const searchingRisks = riskSearch.trim().length > 0;
   const filtered = risks.filter(r =>
-    (catFilter    === 'all' || r.category === catFilter) &&
-    (statusFilter === 'all' || r.status   === statusFilter) &&
-    (entityFilter === 'all' || r.entity_id === entityFilter || r.entity_id === null)
+    (catFilter    === 'all' || searchingRisks || r.category === catFilter) &&
+    (statusFilter === 'all' || searchingRisks || r.status   === statusFilter) &&
+    (entityFilter === 'all' || r.entity_id === entityFilter || r.entity_id === null) &&
+    matchesQuery([r.risk_description, r.category, r.controls, r.owner, r.notes], riskSearch)
   );
 
   const highOpen = risks.filter(r => r.risk_rating === 'High' && r.status !== 'Closed').length;
@@ -366,6 +372,9 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
         </div>
         <button className="btn-primary" onClick={openAdd}>+ Add Risk</button>
       </div>
+
+      <SearchBox value={riskSearch} onChange={setRiskSearch} placeholder="🔍 Search risks by description, controls or owner"
+        label="Search risks" shown={filtered.length} total={risks.length} />
 
       {/* ── FILTERS ── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
@@ -393,8 +402,8 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
       {filtered.length === 0 ? (
         <div className="panel" style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text3)' }}>
           <div style={{ fontSize: 32, marginBottom: 10 }}>🛡️</div>
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No risks recorded</div>
-          <div style={{ fontSize: 14 }}>Click "+ Add Risk" to start building your register</div>
+          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{searchingRisks ? `No risk matches “${riskSearch.trim()}”` : 'No risks recorded'}</div>
+          <div style={{ fontSize: 14 }}>{searchingRisks ? 'Try a shorter word, or clear the search.' : 'Click "+ Add Risk" to start building your register'}</div>
         </div>
       ) : itemsViewMode === 'compact' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

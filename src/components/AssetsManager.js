@@ -6,6 +6,8 @@ import { matchWorkflowTemplate } from '../lib/workflowEngine';
 import useProfiles from '../lib/useProfiles';
 import { isAssetInPoorCondition } from '../lib/assetCondition';
 import SourceHuiLink from './SourceHuiLink';
+import SearchBox from './SearchBox';
+import { matchesQuery } from '../lib/listSearch';
 
 const CATEGORIES = ['Building', 'Equipment', 'Vehicle', 'Technology', 'Grounds', 'Inventory', 'Other'];
 const INVENTORY_CATEGORIES = ['Linen', 'Crockery', 'Kitchen', 'Other'];
@@ -43,6 +45,7 @@ export default function AssetsManager({ onStartWorkflow }) {
   const [error, setError] = useState('');
   const [view, setView] = useState('assets'); // 'assets' | 'inventory'
   const [entityFilter, setEntityFilter] = useState('all');
+  const [assetSearch, setAssetSearch] = useState('');
   const [expandedIds, setExpandedIds] = useState(new Set());
 
   useEffect(() => { fetchAll(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -490,8 +493,11 @@ export default function AssetsManager({ onStartWorkflow }) {
   const inventoryItems  = assets.filter(a => a.category === 'Inventory');
   const physicalItems   = assets.filter(a => a.category !== 'Inventory');
   const zeroStockItems  = inventoryItems.filter(a => a.quantity != null && a.quantity === 0);
-  const displayedAssets = (view === 'inventory' ? inventoryItems : physicalItems)
-    .filter(a => entityFilter === 'all' || a.entity_id === entityFilter || a.entity_id === null);
+  const searchingAssets = assetSearch.trim().length > 0;
+  const viewAssets = view === 'inventory' ? inventoryItems : physicalItems;
+  const displayedAssets = viewAssets
+    .filter(a => entityFilter === 'all' || a.entity_id === entityFilter || a.entity_id === null)
+    .filter(a => matchesQuery([a.name, a.category, a.location, a.notes], assetSearch));
 
   return (
     <div>
@@ -527,6 +533,10 @@ export default function AssetsManager({ onStartWorkflow }) {
           </button>
         ))}
       </div>
+
+      <SearchBox value={assetSearch} onChange={setAssetSearch}
+        placeholder={view === 'inventory' ? '🔍 Search inventory by name, category or location' : '🔍 Search assets by name, category or location'}
+        label="Search assets" shown={displayedAssets.length} total={viewAssets.length} />
 
       {entities.length > 0 && (
         <div style={{ marginBottom: 20 }}>
@@ -632,8 +642,8 @@ export default function AssetsManager({ onStartWorkflow }) {
       {loading ? <div className="loading">Loading assets...</div>
         : displayedAssets.length === 0 ? (
           <div className="empty-state">
-            <div className="emoji">{view === 'inventory' ? '📦' : '🏗️'}</div>
-            <div>{view === 'inventory' ? 'No inventory items yet. Add your first one!' : 'No assets yet. Add your first one!'}</div>
+            <div className="emoji">{searchingAssets ? '🔍' : view === 'inventory' ? '📦' : '🏗️'}</div>
+            <div>{searchingAssets ? `Nothing matches “${assetSearch.trim()}”.` : view === 'inventory' ? 'No inventory items yet. Add your first one!' : 'No assets yet. Add your first one!'}</div>
             <button className="btn-primary" style={{ marginTop: 16 }} onClick={openAdd}>+ {view === 'inventory' ? 'Add Item' : 'Add Asset'}</button>
           </div>
         ) : (

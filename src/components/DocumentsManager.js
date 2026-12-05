@@ -7,6 +7,8 @@ import HSPolicyGenerator from './HSPolicyGenerator';
 import { CHARTER_DOCUMENT_TITLE } from '../lib/gettingStarted';
 import { useSortPreference } from '../lib/useSortPreference';
 import ViewToggle from './ViewToggle';
+import SearchBox from './SearchBox';
+import { matchesQuery } from '../lib/listSearch';
 import { TRASH_RETENTION_DAYS, daysLeft, permanentlyDelete, purgeExpired } from '../lib/documentTrash';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
  
@@ -32,6 +34,7 @@ export default function DocumentsManager() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [entityFilter, setEntityFilter] = useState('all');
+  const [docSearch, setDocSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [file, setFile] = useState(null);
@@ -228,8 +231,11 @@ export default function DocumentsManager() {
  
   function setField(k, v) { setForm(f => ({ ...f, [k]: v })); }
  
-  const filtered = (filter === 'all' ? docs : docs.filter(d => d.category === filter))
-    .filter(d => entityFilter === 'all' || d.entity_id === entityFilter || d.entity_id === null);
+  // Typing in the search box looks across every category, so a document is never hidden behind a category button.
+  const searchingDocs = docSearch.trim().length > 0;
+  const filtered = (filter === 'all' || searchingDocs ? docs : docs.filter(d => d.category === filter))
+    .filter(d => entityFilter === 'all' || d.entity_id === entityFilter || d.entity_id === null)
+    .filter(d => matchesQuery([d.title, d.category, d.file_name, d.notes], docSearch));
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
@@ -262,6 +268,9 @@ export default function DocumentsManager() {
         </div>
       </div>
  
+      <SearchBox value={docSearch} onChange={setDocSearch} placeholder="🔍 Search documents by title, category or notes"
+        label="Search documents" shown={filtered.length} total={docs.length} />
+
       {/* CATEGORY FILTERS */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
         {['all', ...CATEGORIES].map(cat => (
@@ -293,11 +302,13 @@ export default function DocumentsManager() {
         <div className="loading">Loading documents...</div>
       ) : filtered.length === 0 ? (
         <div className="empty-state">
-          <div className="emoji">📁</div>
-          <div>No documents yet{filter !== 'all' ? ` in ${filter}` : ''}.</div>
+          <div className="emoji">{searchingDocs ? '🔍' : '📁'}</div>
+          <div>{searchingDocs ? `No document matches “${docSearch.trim()}”.` : `No documents yet${filter !== 'all' ? ` in ${filter}` : ''}.`}</div>
+          {!searchingDocs && (
           <button className="btn-primary" style={{ marginTop: 16 }} onClick={() => setShowModal(true)}>
             + Upload First Document
           </button>
+          )}
         </div>
       ) : itemsViewMode === 'compact' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

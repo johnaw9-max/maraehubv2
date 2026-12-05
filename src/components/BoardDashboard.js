@@ -8,7 +8,7 @@ import { copyReminderText } from '../lib/recordsExport';
 import { getRiskStatus } from '../lib/riskStatus';
 import { CHECK_VIEW_COLUMNS, buildCheckBlock, buildSourceInfo, buildSourceList, sourceListText } from '../lib/complianceCheck';
 import { buildFocusItems } from '../lib/focusItems';
-import { normalizeItems, aggregateByAssignee } from '../lib/trusteeWorkload';
+import { normalizeItems, aggregateByAssignee, countUnowned } from '../lib/trusteeWorkload';
 import { renderReportText } from '../lib/renderReportText';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { useAiDrafting } from '../lib/useAiDrafting';
@@ -262,7 +262,7 @@ const STATUS_STYLES = {
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin }) {
+export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, myName = '' }) {
   const [d, setD]             = useState(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod]   = useState('month');
@@ -301,6 +301,7 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin })
   const [showMoreWorkflows, setShowMoreWorkflows] = useState(false);
   const [showAllWorkload, setShowAllWorkload] = useState(false);
   const [showWorkload, setShowWorkload] = useState(false);
+  const [showMine, setShowMine] = useState(false);
   const [copied, setCopied]       = useState(false);
   const [expandedComments, setExpandedComments] = useState(new Set());
   const [showAllFull, setShowAllFull] = useState(false);
@@ -860,6 +861,14 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin })
     meeting_actions:     d.actions,
     goals:               d.goals,
   }));
+  // "Your open items" line + your row first in the Workload panel (same data, no new screen).
+  const unownedCount = countUnowned({
+    compliance_items: d.compliance, tasks: d.tasks, risk_register: d.risks,
+    service_reminders: d.reminders, meeting_actions: d.actions, goals: d.goals,
+  });
+  const meKey = (myName || '').trim().toLowerCase();
+  const myRow = meKey ? workloadRollup.find(w => (w.name || '').trim().toLowerCase() === meKey) : null;
+  const workloadRows = myRow ? [myRow, ...workloadRollup.filter(w => w !== myRow)] : workloadRollup;
   const activeWorkflows             = (d.workflowInstances || []).filter(w => w.status === 'active');
   const completedWorkflowsThisMonth = (d.workflowInstances || []).filter(w =>
     w.status === 'complete' && w.completed_at && new Date(w.completed_at) >= monthStart
@@ -1742,6 +1751,55 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
           ))}
         </div>
       </div>
+
+      {/* ── YOUR OPEN ITEMS: one click opens your list right here (like monday.com's My Work, but in place) ── */}
+      {meKey && (
+        <div style={{ marginBottom: 16 }}>
+          <button type="button" aria-expanded={showMine}
+            onClick={() => setShowMine(v => !v)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+              background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8,
+              padding: '10px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600,
+              color: 'var(--text)', fontFamily: 'DM Sans, sans-serif', textAlign: 'left',
+            }}>
+            <span>👤 Your open items: {myRow ? myRow.total : 0}</span>
+            {myRow && myRow.overdue > 0 && (
+              <span style={{ color: 'var(--danger, #c0392b)' }}>({myRow.overdue} overdue)</span>
+            )}
+            <span style={{ marginLeft: 'auto', color: 'var(--text3)' }}>{showMine ? '▲ Hide' : '▼ Show'}</span>
+          </button>
+          {showMine && (
+            <div className="panel" style={{ marginTop: 8 }}>
+              {(!myRow || myRow.items.length === 0) ? (
+                <div style={{ fontSize: 14, color: 'var(--text2)' }}>Nothing is assigned to you right now.</div>
+              ) : [...myRow.items]
+                  .sort((x, y) => (y.overdue - x.overdue) || String(x.dueDate || '9999').localeCompare(String(y.dueDate || '9999')))
+                  .map(it => (
+                <div key={it.module + it.id}
+                     style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>{it.label}</div>
+                    <div style={{ fontSize: 13, color: 'var(--text3)' }}>{it.module}</div>
+                  </div>
+                  <div style={{ fontSize: 13, whiteSpace: 'nowrap', fontWeight: it.overdue ? 600 : 400,
+                                color: it.overdue ? 'var(--danger, #c0392b)' : 'var(--text2)' }}>
+                    {it.dueDate ? (it.overdue ? 'Overdue · ' : 'Due ') + fmt(it.dueDate) : 'No due date'}
+                  </div>
+                  <button type="button" className="btn btn-secondary" onClick={() => onNavigate(it.navTo)}
+                          style={{ fontSize: 13, padding: '4px 10px' }}>Open →</button>
+                </div>
+              ))}
+              {unownedCount > 0 && (
+                <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)' }}>
+                  ⚠️ {unownedCount} open item{unownedCount === 1 ? ' has' : 's have'} no owner, so
+                  {unownedCount === 1 ? ' it is' : ' they are'} on nobody's list. Use the "Assign →" links further down this page.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ══════════════════════════ WHAT NEEDS ATTENTION (14yhc7kp7xg Step 3 — Top Priorities + Decisions Required merged) ══════════════════════════ */}
       <GroupHeading title="What Needs Attention" />
@@ -2735,7 +2793,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
            already used by Performance History/full-risks/full-actions
            elsewhere on this page, not a new pattern. ── */}
       {workloadRollup.length > 0 && (
-        <div className="panel" style={{ marginBottom: 20 }}>
+        <div id="workload-by-trustee" className="panel" style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
                onClick={() => setShowWorkload(v => !v)}>
             <SectionTitle icon="⚖️" title="Workload by Trustee" note="open items across Compliance, Tasks, Risk, Service Reminders, Minutes, Goals" />
@@ -2745,7 +2803,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
           {showWorkload && (
             <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {(showAllWorkload ? workloadRollup : workloadRollup.slice(0, 5)).map(w => (
+                {(showAllWorkload ? workloadRows : workloadRows.slice(0, 5)).map(w => (
                   <div key={w.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
                     <div style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{w.name}</div>
                     <div style={{ fontSize: 14, color: 'var(--text2)' }}>{w.total} open</div>

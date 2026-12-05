@@ -1,3 +1,5 @@
+import { normaliseSearch, matchesQuery } from './listSearch';
+export { normaliseSearch };
 // Builds the printable "evidence of completion" page for one compliance item.
 // Pure functions (no React, no network) so they are easy to test.
 
@@ -191,4 +193,9 @@ export function itemUpdatesForDone(item, doneOn) {
   const updates = { last_checked_date: doneOn };
   if (item.renewal_months) updates.due_date = addMonthsISO(doneOn, item.renewal_months);
   return updates;
+}
+
+// Rows whose item name contains every word typed. An empty search returns every row.
+export function filterRowsByName(rows, query) {
+  return (rows || []).filter(r => matchesQuery([r && r.item && r.item.name], query));
 }
