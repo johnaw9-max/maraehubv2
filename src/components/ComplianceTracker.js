@@ -1278,6 +1278,11 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
           categories={CATEGORIES}
           refreshKey={historyVersion}
           onOpenHistory={setHistoryItem}
+          onAddItem={(name) => {
+            setSection('items');
+            setEditItem(null); setItemForm({ ...EMPTY_ITEM, name });
+            setItemFile(null); setItemError(''); setShowItemModal(true);
+          }}
           maraeName={maraeName}
         />
       )}

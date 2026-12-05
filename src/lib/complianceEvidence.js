@@ -192,3 +192,18 @@ export function itemUpdatesForDone(item, doneOn) {
   if (item.renewal_months) updates.due_date = addMonthsISO(doneOn, item.renewal_months);
   return updates;
 }
+
+// Plain-text search for the history board. Ignores capitals and macrons, so "kaumatua" finds "kaumātua".
+export function normaliseSearch(text) {
+  return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+
+// Rows whose item name contains every word typed. An empty search returns every row.
+export function filterRowsByName(rows, query) {
+  const words = normaliseSearch(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return rows || [];
+  return (rows || []).filter(r => {
+    const name = normaliseSearch(r && r.item && r.item.name);
+    return words.every(w => name.includes(w));
+  });
+}
