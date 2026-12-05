@@ -8,7 +8,7 @@ import { copyReminderText } from '../lib/recordsExport';
 import { getRiskStatus } from '../lib/riskStatus';
 import { CHECK_VIEW_COLUMNS, buildCheckBlock, buildSourceInfo, buildSourceList, sourceListText } from '../lib/complianceCheck';
 import { buildFocusItems } from '../lib/focusItems';
-import { normalizeItems, aggregateByAssignee } from '../lib/trusteeWorkload';
+import { normalizeItems, aggregateByAssignee, countUnowned } from '../lib/trusteeWorkload';
 import { renderReportText } from '../lib/renderReportText';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { useAiDrafting } from '../lib/useAiDrafting';
@@ -862,6 +862,10 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
     goals:               d.goals,
   }));
   // "Your open items" line + your row first in the Workload panel (same data, no new screen).
+  const unownedCount = countUnowned({
+    compliance_items: d.compliance, tasks: d.tasks, risk_register: d.risks,
+    service_reminders: d.reminders, meeting_actions: d.actions, goals: d.goals,
+  });
   const meKey = (myName || '').trim().toLowerCase();
   const myRow = meKey ? workloadRollup.find(w => (w.name || '').trim().toLowerCase() === meKey) : null;
   const workloadRows = myRow ? [myRow, ...workloadRollup.filter(w => w !== myRow)] : workloadRollup;
@@ -1786,6 +1790,12 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                           style={{ fontSize: 13, padding: '4px 10px' }}>Open →</button>
                 </div>
               ))}
+              {unownedCount > 0 && (
+                <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)' }}>
+                  ⚠️ {unownedCount} open item{unownedCount === 1 ? ' has' : 's have'} no owner, so
+                  {unownedCount === 1 ? ' it is' : ' they are'} on nobody's list. Use the "Assign →" links further down this page.
+                </div>
+              )}
             </div>
           )}
         </div>
