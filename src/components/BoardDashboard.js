@@ -301,6 +301,7 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
   const [showMoreWorkflows, setShowMoreWorkflows] = useState(false);
   const [showAllWorkload, setShowAllWorkload] = useState(false);
   const [showWorkload, setShowWorkload] = useState(false);
+  const [showMine, setShowMine] = useState(false);
   const [copied, setCopied]       = useState(false);
   const [expandedComments, setExpandedComments] = useState(new Set());
   const [showAllFull, setShowAllFull] = useState(false);
@@ -1747,28 +1748,47 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
         </div>
       </div>
 
-      {/* ── YOUR OPEN ITEMS: one line, opens your row in Workload by Trustee (no new screen) ── */}
+      {/* ── YOUR OPEN ITEMS: one click opens your list right here (like monday.com's My Work, but in place) ── */}
       {meKey && (
-        <button type="button"
-          onClick={() => {
-            setShowWorkload(true);
-            setTimeout(() => {
-              const el = document.getElementById('workload-by-trustee');
-              if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 50);
-          }}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 16,
-            background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8,
-            padding: '10px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600,
-            color: 'var(--text)', fontFamily: 'DM Sans, sans-serif', textAlign: 'left',
-          }}>
-          <span>👤 Your open items: {myRow ? myRow.total : 0}</span>
-          {myRow && myRow.overdue > 0 && (
-            <span style={{ color: 'var(--danger, #c0392b)' }}>({myRow.overdue} overdue)</span>
+        <div style={{ marginBottom: 16 }}>
+          <button type="button" aria-expanded={showMine}
+            onClick={() => setShowMine(v => !v)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+              background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8,
+              padding: '10px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600,
+              color: 'var(--text)', fontFamily: 'DM Sans, sans-serif', textAlign: 'left',
+            }}>
+            <span>👤 Your open items: {myRow ? myRow.total : 0}</span>
+            {myRow && myRow.overdue > 0 && (
+              <span style={{ color: 'var(--danger, #c0392b)' }}>({myRow.overdue} overdue)</span>
+            )}
+            <span style={{ marginLeft: 'auto', color: 'var(--text3)' }}>{showMine ? '▲ Hide' : '▼ Show'}</span>
+          </button>
+          {showMine && (
+            <div className="panel" style={{ marginTop: 8 }}>
+              {(!myRow || myRow.items.length === 0) ? (
+                <div style={{ fontSize: 14, color: 'var(--text2)' }}>Nothing is assigned to you right now.</div>
+              ) : [...myRow.items]
+                  .sort((x, y) => (y.overdue - x.overdue) || String(x.dueDate || '9999').localeCompare(String(y.dueDate || '9999')))
+                  .map(it => (
+                <div key={it.module + it.id}
+                     style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>{it.label}</div>
+                    <div style={{ fontSize: 13, color: 'var(--text3)' }}>{it.module}</div>
+                  </div>
+                  <div style={{ fontSize: 13, whiteSpace: 'nowrap', fontWeight: it.overdue ? 600 : 400,
+                                color: it.overdue ? 'var(--danger, #c0392b)' : 'var(--text2)' }}>
+                    {it.dueDate ? (it.overdue ? 'Overdue · ' : 'Due ') + fmt(it.dueDate) : 'No due date'}
+                  </div>
+                  <button type="button" className="btn btn-secondary" onClick={() => onNavigate(it.navTo)}
+                          style={{ fontSize: 13, padding: '4px 10px' }}>Open →</button>
+                </div>
+              ))}
+            </div>
           )}
-          <span style={{ marginLeft: 'auto', color: 'var(--text3)' }}>See them ▼</span>
-        </button>
+        </div>
       )}
 
       {/* ══════════════════════════ WHAT NEEDS ATTENTION (14yhc7kp7xg Step 3 — Top Priorities + Decisions Required merged) ══════════════════════════ */}
