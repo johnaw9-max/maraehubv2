@@ -262,7 +262,7 @@ const STATUS_STYLES = {
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin }) {
+export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, myName = '' }) {
   const [d, setD]             = useState(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod]   = useState('month');
@@ -860,6 +860,10 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin })
     meeting_actions:     d.actions,
     goals:               d.goals,
   }));
+  // "Your open items" line + your row first in the Workload panel (same data, no new screen).
+  const meKey = (myName || '').trim().toLowerCase();
+  const myRow = meKey ? workloadRollup.find(w => (w.name || '').trim().toLowerCase() === meKey) : null;
+  const workloadRows = myRow ? [myRow, ...workloadRollup.filter(w => w !== myRow)] : workloadRollup;
   const activeWorkflows             = (d.workflowInstances || []).filter(w => w.status === 'active');
   const completedWorkflowsThisMonth = (d.workflowInstances || []).filter(w =>
     w.status === 'complete' && w.completed_at && new Date(w.completed_at) >= monthStart
@@ -1742,6 +1746,30 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
           ))}
         </div>
       </div>
+
+      {/* ── YOUR OPEN ITEMS: one line, opens your row in Workload by Trustee (no new screen) ── */}
+      {meKey && (
+        <button type="button"
+          onClick={() => {
+            setShowWorkload(true);
+            setTimeout(() => {
+              const el = document.getElementById('workload-by-trustee');
+              if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 50);
+          }}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 16,
+            background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8,
+            padding: '10px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600,
+            color: 'var(--text)', fontFamily: 'DM Sans, sans-serif', textAlign: 'left',
+          }}>
+          <span>👤 Your open items: {myRow ? myRow.total : 0}</span>
+          {myRow && myRow.overdue > 0 && (
+            <span style={{ color: 'var(--danger, #c0392b)' }}>({myRow.overdue} overdue)</span>
+          )}
+          <span style={{ marginLeft: 'auto', color: 'var(--text3)' }}>See them ▼</span>
+        </button>
+      )}
 
       {/* ══════════════════════════ WHAT NEEDS ATTENTION (14yhc7kp7xg Step 3 — Top Priorities + Decisions Required merged) ══════════════════════════ */}
       <GroupHeading title="What Needs Attention" />
@@ -2735,7 +2763,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
            already used by Performance History/full-risks/full-actions
            elsewhere on this page, not a new pattern. ── */}
       {workloadRollup.length > 0 && (
-        <div className="panel" style={{ marginBottom: 20 }}>
+        <div id="workload-by-trustee" className="panel" style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
                onClick={() => setShowWorkload(v => !v)}>
             <SectionTitle icon="⚖️" title="Workload by Trustee" note="open items across Compliance, Tasks, Risk, Service Reminders, Minutes, Goals" />
@@ -2745,7 +2773,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
           {showWorkload && (
             <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {(showAllWorkload ? workloadRollup : workloadRollup.slice(0, 5)).map(w => (
+                {(showAllWorkload ? workloadRows : workloadRows.slice(0, 5)).map(w => (
                   <div key={w.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
                     <div style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{w.name}</div>
                     <div style={{ fontSize: 14, color: 'var(--text2)' }}>{w.total} open</div>

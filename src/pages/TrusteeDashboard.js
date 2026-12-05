@@ -498,7 +498,7 @@ export default function TrusteeDashboard({ profile, onLogout }) {
         {activeTab === 'board' && (
           <>
             {isAdmin && <OnboardingFlow onComplete={() => setBoardKey(k => k + 1)} />}
-            <BoardDashboard key={boardKey} onNavigate={goToTab} onStartWorkflow={handleStartWorkflow} isAdmin={isAdmin} />
+            <BoardDashboard key={boardKey} onNavigate={goToTab} onStartWorkflow={handleStartWorkflow} isAdmin={isAdmin} myName={profile?.full_name} />
           </>
         )}
 

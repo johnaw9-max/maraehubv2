@@ -829,7 +829,7 @@ export default function TaskBoard({ myName = '' }) {
           style={{ width: 'auto', fontSize: 14, flex: '0 0 auto' }}>
           <option value="all">👤 All people</option>
           {me && !people.some(p => p.name === me) && <option value={me}>{me} (0 open)</option>}
-          {people.map(p => <option key={p.name} value={p.name}>{p.name} ({p.open} open)</option>)}
+          {people.filter(p => p.open > 0 || p.name === me || p.name === personFilter).map(p => <option key={p.name} value={p.name}>{p.name} ({p.open} open)</option>)}
           <option value="__none__">Unassigned ({unassignedOpen} open)</option>
         </select>
         {(search.trim() || personFilter !== 'all') && (
