@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'https://esm.sh/@anthropic-ai/sdk@0.121.0';
-import { verifyFacts } from './verify.ts';
+import { dropOverlaps, verifyFacts } from './verify.ts';
 
 const ALLOWED_ORIGINS = [Deno.env.get('FRONTEND_URL') ?? '', 'http://localhost:3000'].filter(Boolean);
 
@@ -32,8 +32,8 @@ const SYSTEM_PROMPT = `You read the approved minutes of one hui of a Māori mara
 
 Suggest only these kinds:
 - "task": a job someone was asked to do. Fields: description, assigned_to (a name only if the minutes state it, else null), due_date (YYYY-MM-DD only if a date is stated, else null).
-- "risk": a problem or exposure the minutes describe that could hurt the marae. Fields: description (one plain sentence), category (one of ${RISK_CATEGORIES.join(', ')}), likelihood and consequence (each one of Low, Medium, High: your honest estimate from what the minutes say), controls (what the minutes say is already being done, else null), owner (a name only if stated, else null).
-- "asset": a physical thing the marae owns, is buying, or needs, that the minutes describe. Fields: name, category (one of ${ASSET_CATEGORIES.join(', ')}), notes (what the minutes say about it, else null).
+- "risk": a problem or exposure the minutes describe that could still hurt the marae and is not yet dealt with. A fault the board has already agreed to fix or replace is a job or a decision, not a risk. Fields: description (one plain sentence), category (one of ${RISK_CATEGORIES.join(', ')}), likelihood and consequence (each one of Low, Medium, High: your honest estimate from what the minutes say), controls (what the minutes say is already being done, else null), owner (a name only if stated, else null).
+- "asset": a physical thing the marae has newly acquired or newly owns. Do not suggest an asset because something is being repaired, inspected, serviced or replaced, because it is part of a building, or because the board only agreed to buy it (that is a decision). Fields: name, category (one of ${ASSET_CATEGORIES.join(', ')}), notes (what the minutes say about it, else null).
 - "grant": funding the marae is looking at, applying for, or reporting on. Fields: funder, name (the grant or fund, else the funder name), amount (a number only if stated, else null), category (one of ${GRANT_CATEGORIES.join(', ')}), deadline (YYYY-MM-DD only if stated, else null), notes (else null).
 - "decision": something the board clearly decided or agreed. Fields: description.
 
@@ -43,6 +43,7 @@ Critical rules:
 - The user message tells you the date of the hui. When the minutes give a date with no year (for example "30 August"), use the next such date on or after the hui date. If you cannot tell, use null. Never use a year earlier than the hui.
 - Restate only what the minutes say. Do not add consequences, causes, or reasons the minutes do not state, even if they seem obvious.
 - Do not suggest compliance duties, legal requirements, or verified anything. Do not suggest money entries, bank balances, or changes to who has access. Leave those out.
+- Suggest each fact once, under the single kind that fits best. A job or a decision must not also be suggested as a risk or an asset, and the same sentence must not be used as the quote for two suggestions.
 - Do not suggest the same thing twice. If the minutes are thin, suggest less. An empty list is a good answer.
 - Do not include whānau, tangi, or personal sensitive details in descriptions beyond what a task or risk needs.
 
@@ -126,7 +127,7 @@ export function cleanSuggestions(raw: unknown, minutes: string, meetingDate: str
     const checked = verifyFacts(clean, quote, minutes);
     out.push({ ...checked.item, quote, ...(checked.removed.length ? { removed: checked.removed } : {}) });
   }
-  return out;
+  return dropOverlaps(out);
 }
 
 serve(async (req) => {

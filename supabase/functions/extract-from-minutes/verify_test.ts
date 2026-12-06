@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { amountInText, dateInText, nameInText, verifyFacts } from './verify.ts';
+import { amountInText, dateInText, dropOverlaps, nameInText, verifyFacts } from './verify.ts';
 
 const minutes = 'The wharekai heat pump needs replacing. Sam will get two quotes by 20 December. The trustees agreed to apply to the Community Trust for $5,000 towards kitchen repairs, due 31 January.';
 const quote = 'Sam will get two quotes by 20 December';
@@ -49,4 +49,17 @@ Deno.test('day and month are both needed for a date', () => {
   assert.equal(dateInText('2026-12-20', 'by 20 november'), false);
   assert.equal(dateInText('2026-12-20', 'by the 21st of december'), false);
   assert.equal(dateInText('2026-12-20', 'by 20/12/2026'), true);
+});
+
+Deno.test('one line of the minutes is saved under one kind only', () => {
+  const q = 'The heat pump stopped working and cannot be repaired.';
+  const list = [
+    { kind: 'asset', name: 'Heat pump', quote: q },
+    { kind: 'risk', description: 'Heat pump failed', quote: q },
+    { kind: 'task', description: 'Get quotes', quote: 'Rawiri will get two quotes by 20 December.' },
+    { kind: 'decision', description: 'Buy tables', quote: 'Trustees agreed to buy two tables.' },
+    { kind: 'asset', name: 'Tables', quote: 'Trustees agreed to buy two tables.' },
+  ];
+  const out = dropOverlaps(list).map((x) => x.kind);
+  assert.deepEqual(out, ['risk', 'task', 'decision']);
 });

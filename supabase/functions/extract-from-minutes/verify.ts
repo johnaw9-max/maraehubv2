@@ -64,3 +64,17 @@ export function verifyFacts(item: Record<string, unknown>, quote: string, minute
   if (typeof out.amount === 'number' && !amountInText(out.amount, text)) { out.amount = null; removed.push('amount'); }
   return { item: out, removed };
 }
+
+// When two suggestions rest on the same line of the minutes, only the best-fitting kind is kept,
+// so one fact is not saved in several places. Order: job, grant, risk, decision, asset.
+const KIND_RANK: Record<string, number> = { task: 0, grant: 1, risk: 2, decision: 3, asset: 4 };
+export function dropOverlaps(list: Record<string, unknown>[]) {
+  const keep = list.filter((a, i) => !list.some((b, j) => {
+    if (i === j) return false;
+    const qa = norm(String(a.quote)); const qb = norm(String(b.quote));
+    if (!(qa.includes(qb) || qb.includes(qa))) return false;
+    const ra = KIND_RANK[String(a.kind)] ?? 9; const rb = KIND_RANK[String(b.kind)] ?? 9;
+    return rb < ra || (rb === ra && j < i && a.kind !== b.kind);
+  }));
+  return keep;
+}
