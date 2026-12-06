@@ -82,6 +82,8 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
       const r = await saveSuggestion(item, meeting);
       if (r.ok) nextDone[item._id] = true; else nextFailed[item._id] = r.message;
     }
+    // Keep the saved marks now: the meeting screen reloads straight after this and rebuilds the panel.
+    if (suggestions) kept.set(meeting.id, { suggestions, done: nextDone });
     setDone(nextDone); setFailed(nextFailed); setSaving(false);
     setTicked(t => { const n = { ...t }; Object.keys(nextDone).forEach(k => { delete n[k]; }); return n; });
     if (onSaved) onSaved();
