@@ -2,12 +2,15 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'https://esm.sh/@anthropic-ai/sdk@0.121.0';
 import { MEETING_TYPES, cleanHeader, headerOf } from './clean.ts';
+import { fileKind, hasTypedText, textOfFile } from './text.ts';
 
 const ALLOWED_ORIGINS = [Deno.env.get('FRONTEND_URL') ?? '', 'http://localhost:3000'].filter(Boolean);
 
 const MAX_INPUT_CHARS = 60000;
 const DEFAULT_MONTHLY_LIMIT = 60; // a heading is tiny, so this is a high allowance
 const FEATURE = 'read-minutes-header';
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const BUCKET = 'meeting-attachments';
 
 function corsHeaders(req: Request) {
   const origin = req.headers.get('origin') ?? '';
@@ -64,9 +67,31 @@ serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { maraeName, minutes } = body;
+    const { maraeName } = body;
+    let minutes: string = typeof body.minutes === 'string' ? body.minutes : '';
     if (typeof maraeName !== 'string' || !maraeName.trim()) return json({ error: 'maraeName is required' }, 400);
-    if (typeof minutes !== 'string' || !minutes.trim()) return json({ error: 'minutes is required' }, 400);
+
+    // A dropped-in file: the trustee's own permissions decide whether the file can be opened.
+    const fromFile = typeof body.path === 'string' && body.path.length > 0;
+    if (fromFile) {
+      const path: string = body.path;
+      const fileName = typeof body.fileName === 'string' ? body.fileName : path;
+      if (!path.startsWith('attachments/') || path.includes('..')) return json({ error: 'That file can not be read.' }, 400);
+      if (!fileKind(fileName)) return json({ error: 'Only PDF, Word (.docx) and text files can be read. You can paste the minutes instead.' }, 400);
+      const { data: blob, error: dlError } = await callerClient.storage.from(BUCKET).download(path);
+      if (dlError || !blob) return json({ error: 'The file could not be opened. Please try again.' }, 500);
+      if (blob.size > MAX_FILE_BYTES) return json({ error: 'This file is too large to read (the limit is 10 MB).' }, 413);
+      try {
+        minutes = await textOfFile(fileName, new Uint8Array(await blob.arrayBuffer()));
+      } catch (_e) {
+        console.error('[read-minutes-header] the file could not be read');
+        return json({ error: 'This file could not be read. It may be damaged or locked with a password.' }, 422);
+      }
+      if (!hasTypedText(minutes)) {
+        return json({ error: 'This file has no typed text to read (it may be a scan). You can paste the minutes instead.' }, 422);
+      }
+    }
+    if (!minutes.trim()) return json({ error: 'minutes is required' }, 400);
     if (minutes.length > MAX_INPUT_CHARS) {
       return json({ error: 'These minutes are too long for one request. Please use a shorter section.' }, 413);
     }
@@ -118,7 +143,7 @@ serve(async (req) => {
 
     const details = cleanHeader(parsed, header);
     await log('ok', response.usage);
-    return json({ details });
+    return json({ details, minutes: fromFile ? minutes : undefined });
 
   } catch (err) {
     const anthropicErr = err as { status?: number; message?: string };

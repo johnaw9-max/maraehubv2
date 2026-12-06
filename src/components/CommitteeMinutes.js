@@ -1139,6 +1139,13 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
   const [diEntityId, setDiEntityId] = useState(null);
   const [diAiEnabled, setDiAiEnabled] = useState(false);
   const { ConsentModal: DropInConsent, requestConsent: dropInConsent } = useAiDrafting(diEntityId, diAiEnabled);
+  // If a dropped-in file is not used after all, take the stored copy away again.
+  function discardDropIn() {
+    if (dropInNote && editMeeting && !editMeeting.id && editMeeting.attachment_url) {
+      supabase.storage.from('meeting-attachments').remove([editMeeting.attachment_url]);
+    }
+    setDropInNote(null);
+  }
   useEffect(() => {
     if (!dropInOn) return;
     supabase.from('marae_settings').select('id, marae_name, ai_drafting_enabled').single()
@@ -1360,7 +1367,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
     return (
       <div>
         <button
-          onClick={() => { setView(selectedMeeting ? 'detail' : 'list'); setEditMeeting(null); setDropInNote(null); setError(''); }}
+          onClick={() => { setView(selectedMeeting ? 'detail' : 'list'); discardDropIn(); setEditMeeting(null); setError(''); }}
           style={{ fontSize: 12, color: 'var(--brand)', background: 'none', border: 'none', cursor: 'pointer', padding: '0 0 16px', display: 'flex', alignItems: 'center', gap: 4 }}
         >
           ← {selectedMeeting ? 'Back to Meeting' : 'Back to Meetings'}
@@ -1368,7 +1375,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
         <MeetingForm
           initial={editMeeting}
           onSave={handleSaveMeeting}
-          onCancel={() => { setView(selectedMeeting ? 'detail' : 'list'); setEditMeeting(null); setDropInNote(null); setError(''); }}
+          onCancel={() => { setView(selectedMeeting ? 'detail' : 'list'); discardDropIn(); setEditMeeting(null); setError(''); }}
           saving={saving}
           error={error}
           note={dropInNote}
@@ -1417,8 +1424,10 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
           maraeName={diMaraeName}
           requestConsent={dropInConsent}
           onClose={() => setShowDropIn(false)}
-          onRead={(minutes, details) => {
-            setEditMeeting(headerToForm(minutes, details, EMPTY_MEETING));
+          onRead={(minutes, details, attachment) => {
+            const form = headerToForm(minutes, details, EMPTY_MEETING);
+            if (attachment) { form.attachment_url = attachment.path; form.attachment_name = attachment.name; }
+            setEditMeeting(form);
             setDropInNote(foundSummary(details));
             setShowDropIn(false); setError(''); setView('form');
           }}
