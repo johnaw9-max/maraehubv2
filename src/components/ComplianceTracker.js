@@ -21,6 +21,9 @@ import AskCompliance from './AskCompliance';
 import { indexSources, sourceTag, hasSources } from '../lib/itemSources';
 import { needsApplicabilityAnswer, applicabilityQuestion, applicabilityHelp, applicabilityPlain, groupOpenQuestions, nextSteps, isEveryBuildingSafetyItem } from '../lib/complianceApplicability';
 
+// After ✓ Done, offer to add proof (photo, report, certificate) straight away. Switched on per app with REACT_APP_DONE_OFFER_PROOF=on.
+const DONE_OFFER_PROOF = process.env.REACT_APP_DONE_OFFER_PROOF === 'on';
+
 const SEVERITY_OPTIONS = ['minor', 'moderate', 'serious', 'critical'];
 
 // Same local copy already used in AssetsManager.js/taskSync.js -- not
@@ -550,9 +553,9 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updates } : i));
       await recordItemCompletion(item, todayStr);
       const tasksClosed = await closeLinkedTask(item.id);
-      if (tasksClosed > 0) {
-        setDoneConfirm({ itemName: item.name, tasksClosed });
-        setTimeout(() => setDoneConfirm(null), 8000);
+      if (tasksClosed > 0 || DONE_OFFER_PROOF) {
+        setDoneConfirm({ itemName: item.name, tasksClosed, item: DONE_OFFER_PROOF && historyAvailable ? item : null });
+        setTimeout(() => setDoneConfirm(null), DONE_OFFER_PROOF ? 30000 : 8000);
       }
       if (item.linked_service_reminder_id) {
         await syncLinkedServiceReminder(item.linked_service_reminder_id);
@@ -1223,10 +1226,24 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         }}>
           <span style={{ fontSize: 16 }}>✅</span>
           <div style={{ flex: 1, fontSize: 14, color: '#1a4a3a' }}>
-            <strong>{doneConfirm.tasksClosed} linked task{doneConfirm.tasksClosed !== 1 ? 's' : ''} auto-closed</strong>
-            {' '}on the Task Board.
+            {DONE_OFFER_PROOF && <><strong>Done recorded</strong>{doneConfirm.itemName ? ` for ${doneConfirm.itemName}` : ''}. </>}
+            {doneConfirm.tasksClosed > 0 && (<>
+              <strong>{doneConfirm.tasksClosed} linked task{doneConfirm.tasksClosed !== 1 ? 's' : ''} auto-closed</strong>
+              {' '}on the Task Board.
+            </>)}
           </div>
-          <button
+          {doneConfirm.item && (
+            <button
+              onClick={() => { const it = doneConfirm.item; setDoneConfirm(null); setHistoryItem(it); }}
+              style={{
+                fontSize: 13, fontWeight: 700, color: '#fff', background: '#1a7a4a',
+                border: '1px solid #1a7a4a', borderRadius: 6, padding: '3px 10px', cursor: 'pointer', whiteSpace: 'nowrap',
+              }}
+            >
+              Add proof (photo, report, certificate)
+            </button>
+          )}
+          {doneConfirm.tasksClosed > 0 && <button
             onClick={() => {
               setDoneConfirm(null);
               window.dispatchEvent(new CustomEvent('marae:navigate', { detail: { tab: 'tasks' } }));
@@ -1238,7 +1255,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             }}
           >
             View in Tasks →
-          </button>
+          </button>}
           <button
             onClick={() => setDoneConfirm(null)}
             style={{ fontSize: 16, color: '#1a4a3a', background: 'none', border: 'none', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}
