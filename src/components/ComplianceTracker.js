@@ -20,6 +20,10 @@ import ItemSources from './ItemSources';
 import AskCompliance from './AskCompliance';
 import { indexSources, sourceTag, hasSources } from '../lib/itemSources';
 import { needsApplicabilityAnswer, applicabilityQuestion, applicabilityHelp, applicabilityPlain, groupOpenQuestions, nextSteps, isEveryBuildingSafetyItem } from '../lib/complianceApplicability';
+import KeyAudit from './KeyAudit';
+
+// Quarterly key-equipment audit: a Key flag on items and an audit list. Switched on per app with REACT_APP_KEY_AUDIT=on.
+const KEY_AUDIT = process.env.REACT_APP_KEY_AUDIT === 'on';
 
 // Hide the Done / Mark done buttons: work is completed on the Task Board, or recorded from the item's history. REACT_APP_SCHEDULE_NO_DONE=on.
 const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
@@ -149,7 +153,7 @@ function compareComplianceByMode(mode) {
 const EMPTY_ITEM = {
   category: 'building', name: '', due_date: '', last_checked_date: '',
   renewal_months: 12, responsible_name: '', notes: '', legal_basis: '', legal_basis_detail: '', entity_id: '',
-  linked_service_reminder_id: '', linked_document_id: '', linked_expense_id: '', stage: '',
+  linked_service_reminder_id: '', linked_document_id: '', linked_expense_id: '', stage: '', is_key: false,
 };
 
 const EMPTY_INCIDENT = {
@@ -355,6 +359,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
 
   // Item modal
   const [showItemModal, setShowItemModal] = useState(false);
+  const [showAudit, setShowAudit] = useState(false);
   const [editItem, setEditItem]   = useState(null);
   const [itemForm, setItemForm]   = useState(EMPTY_ITEM);
   const [itemFile, setItemFile]   = useState(null);
@@ -689,6 +694,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       linked_document_id: item.linked_document_id || '',
       linked_expense_id: item.linked_expense_id || '',
       stage: item.stage || '',
+      is_key: !!item.is_key,
     });
     setItemFile(null); setItemError(''); setShowItemModal(true);
   }
@@ -721,6 +727,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       // Only send stage when it is set or being cleared, so saving an item never
       // depends on the stage column existing in a project that hasn't had it added.
       ...((itemForm.stage || editItem?.stage) ? { stage: itemForm.stage ? Number(itemForm.stage) : null } : {}),
+      ...(KEY_AUDIT ? { is_key: !!itemForm.is_key } : {}),
       document_url, document_name,
       updated_at: new Date().toISOString(),
     };
@@ -1225,6 +1232,18 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   return (
     <div>
 
+      {KEY_AUDIT && showAudit && (
+        <KeyAudit
+          items={items}
+          me={me}
+          onClose={() => setShowAudit(false)}
+          onRecorded={async () => {
+            const auditItem = items.find(i => i.is_audit);
+            if (auditItem) await handleMarkDone(auditItem);
+          }}
+        />
+      )}
+
       {/* ── DONE CONFIRMATION BANNER ─────────────────────────────────────── */}
       {doneConfirm && (
         <div style={{
@@ -1293,9 +1312,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
           )}
         </div>
         {section === 'items' && (
-          <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
-            + Add Item
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {KEY_AUDIT && <button className="btn" onClick={() => setShowAudit(true)} style={{ fontSize: 14 }}>✔ Quarterly audit</button>}
+            <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
+              + Add Item
+            </button>
+          </div>
         )}
         {section === 'incidents' && (
           <button className="btn-primary" onClick={openAddIncident} style={{ fontSize: 14 }}>
@@ -1822,6 +1844,15 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 <input className="form-input" data-testid="item-legal-basis" value={itemForm.legal_basis} onChange={e => setItemForm(f => ({ ...f, legal_basis: e.target.value }))} placeholder="e.g. Good practice, or the Act and section" />
                 <textarea className="form-input" rows={2} value={itemForm.legal_basis_detail} onChange={e => setItemForm(f => ({ ...f, legal_basis_detail: e.target.value }))} placeholder="One or two lines on why it matters (optional)" style={{ resize: 'vertical', marginTop: 6 }} />
               </div>
+
+              {KEY_AUDIT && (
+                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ fontSize: 14 }}>
+                    <input type="checkbox" checked={!!itemForm.is_key} onChange={e => setItemForm(f => ({ ...f, is_key: e.target.checked }))} />{' '}
+                    <strong>Key item</strong>: included in the quarterly audit (building warrant of fitness, extinguishers, alarms, evacuation routes)
+                  </label>
+                </div>
+              )}
 
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label className="form-label">Notes</label>
