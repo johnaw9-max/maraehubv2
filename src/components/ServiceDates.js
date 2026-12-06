@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { formatDay } from '../lib/complianceEvidence';
 
@@ -10,7 +10,16 @@ export default function ServiceDates({ asset, nextFromReminders, onChanged }) {
   const [next, setNext] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const nextShown = [asset.next_service, nextFromReminders].filter(Boolean).sort()[0] || null;
+  // Shown, not copied: dates from this record's linked Maintenance Schedule items count too.
+  const [linked, setLinked] = useState([]);
+  useEffect(() => {
+    if (process.env.REACT_APP_TASK_CYCLE !== 'on') return;
+    supabase.from('compliance_items').select('due_date, last_checked_date, not_applicable_at')
+      .eq('asset_id', asset.id).is('not_applicable_at', null)
+      .then(({ data }) => setLinked(data || []));
+  }, [asset.id, asset.last_service]);
+  const nextShown = [asset.next_service, nextFromReminders, ...linked.map(i => i.due_date)].filter(Boolean).sort()[0] || null;
+  const lastShown = [asset.last_service, ...linked.map(i => i.last_checked_date)].filter(Boolean).sort().reverse()[0] || null;
 
   async function save() {
     setSaving(true); setError('');
@@ -29,7 +38,7 @@ export default function ServiceDates({ asset, nextFromReminders, onChanged }) {
     <div className="panel" style={{ marginBottom: 16 }}>
       {!edit ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
-          <Box label="Last serviced" value={asset.last_service} />
+          <Box label="Last serviced" value={lastShown} />
           <Box label="Next due" value={nextShown} />
           <button className="btn-secondary" onClick={() => { setLast(asset.last_service || ''); setNext(asset.next_service || ''); setError(''); setEdit(true); }} style={{ padding: '8px 15px', fontSize: 14 }}>Edit dates</button>
         </div>

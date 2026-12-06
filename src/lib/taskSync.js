@@ -2,6 +2,29 @@ import { supabase } from './supabase';
 import { recordCompletion } from './complianceCompletions';
 import { updateWorkflowProgress } from './workflowEngine';
 
+// Completing a due-soon compliance task finishes the whole cycle (history, last done, next due).
+// Switched on per app with REACT_APP_TASK_CYCLE=on; off keeps the old "mark reviewed" behaviour.
+const TASK_CYCLE = process.env.REACT_APP_TASK_CYCLE === 'on';
+
+function localIso(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// Done today: record it, set last done, move next due forward by the item's interval.
+async function completeComplianceCycle(itemId) {
+  const { data } = await supabase
+    .from('compliance_items').select('renewal_months').eq('id', itemId).single();
+  const today = localIso(new Date());
+  const updates = { last_checked_date: today, updated_at: new Date().toISOString() };
+  if (data && data.renewal_months) {
+    const d = new Date(); d.setMonth(d.getMonth() + data.renewal_months);
+    updates.due_date = localIso(d);
+  }
+  await supabase.from('compliance_items').update(updates).eq('id', itemId);
+  await recordCompletion({ itemId, doneOn: today });
+}
+
 const RECURRING_MONTHS = { monthly: 1, quarterly: 3, biannual: 6, annual: 12, '2years': 24 };
 
 function nextDate(months) {
@@ -195,6 +218,10 @@ export async function onTaskCompleted(task) {
 
   // ── UPCOMING tasks — mark reviewed, do NOT advance due date ─────────────────
   if (title.startsWith('UPCOMING: ')) {
+    if (TASK_CYCLE && sourceType === 'compliance' && sourceId) {
+      await completeComplianceCycle(sourceId);
+      return;
+    }
     // Only compliance has a meaningful "last_checked_date" to record
     if (sourceType === 'compliance' && sourceId) {
       const today = new Date().toISOString().split('T')[0];
