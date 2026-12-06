@@ -70,15 +70,22 @@ export function dateWithoutYear(iso: string, quote: string, today: Date) {
   const byNumber = !byName && new RegExp(`(^|\\D)0?${month}(\\D|$)`).test(q.replace(new RegExp(`0?${day}`), ' '));
   if (!byName && !byNumber) return null;
   const weekday = WEEKDAYS.findIndex((w) => q.includes(w) || q.includes(w.slice(0, 3) + ' ') || q.includes(w.slice(0, 3) + ','));
-  let best: { y: number; diff: number; d: Date } | null = null;
-  for (let y = today.getUTCFullYear() - 1; y <= today.getUTCFullYear() + 1; y++) {
+  const candidates: { y: number; diff: number; d: Date }[] = [];
+  // With a weekday written, the last few years are searched; without one, only the year nearest today is used.
+  const from = weekday >= 0 ? today.getUTCFullYear() - 3 : today.getUTCFullYear() - 1;
+  for (let y = from; y <= today.getUTCFullYear() + 1; y++) {
     const d = new Date(Date.UTC(y, month - 1, day));
     if (d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) continue; // not a real date that year
-    const diff = Math.abs(d.getTime() - today.getTime());
-    if (!best || diff < best.diff) best = { y, diff, d };
+    candidates.push({ y, diff: Math.abs(d.getTime() - today.getTime()), d });
   }
-  // Only the nearest year is used. A written weekday must fit it, or the date is dropped.
-  if (best && weekday >= 0 && best.d.getUTCDay() !== weekday) return null;
+  let best: { y: number; diff: number; d: Date } | null = null;
+  if (weekday >= 0) {
+    // The written weekday must fit exactly one recent year, or the date is dropped rather than guessed.
+    const fits = candidates.filter((c) => c.d.getUTCDay() === weekday);
+    if (fits.length === 1) best = fits[0];
+  } else {
+    for (const c of candidates) if (!best || c.diff < best.diff) best = c;
+  }
   if (!best) return null;
   return { date: `${best.y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`, year: best.y };
 }

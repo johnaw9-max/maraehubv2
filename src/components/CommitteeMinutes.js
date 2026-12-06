@@ -798,7 +798,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 14px', fontSize: 14, fontWeight: 600, color: '#fff', background: 'var(--brand)', border: 'none', borderRadius: 8, cursor: 'pointer', textAlign: 'left' }}>
               📎 Open attached minutes
             </button>
-            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{meeting.attachment_name} — Word files download to your device.</div>
+            <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{meeting.attachment_name}{/\.docx?$/i.test(meeting.attachment_name) ? ' — Word files download to your device.' : ''}</div>
           </div>
         )}
       </div>

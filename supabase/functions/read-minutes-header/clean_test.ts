@@ -45,7 +45,7 @@ Deno.test('a date without a year is taken from the nearest year and flagged', ()
 });
 
 Deno.test('a written weekday must fit the date', () => {
-  assert.equal(dateWithoutYear('2026-12-06', 'Monday 6 December', TODAY), null);
+  assert.equal(dateWithoutYear('2026-12-06', 'Tuesday 6 December', TODAY), null);
   assert.equal(dateWithoutYear('2027-02-14', 'Sunday 14 February', TODAY)?.date, '2027-02-14');
 });
 
@@ -76,4 +76,10 @@ Deno.test('rubbish in gives nothing out', () => {
 
 Deno.test('only the top of the minutes is used', () => {
   assert.equal(headerOf('a'.repeat(HEADER_CHARS + 500)).length, HEADER_CHARS);
+});
+
+Deno.test('a weekday with no year finds the one recent year that fits', () => {
+  const today = new Date('2026-12-06T00:00:00Z');
+  const r = dateWithoutYear('2026-04-27', 'Date: Sunday, 27 April', today);
+  assert.deepEqual(r, { date: '2025-04-27', year: 2025 });
 });

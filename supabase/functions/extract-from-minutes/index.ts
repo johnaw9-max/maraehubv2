@@ -46,6 +46,7 @@ Critical rules:
 - Do not suggest compliance duties, legal requirements, or verified anything. Do not suggest money entries, bank balances, or changes to who has access. Leave those out.
 - Suggest each fact once, under the single kind that fits best. A job or a decision must not also be suggested as a risk or an asset, and the same sentence must not be used as the quote for two suggestions.
 - Do not suggest the same thing twice. If the minutes are thin, suggest less. An empty list is a good answer.
+- Never state a person's health, illness, injury or medical reason in any field. If the minutes give one, leave it out and keep only the practical point (for example "some trustees are unable to continue").
 - Do not include whānau, tangi, or personal sensitive details in descriptions beyond what a task or risk needs.
 
 Respond with ONLY valid JSON, no markdown fences, no commentary, in exactly this shape:
