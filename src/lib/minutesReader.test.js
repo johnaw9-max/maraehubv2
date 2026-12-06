@@ -51,7 +51,7 @@ describe('buildPayload', () => {
   });
   it('asset says the condition was not stated', () => {
     const p = buildPayload('asset', { name: 'Chiller', category: 'Equipment', notes: 'needs service' }, meeting);
-    expect(p.condition).toBe('good');
+    expect(p.condition).toBeNull();
     expect(p.notes).toContain('Condition not stated');
     expect(p.notes).toContain('needs service');
   });

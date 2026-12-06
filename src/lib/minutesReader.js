@@ -76,7 +76,7 @@ export function buildPayload(kind, item, meeting) {
         name: item.name.trim(),
         category: item.category,
         location: '',
-        condition: 'good',
+        condition: null,
         notes: `${fromHui(meeting, item.quote)}${item.notes ? ' ' + item.notes.trim() : ''} Condition not stated: please check.`,
         value: null, purchase_cost: null, lifespan_years: null, replacement_cost: null,
         purchase_date: null, inventory_category: null, quantity: null, last_stocktake: null,
