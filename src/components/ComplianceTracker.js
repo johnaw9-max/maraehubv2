@@ -21,6 +21,9 @@ import AskCompliance from './AskCompliance';
 import { indexSources, sourceTag, hasSources } from '../lib/itemSources';
 import { needsApplicabilityAnswer, applicabilityQuestion, applicabilityHelp, applicabilityPlain, groupOpenQuestions, nextSteps, isEveryBuildingSafetyItem } from '../lib/complianceApplicability';
 
+// Hide the Done / Mark done buttons: work is completed on the Task Board, or recorded from the item's history. REACT_APP_SCHEDULE_NO_DONE=on.
+const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
+
 // Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
 const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
 
@@ -1056,6 +1059,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 📎 Doc
               </button>
             )}
+            {!SCHEDULE_NO_DONE && (
             <button
               onClick={() => handleMarkDone(item)}
               title={item.renewal_months
@@ -1070,6 +1074,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             >
               ✓ Done
             </button>
+            )}
             {historyAvailable && (
               <button
                 onClick={() => setHistoryItem(item)}
@@ -1114,7 +1119,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       <div key={item.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         <ListRow
           onClick={() => toggleCompactExpand(item.id)}
-          marker={
+          marker={SCHEDULE_NO_DONE ? null : (
             <button
               onClick={e => { e.stopPropagation(); handleMarkDone(item); }}
               title={item.renewal_months
@@ -1128,7 +1133,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             >
               Mark done
             </button>
-          }
+          )}
           chip={<span style={{ flexShrink: 0 }}><StatusPill status={status} /></span>}
           title={item.name}
           meta={[
