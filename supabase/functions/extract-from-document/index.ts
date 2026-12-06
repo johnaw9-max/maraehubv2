@@ -90,8 +90,8 @@ serve(async (req) => {
     if (String(doc.file_type || '').toLowerCase() !== 'pdf') {
       return json({ error: 'Only PDF documents can be read for now.' }, 400);
     }
-    if (doc.category === 'Finance' && body.acceptFinance !== true) {
-      return json({ error: 'finance_confirm' }, 409);
+    if (doc.category === 'Finance') {
+      return json({ error: 'Finance documents can not be read. You can add items by hand.' }, 403);
     }
     const location = storageLocation('documents', doc.file_url);
     if (!location) return json({ error: 'This document has no stored file to read.' }, 400);

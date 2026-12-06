@@ -11,6 +11,8 @@ import { ensureTask, closeLinkedTask } from '../lib/taskSync';
 import { isResolutionOpen } from '../lib/resolutionStatus';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import MinutesReader from './MinutesReader';
+import DropInMinutes from './DropInMinutes';
+import { headerToForm, foundSummary } from '../lib/minutesHeader';
 import { REPEAT_OPTIONS, MAX_REPEATS, clampCount, buildRepeatDates } from '../lib/repeatMeetings';
 import { holdUpdates } from '../lib/updateGuard';
 
@@ -120,7 +122,7 @@ function SummaryTile({ icon, iconBg, value, label, valueColor, sub }) {
 
 const REPEAT_ON = process.env.REACT_APP_REPEAT_MEETINGS === 'on';
 
-function MeetingForm({ initial, onSave, onCancel, saving, error }) {
+function MeetingForm({ initial, onSave, onCancel, saving, error, note }) {
   const profiles = useProfiles();
   const entities = useEntities();
   const [form, setForm] = useState(() =>
@@ -147,6 +149,14 @@ function MeetingForm({ initial, onSave, onCancel, saving, error }) {
         {initial?.id ? 'Edit Meeting' : 'Add New Meeting'}
       </div>
 
+      {note && (
+        <div className="alert" style={{ marginBottom: 16, fontSize: 13 }}>
+          {note.found.length > 0
+            ? <>Read from the minutes: <strong>{note.found.join(', ')}</strong>. Please check them.</>
+            : <>Nothing could be read from the top of the minutes.</>}
+          {note.missing.length > 0 && <> Please add the <strong>{note.missing.join(' and ')}</strong>, because the minutes did not clearly state {note.missing.length > 1 ? 'them' : 'it'}.</>}
+        </div>
+      )}
       {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div className="grid-2">
@@ -1120,6 +1130,24 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
   const [loading, setLoading] = useState(true);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [editMeeting, setEditMeeting] = useState(null);
+
+  // Drop in minutes: switched on per app with REACT_APP_MINUTES_READER=on (test app first).
+  const dropInOn = process.env.REACT_APP_MINUTES_READER === 'on';
+  const [showDropIn, setShowDropIn] = useState(false);
+  const [dropInNote, setDropInNote] = useState(null); // set while a dropped-in meeting is being checked
+  const [diMaraeName, setDiMaraeName] = useState('');
+  const [diEntityId, setDiEntityId] = useState(null);
+  const [diAiEnabled, setDiAiEnabled] = useState(false);
+  const { ConsentModal: DropInConsent, requestConsent: dropInConsent } = useAiDrafting(diEntityId, diAiEnabled);
+  useEffect(() => {
+    if (!dropInOn) return;
+    supabase.from('marae_settings').select('id, marae_name, ai_drafting_enabled').single()
+      .then(({ data }) => {
+        setDiMaraeName(data?.marae_name || 'Our Marae');
+        setDiEntityId(data?.id || null);
+        setDiAiEnabled(!!data?.ai_drafting_enabled);
+      });
+  }, [dropInOn]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -1235,8 +1263,15 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
           ...payload, meeting_date: d, minutes: null, attendees: null, apologies: null, attachment_url: null, attachment_name: null,
         }).filter((r, i) => i === 0 || !taken.has(`${r.title}|${r.meeting_type}|${r.meeting_date}`));
       }
-      const { error } = await supabase.from('meetings').insert(rows);
+      const { data: inserted, error } = await supabase.from('meetings').insert(rows).select();
       if (error) { setError(error.message); setSaving(false); return; }
+      if (dropInNote && inserted && inserted[0]) {
+        // Dropped-in minutes: go straight to the meeting so the reader can suggest the rest.
+        setSaving(false); setEditMeeting(null); setDropInNote(null);
+        setSelectedMeeting(inserted[0]); setView('detail');
+        fetchAll();
+        return;
+      }
     }
 
     setSaving(false);
@@ -1325,7 +1360,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
     return (
       <div>
         <button
-          onClick={() => { setView(selectedMeeting ? 'detail' : 'list'); setEditMeeting(null); setError(''); }}
+          onClick={() => { setView(selectedMeeting ? 'detail' : 'list'); setEditMeeting(null); setDropInNote(null); setError(''); }}
           style={{ fontSize: 12, color: 'var(--brand)', background: 'none', border: 'none', cursor: 'pointer', padding: '0 0 16px', display: 'flex', alignItems: 'center', gap: 4 }}
         >
           ← {selectedMeeting ? 'Back to Meeting' : 'Back to Meetings'}
@@ -1333,9 +1368,10 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
         <MeetingForm
           initial={editMeeting}
           onSave={handleSaveMeeting}
-          onCancel={() => { setView(selectedMeeting ? 'detail' : 'list'); setEditMeeting(null); setError(''); }}
+          onCancel={() => { setView(selectedMeeting ? 'detail' : 'list'); setEditMeeting(null); setDropInNote(null); setError(''); }}
           saving={saving}
           error={error}
+          note={dropInNote}
         />
       </div>
     );
@@ -1363,12 +1399,31 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
           <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>Meeting records, resolutions and actions</p>
         </div>
         {mainTab === 'meetings' && (
-          <button className="btn-primary" onClick={() => { setEditMeeting(null); setError(''); setView('form'); }}>+ Add Meeting</button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {dropInOn && (
+              <button className="btn-secondary" onClick={() => setShowDropIn(v => !v)}>📥 Drop in minutes</button>
+            )}
+            <button className="btn-primary" onClick={() => { setEditMeeting(null); setDropInNote(null); setError(''); setView('form'); }}>+ Add Meeting</button>
+          </div>
         )}
         {mainTab === 'interests' && (
           <button className="btn-primary" onClick={() => { setEditInterest(null); setInterestError(''); setShowInterestForm(true); }}>+ Add Declaration</button>
         )}
       </div>
+
+      {dropInOn && <DropInConsent />}
+      {dropInOn && showDropIn && mainTab === 'meetings' && (
+        <DropInMinutes
+          maraeName={diMaraeName}
+          requestConsent={dropInConsent}
+          onClose={() => setShowDropIn(false)}
+          onRead={(minutes, details) => {
+            setEditMeeting(headerToForm(minutes, details, EMPTY_MEETING));
+            setDropInNote(foundSummary(details));
+            setShowDropIn(false); setError(''); setView('form');
+          }}
+        />
+      )}
 
       {/* SUMMARY TILES */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 24 }}>

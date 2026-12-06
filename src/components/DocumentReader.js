@@ -22,30 +22,27 @@ function describe(s) {
 export default function DocumentReader({ doc, maraeName, requestConsent, canSave, onSaved, onClose }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [financeAsk, setFinanceAsk] = useState(false);
   const [result, setResult] = useState(null); // { suggestions, pages, message }
   const [ticked, setTicked] = useState({});
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState({});
   const [failed, setFailed] = useState({});
 
-  async function run(acceptFinance = false) {
+  async function run() {
     const consented = await requestConsent();
     if (!consented) return;
-    setLoading(true); setError(''); setFinanceAsk(false); setResult(null); setTicked({}); setDone({}); setFailed({});
+    setLoading(true); setError(''); setResult(null); setTicked({}); setDone({}); setFailed({});
     const { data, error: err } = await supabase.functions.invoke('extract-from-document', {
-      body: { maraeName, documentId: doc.id, acceptFinance },
+      body: { maraeName, documentId: doc.id },
     });
     if (err) {
       const msg = await functionErrorMessage(err, 'Could not reach the AI service');
       setLoading(false);
-      if (msg === 'finance_confirm') { setFinanceAsk(true); return; }
       setError(msg === 'ai_auth_or_billing' ? "The AI service isn't available right now. The founder has been notified." : msg);
       return;
     }
     if (data?.error) {
       setLoading(false);
-      if (data.error === 'finance_confirm') { setFinanceAsk(true); return; }
       setError(data.error);
       return;
     }
@@ -89,25 +86,15 @@ export default function DocumentReader({ doc, maraeName, requestConsent, canSave
           The AI suggests. You tick what to keep. Nothing is saved until you press Save.
         </div>
 
-        {!result && !financeAsk && (
+        {!result && (
           <>
             <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
               This sends all the typed text in this PDF to Anthropic's Claude service to find suggestions, so only use it on a document you are happy to send. It only runs when you press the button. Pictures and scanned pages are not read.
             </p>
-            <button className="btn-primary" style={{ fontSize: 13 }} onClick={() => run(false)} disabled={loading}>
+            <button className="btn-primary" style={{ fontSize: 13 }} onClick={() => run()} disabled={loading}>
               {loading ? '⏳ Reading the document…' : '🔎 Read this document'}
             </button>
           </>
-        )}
-
-        {financeAsk && (
-          <div className="alert" style={{ fontSize: 13 }}>
-            This is a Finance document, so it may hold money figures. Reading it sends its text to the AI service. Read it anyway?
-            <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
-              <button className="btn-primary" style={{ fontSize: 13 }} onClick={() => run(true)}>Yes, read it</button>
-              <button className="btn-secondary" style={{ fontSize: 13 }} onClick={() => setFinanceAsk(false)}>No</button>
-            </div>
-          </div>
         )}
 
         {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}

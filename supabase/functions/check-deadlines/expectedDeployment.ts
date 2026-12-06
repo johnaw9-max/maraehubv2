@@ -36,6 +36,7 @@ export const MASTER_FUNCTIONS: string[] = [
   "notify-hirer",
   "notify-trustees",
   "public-booking-request",
+  "read-minutes-header",
   "reset-trustee-password",
   "send-notification",
   "stripe-webhook",
@@ -75,6 +76,7 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
       "notify-hirer",
       "notify-trustees",
       "public-booking-request",
+      "read-minutes-header",
       "reset-trustee-password",
       "send-notification",
       "stripe-webhook",
@@ -169,6 +171,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
         "name": "extract-from-document",
         "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
         "clickup": "14yhc7m0khm"
+      },
+      {
+        "name": "read-minutes-header",
+        "reason": "Drop in minutes pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7m0khm"
       }
     ],
     "excluded_jobs": [
@@ -220,6 +227,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
         "name": "extract-from-document",
         "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
         "clickup": "14yhc7m0khm"
+      },
+      {
+        "name": "read-minutes-header",
+        "reason": "Drop in minutes pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7m0khm"
       }
     ],
     "excluded_jobs": []
@@ -265,6 +277,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
       {
         "name": "extract-from-document",
         "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7m0khm"
+      },
+      {
+        "name": "read-minutes-header",
+        "reason": "Drop in minutes pilot: deployed to the test project only until the founder approves a wider release.",
         "clickup": "14yhc7m0khm"
       }
     ],
