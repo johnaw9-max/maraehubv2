@@ -16,6 +16,8 @@ import { lifeCycle, STAGE_LABEL } from '../lib/assetLifeCycle';
 // Non-assets (first aid kits, test and tag, extinguishers...) get their own board next to assets,
 // and every record shows its linked checks, history and proof. REACT_APP_NON_ASSETS=on.
 const NON_ASSETS = process.env.REACT_APP_NON_ASSETS === 'on';
+// One set-up step: a recurring service on an asset also creates its Maintenance Schedule item. REACT_APP_TASK_CYCLE=on.
+const TASK_CYCLE = process.env.REACT_APP_TASK_CYCLE === 'on';
 
 const CATEGORIES = ['Building', 'Equipment', 'Vehicle', 'Technology', 'Grounds', 'Inventory', 'Other'];
 const INVENTORY_CATEGORIES = ['Linen', 'Crockery', 'Kitchen', 'Other'];
@@ -81,8 +83,15 @@ export default function AssetsManager({ onStartWorkflow }) {
     setEntities(entRes.data || []);
     setDocuments(docsRes.data || []);
     setLoading(false);
-    createOverdueTasks(assetData, reminderData, tplData);
-    createUpcomingTasks(assetData, reminderData, tplData);
+    // A reminder that has its own Maintenance Schedule item gets its task from that item, so there is one task, not two.
+    let taskReminders = reminderData;
+    if (TASK_CYCLE) {
+      const { data: linkedItems } = await supabase.from('compliance_items').select('linked_service_reminder_id').not('linked_service_reminder_id', 'is', null);
+      const linkedIds = new Set((linkedItems || []).map(i => i.linked_service_reminder_id));
+      taskReminders = reminderData.filter(r => !linkedIds.has(r.id));
+    }
+    createOverdueTasks(assetData, taskReminders, tplData);
+    createUpcomingTasks(assetData, taskReminders, tplData);
   }
 
   async function createOverdueTasks(assetData, reminderData, tplData) {
@@ -254,9 +263,33 @@ export default function AssetsManager({ onStartWorkflow }) {
       owner: reminderForm.owner || null,
       notes: reminderForm.notes.trim(),
     };
-    const { error } = editReminderId
-      ? await supabase.from('service_reminders').update(payload).eq('id', editReminderId)
-      : await supabase.from('service_reminders').insert({ ...payload, asset_id: selectedAsset.id });
+    let error;
+    if (TASK_CYCLE) {
+      const months = RECURRING_MONTHS[payload.recurring] || null;
+      const itemName = `${selectedAsset.name} — ${payload.type}`;
+      if (editReminderId) {
+        ({ error } = await supabase.from('service_reminders').update(payload).eq('id', editReminderId));
+        if (!error) {
+          await supabase.from('compliance_items')
+            .update({ name: itemName, due_date: payload.due_date, renewal_months: months, updated_at: new Date().toISOString() })
+            .eq('linked_service_reminder_id', editReminderId);
+        }
+      } else {
+        const res = await supabase.from('service_reminders').insert({ ...payload, asset_id: selectedAsset.id }).select('id').single();
+        error = res.error;
+        if (!error && res.data && months) {
+          await supabase.from('compliance_items').insert({
+            name: itemName, category: 'other', classification: 'task', due_date: payload.due_date,
+            renewal_months: months, responsible_name: payload.owner, asset_id: selectedAsset.id,
+            linked_service_reminder_id: res.data.id,
+          });
+        }
+      }
+    } else {
+      ({ error } = editReminderId
+        ? await supabase.from('service_reminders').update(payload).eq('id', editReminderId)
+        : await supabase.from('service_reminders').insert({ ...payload, asset_id: selectedAsset.id }));
+    }
     if (error) { setError(error.message); setSaving(false); return; }
     setShowReminderModal(false); setSaving(false); fetchAll();
   }
