@@ -8,6 +8,10 @@ import { useSortPreference } from '../lib/useSortPreference';
 import SortSelect from './SortSelect';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { groupGoalsByYear } from '../lib/goalsByYear';
+
+// Read-only "By year" view of the goals. Switched on per app with REACT_APP_GOALS_BY_YEAR=on.
+const GOALS_BY_YEAR = process.env.REACT_APP_GOALS_BY_YEAR === 'on';
 
 // Consistent Sort (14yhc7kpea4) Step 4, Part 2. Goals renders as
 // red/orange/green/completed tiers, not a flat list -- the tier grouping
@@ -221,6 +225,7 @@ export default function GoalsReporting() {
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
   const [itemsViewMode, setItemsViewMode] = useSortPreference('goals_view', 'detailed');
+  const [byYear, setByYear] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
 
   const [showModal, setShowModal]     = useState(false);
@@ -773,6 +778,21 @@ export default function GoalsReporting() {
             </select>
             <SortSelect value={sortMode} onChange={setSortMode} options={GOAL_SORT_OPTIONS} />
             <ViewToggle mode={itemsViewMode} onChange={setItemsViewMode} />
+            {GOALS_BY_YEAR && (
+              <button
+                type="button"
+                onClick={() => setByYear(v => !v)}
+                style={{
+                  padding: '6px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
+                  borderRadius: 20, border: '1px solid var(--border)',
+                  background: byYear ? 'var(--brand)' : 'var(--surface)',
+                  color: byYear ? '#fff' : 'var(--text2)',
+                  fontFamily: 'DM Sans, sans-serif',
+                }}
+              >
+                📆 By year
+              </button>
+            )}
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
             {[{ key: 'all', label: 'All Statuses' }, ...Object.entries(STATUS_CFG).map(([k, v]) => ({ key: k, label: v.label }))].map(s => (
@@ -792,10 +812,23 @@ export default function GoalsReporting() {
             ))}
           </div>
 
-          {itemsViewMode === 'compact' && <style>{LIST_ROW_RESPONSIVE_CSS}</style>}
+          {(itemsViewMode === 'compact' || (GOALS_BY_YEAR && byYear)) && <style>{LIST_ROW_RESPONSIVE_CSS}</style>}
 
           {/* Goals list */}
-          {filteredGoals.length === 0 ? (
+          {GOALS_BY_YEAR && byYear && filteredGoals.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {groupGoalsByYear(filteredGoals).map(group => (
+                <div key={group.label}>
+                  <div style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px', color: 'var(--text)' }}>
+                    {group.label} <span style={{ fontWeight: 500, color: 'var(--text2)', fontSize: 14 }}>· {group.goals.length} goal{group.goals.length !== 1 ? 's' : ''}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {group.goals.map(renderCompactGoalRow)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredGoals.length === 0 ? (
             <div className="empty-state"><div className="emoji">🎯</div><div>No goals match your filters</div></div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
