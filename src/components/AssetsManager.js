@@ -10,7 +10,6 @@ import SearchBox from './SearchBox';
 import { matchesQuery } from '../lib/listSearch';
 import RecordSchedule from './RecordSchedule';
 import AssetDocuments from './AssetDocuments';
-import AssetLifeCycle from './AssetLifeCycle';
 import ServiceDates from './ServiceDates';
 import { lifeCycle, STAGE_LABEL } from '../lib/assetLifeCycle';
 
@@ -412,16 +411,15 @@ export default function AssetsManager({ onStartWorkflow }) {
           <>
             <ServiceDates asset={selectedAsset} nextFromReminders={assetReminders.map(r => r.due_date).filter(Boolean).sort()[0] || null} onChanged={fetchAll} />
             <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', marginBottom: 16, width: 'fit-content' }}>
-              {[['service', 'Service'], ['documents', 'Documents'], ['lifecycle', 'Life cycle']].map(([k, label], i) => (
+              {[['service', 'Service'], ['documents', 'Documents']].map(([k, label], i) => (
                 <button key={k} onClick={() => setDetailTab(k)} style={{
                   padding: '9px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
                   background: detailTab === k ? 'var(--brand)' : 'var(--surface)', color: detailTab === k ? '#fff' : 'var(--text2)',
-                  border: 'none', borderRight: i < 2 ? '1px solid var(--border)' : 'none', fontFamily: 'DM Sans, sans-serif',
+                  border: 'none', borderRight: i < 1 ? '1px solid var(--border)' : 'none', fontFamily: 'DM Sans, sans-serif',
                 }}>{label}</button>
               ))}
             </div>
             {detailTab === 'documents' && <AssetDocuments asset={selectedAsset} />}
-            {detailTab === 'lifecycle' && <AssetLifeCycle asset={selectedAsset} onChanged={fetchAll} />}
             {detailTab === 'service' && <RecordSchedule asset={selectedAsset} />}
           </>
         )}
@@ -919,6 +917,16 @@ export default function AssetsManager({ onStartWorkflow }) {
                     <input type="number" className="form-input" value={form.replacement_cost} onChange={e => setField('replacement_cost', e.target.value)} placeholder="e.g. 30000" />
                   </div>
                 </div>
+                {NON_ASSETS && (() => {
+                  const lc = lifeCycle({ purchase_date: form.purchase_date, lifespan_years: form.lifespan_years });
+                  return (
+                    <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 12 }}>
+                      {lc.replaceOn
+                        ? <>Replace by <strong>{formatDate(lc.replaceOn)}</strong>, worked out from the purchase date and expected lifespan{lc.usedPct != null ? <> · <strong>{Math.min(lc.usedPct, 100)}%</strong> of its life used ({STAGE_LABEL[lc.stage]})</> : null}.</>
+                        : 'Add the purchase date and expected lifespan and the replace-by date is worked out for you.'}
+                    </div>
+                  );
+                })()}
               </>
             )}
             <div className="form-group">
