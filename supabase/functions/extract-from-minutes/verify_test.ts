@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { amountInText, dateInText, dropOverlaps, nameInText, verifyFacts } from './verify.ts';
+import { amountInText, dateInText, dropOverlaps, fullName, nameInText, verifyFacts } from './verify.ts';
 
 const minutes = 'The wharekai heat pump needs replacing. Sam will get two quotes by 20 December. The trustees agreed to apply to the Community Trust for $5,000 towards kitchen repairs, due 31 January.';
 const quote = 'Sam will get two quotes by 20 December';
@@ -62,4 +62,15 @@ Deno.test('one line of the minutes is saved under one kind only', () => {
   ];
   const out = dropOverlaps(list).map((x) => x.kind);
   assert.deepEqual(out, ['risk', 'task', 'decision']);
+});
+
+Deno.test('a first name becomes the full name when the minutes give it one way', () => {
+  const m = 'Present: Mere Cooper (Chair), Rawiri Smith. Mere will ask a builder. Rawiri will get quotes.';
+  assert.equal(fullName('Rawiri', m), 'Rawiri Smith');
+  assert.equal(fullName('Mere', m), 'Mere Cooper');
+  assert.equal(fullName('Tui', m), 'Tui');
+  assert.equal(fullName('Mere Cooper', m), 'Mere Cooper');
+  assert.equal(fullName('Sam', 'Sam Tane and Sam Ihaka attended.'), 'Sam');
+  const r = verifyFacts({ kind: 'task', assigned_to: 'Rawiri', due_date: null }, 'Rawiri will get quotes.', m);
+  assert.equal(r.item.assigned_to, 'Rawiri Smith');
 });

@@ -39,6 +39,7 @@ Suggest only these kinds:
 
 Critical rules:
 - Every suggestion MUST have a "quote": the exact words copied from the minutes that support it, at most 250 characters, copied character for character. Do not paraphrase the quote.
+- When a person is named, give their full name exactly as the minutes write it elsewhere (for example in the attendee list), not just the first name.
 - Use only what the minutes say. Never invent names, dates, amounts, or details. If something is not stated, use null.
 - The user message tells you the date of the hui. When the minutes give a date with no year (for example "30 August"), use the next such date on or after the hui date. If you cannot tell, use null. Never use a year earlier than the hui.
 - Restate only what the minutes say. Do not add consequences, causes, or reasons the minutes do not state, even if they seem obvious.

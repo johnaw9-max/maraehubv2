@@ -44,6 +44,18 @@ export function amountInText(amount: number, text: string) {
   return false;
 }
 
+// If the minutes write the person's full name exactly one way (for example in the attendee list),
+// a first name alone is replaced by that full name, so one person is not saved under two names.
+export function fullName(name: string, minutes: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length !== 1) return name;
+  const first = parts[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const found = new Set<string>();
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${first}\\s+(\\p{Lu}[\\p{L}'-]+)`, 'gu');
+  for (const m of minutes.matchAll(re)) found.add(`${parts[0]} ${m[1]}`);
+  return found.size === 1 ? [...found][0] : name;
+}
+
 // Returns the item with any unsupported name, date or amount removed, plus what was removed.
 export function verifyFacts(item: Record<string, unknown>, quote: string, minutes: string) {
   const text = around(minutes, quote);
@@ -57,6 +69,9 @@ export function verifyFacts(item: Record<string, unknown>, quote: string, minute
     const v = out[key];
     if (typeof v === 'string' && v && !dateInText(v, text)) { out[key] = null; removed.push(label); }
   };
+  for (const k of ['assigned_to', 'owner']) {
+    if (typeof out[k] === 'string' && out[k]) out[k] = fullName(out[k] as string, minutes);
+  }
   checkName('assigned_to', 'person');
   checkName('owner', 'owner');
   checkDate('due_date', 'due date');
