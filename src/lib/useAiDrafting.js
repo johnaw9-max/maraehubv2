@@ -17,6 +17,10 @@ import { supabase } from './supabase';
  *   // Render somewhere in the component:
  *   <ConsentModal />
  */
+// Remembers, for this browser session, a marae where AI was just turned on, so a second copy of
+// this hook on the same page (or a later screen) does not ask again.
+const turnedOnThisSession = new Set();
+
 export function useAiDrafting(entityId, initialEnabled) {
   const [enabled, setEnabled]   = useState(!!initialEnabled);
   const [showModal, setShowModal] = useState(false);
@@ -29,12 +33,12 @@ export function useAiDrafting(entityId, initialEnabled) {
   // If already enabled → resolves true immediately.
   // If not enabled → shows the consent modal; resolves true/false on user action.
   const requestConsent = useCallback(() => {
-    if (enabled) return Promise.resolve(true);
+    if (enabled || (entityId && turnedOnThisSession.has(entityId))) return Promise.resolve(true);
     return new Promise((resolve) => {
       setResolveRef(() => resolve);
       setShowModal(true);
     });
-  }, [enabled]);
+  }, [enabled, entityId]);
 
   async function handleAccept() {
     if (!entityId) { resolveRef?.(false); setShowModal(false); return; }
@@ -52,6 +56,7 @@ export function useAiDrafting(entityId, initialEnabled) {
       setSaveError('Only an administrator can turn on AI features for this marae. Please ask one to turn them on in Marae Settings.');
       return;
     }
+    turnedOnThisSession.add(entityId);
     setEnabled(true);
     setShowModal(false);
     resolveRef?.(true);
