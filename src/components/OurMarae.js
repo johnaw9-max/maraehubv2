@@ -5,6 +5,11 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import OrgChart from './OrgChart';
+import { summariseMaintenance } from '../lib/maintenanceSummary';
+import { formatDay } from '../lib/complianceEvidence';
+
+// Maintenance and compliance summary card. Switched on per app with REACT_APP_OUR_MARAE_COMPLIANCE_CARD=on.
+const COMPLIANCE_CARD = process.env.REACT_APP_OUR_MARAE_COMPLIANCE_CARD === 'on';
 
 const TEAL = 'var(--brand)';
 
@@ -88,6 +93,13 @@ export default function OurMarae({ isAdmin, onNavigate }) {
   const [toolsConfig, setToolsConfig] = useState([]);
   const [subCommittees, setSubCommittees] = useState([]);
   const [customTools, setCustomTools] = useState([]);
+  const [complianceItems, setComplianceItems] = useState(null);
+
+  useEffect(() => {
+    if (!COMPLIANCE_CARD) return;
+    supabase.from('compliance_items').select('name, due_date, last_checked_date, not_applicable_at')
+      .then(({ data }) => setComplianceItems(data || []));
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -139,6 +151,48 @@ export default function OurMarae({ isAdmin, onNavigate }) {
           </p>
         )}
       </div>
+
+      {/* MAINTENANCE AND COMPLIANCE AT A GLANCE */}
+      {COMPLIANCE_CARD && complianceItems && complianceItems.length > 0 && (() => {
+        const { counts, next } = summariseMaintenance(complianceItems);
+        const cell = (n, label, color) => (
+          <div style={{ flex: '1 1 110px', textAlign: 'center', padding: '10px 6px', background: '#f8faf9', borderRadius: 8 }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color }}>{n}</div>
+            <div style={{ fontSize: 13, color: '#555' }}>{label}</div>
+          </div>
+        );
+        return (
+          <SECTION icon="🔧" title="Maintenance and Compliance">
+            <CARD>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {cell(counts.current, 'Current', '#2e7d52')}
+                {cell(counts.dueSoon, 'Due soon', '#c8902a')}
+                {cell(counts.overdue, 'Overdue', '#d9534f')}
+                {cell(counts.notRecorded, 'Nothing recorded yet', '#777')}
+              </div>
+              {next.length > 0 && (
+                <div style={{ fontSize: 14, marginBottom: 10 }}>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>Next to look at</div>
+                  {next.map(n => (
+                    <div key={n.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '3px 0' }}>
+                      <span>{n.name}</span>
+                      <span style={{ whiteSpace: 'nowrap', color: n.status === 'overdue' ? '#d9534f' : '#555', fontWeight: n.status === 'overdue' ? 700 : 500 }}>
+                        {n.status === 'overdue' ? 'Overdue, was due ' : 'Due '}{formatDay(n.due_date)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {onNavigate && (
+                <button type="button" onClick={() => onNavigate('compliance')}
+                  style={{ fontSize: 14, fontWeight: 600, color: TEAL, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  See what was done and when, and what is next due →
+                </button>
+              )}
+            </CARD>
+          </SECTION>
+        );
+      })()}
 
       {/* ORG CHART */}
       <SECTION icon="🗂️" title="Organisational Structure">
