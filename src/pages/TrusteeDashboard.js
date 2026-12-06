@@ -31,10 +31,7 @@ import WhatsNew from '../components/WhatsNew';
 import OnboardingFlow from '../components/OnboardingFlow';
 import OurMarae from '../components/OurMarae';
 import { OpenHuiContext } from '../lib/OpenHuiContext';
-import PropertiesBoard from '../components/PropertiesBoard';
 
-// Properties screen (buildings/sites with their checks and equipment). Switched on per app with REACT_APP_PROPERTIES=on.
-const PROPERTIES_ON = process.env.REACT_APP_PROPERTIES === 'on';
 
 // Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
 const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
@@ -64,7 +61,6 @@ const NAV_GROUPS = [
     tabs: [
       { key: 'assets',         label: 'Assets' },
       { key: 'compliance',     label: COMPLIANCE_LABEL },
-      ...(PROPERTIES_ON ? [{ key: 'properties', label: 'Properties' }] : []),
       { key: 'risks',          label: 'Risk Register' },
       { key: 'emergency_plan', label: 'Emergency Plan' },
     ],
@@ -545,8 +541,6 @@ export default function TrusteeDashboard({ profile, onLogout }) {
             <AssetsManager onStartWorkflow={handleStartWorkflow} />
           </>
         )}
-
-        {activeTab === 'properties' && PROPERTIES_ON && <PropertiesBoard />}
 
         {activeTab === 'documents' && <DocumentsManager />}
 
