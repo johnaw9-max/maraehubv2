@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import useProfiles from '../lib/useProfiles';
 import StatusPill from './StatusPill';
-import { onTaskCompleted, taskSource, parseSourceId } from '../lib/taskSync';
+import { onTaskCompleted, taskSource, parseSourceId, parseSourceType } from '../lib/taskSync';
 import SourceHuiLink, { parseSourceMeeting } from './SourceHuiLink';
 import { compareByUrgency } from '../lib/urgencyStatus';
 import { useSortPreference } from '../lib/useSortPreference';
@@ -10,6 +10,10 @@ import SortSelect from './SortSelect';
 import CommentModal from './CommentModal';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import { matchesQuery } from '../lib/listSearch';
+import TaskProofPrompt from './TaskProofPrompt';
+
+// After completing a compliance task, offer to add proof. Switched on per app with REACT_APP_TASK_COMPLETE_PROOF=on.
+const TASK_COMPLETE_PROOF = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
 
 const COLUMNS = [
   { key: 'open',        label: 'Open',        icon: '📋', headerBg: '#e8eef8', headerColor: '#1a4a8a' },
@@ -733,6 +737,8 @@ export default function TaskBoard({ myName = '' }) {
     fetchTasks();
   }
 
+  const [proofFor, setProofFor] = useState(null);
+
   async function moveTask(task, direction) {
     const idx = COLUMNS.findIndex(c => c.key === task.status);
     const newIdx = idx + direction;
@@ -755,6 +761,9 @@ export default function TaskBoard({ myName = '' }) {
     // That workflow-progress bookkeeping now lives on the Workflows tab.
     if (newStatus === 'completed' && task.status !== 'completed') {
       await onTaskCompleted(task);
+      if (TASK_COMPLETE_PROOF && parseSourceType(task.description) === 'compliance' && parseSourceId(task.description)) {
+        setProofFor({ itemId: parseSourceId(task.description), itemName: String(task.title || '').replace(/^(OVERDUE|UPCOMING): /, '') });
+      }
     }
 
     fetchTasks();
@@ -777,6 +786,8 @@ export default function TaskBoard({ myName = '' }) {
 
   return (
     <div>
+      {proofFor && <TaskProofPrompt itemId={proofFor.itemId} itemName={proofFor.itemName} onClose={() => setProofFor(null)} />}
+
       {/* ── KPI TILES ──────────────────────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
         {KPI_TILES.map((t, i) => (
