@@ -9,6 +9,9 @@ import SourceHuiLink from './SourceHuiLink';
 import SearchBox from './SearchBox';
 import { matchesQuery } from '../lib/listSearch';
 import RecordSchedule from './RecordSchedule';
+import AssetDocuments from './AssetDocuments';
+import AssetLifeCycle from './AssetLifeCycle';
+import ServiceDates from './ServiceDates';
 
 // Non-assets (first aid kits, test and tag, extinguishers...) get their own board next to assets,
 // and every record shows its linked checks, history and proof. REACT_APP_NON_ASSETS=on.
@@ -43,6 +46,7 @@ export default function AssetsManager({ onStartWorkflow }) {
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [editReminderId, setEditReminderId] = useState(null);
   const [selectedAsset, setSelectedAsset] = useState(null);
+  const [detailTab, setDetailTab] = useState('service');
   const [form, setForm] = useState(EMPTY_FORM);
   const [reminderForm, setReminderForm] = useState(EMPTY_REMINDER);
   const [saving, setSaving] = useState(false);
@@ -54,6 +58,10 @@ export default function AssetsManager({ onStartWorkflow }) {
   const [expandedIds, setExpandedIds] = useState(new Set());
 
   useEffect(() => { fetchAll(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keep the open record in step with the latest data after an edit.
+  useEffect(() => {
+    setSelectedAsset(prev => (prev ? (assets.find(a => a.id === prev.id) || prev) : prev));
+  }, [assets]);
 
   async function fetchAll() {
     setLoading(true);
@@ -224,7 +232,7 @@ export default function AssetsManager({ onStartWorkflow }) {
     });
   }
 
-  function openReminders(asset) { setSelectedAsset(asset); }
+  function openReminders(asset) { setDetailTab('service'); setSelectedAsset(asset); }
   function closeReminders() { setSelectedAsset(null); }
 
   function openAddReminder() { setReminderForm(EMPTY_REMINDER); setEditReminderId(null); setError(''); setShowReminderModal(true); }
@@ -272,6 +280,17 @@ export default function AssetsManager({ onStartWorkflow }) {
       next.setMonth(next.getMonth() + months);
       const nextDate = next.toISOString().split('T')[0];
       await supabase.from('service_reminders').update({ due_date: nextDate }).eq('id', r.id);
+    }
+    if (NON_ASSETS && r.asset_id) {
+      const d = new Date();
+      const todayLocal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const upd = { last_service: todayLocal };
+      if (r.recurring !== 'none') {
+        const nx = new Date(r.due_date + 'T12:00:00');
+        nx.setMonth(nx.getMonth() + (RECURRING_MONTHS[r.recurring] || 12));
+        upd.next_service = `${nx.getFullYear()}-${String(nx.getMonth() + 1).padStart(2, '0')}-${String(nx.getDate()).padStart(2, '0')}`;
+      }
+      await supabase.from('assets').update(upd).eq('id', r.asset_id);
     }
     fetchAll();
   }
@@ -386,8 +405,25 @@ export default function AssetsManager({ onStartWorkflow }) {
           </div>
         </div>
 
-        {NON_ASSETS && <RecordSchedule asset={selectedAsset} />}
+        {NON_ASSETS && (
+          <>
+            <ServiceDates asset={selectedAsset} nextFromReminders={assetReminders.map(r => r.due_date).filter(Boolean).sort()[0] || null} onChanged={fetchAll} />
+            <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', marginBottom: 16, width: 'fit-content' }}>
+              {[['service', 'Service'], ['documents', 'Documents'], ['lifecycle', 'Life cycle']].map(([k, label], i) => (
+                <button key={k} onClick={() => setDetailTab(k)} style={{
+                  padding: '9px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
+                  background: detailTab === k ? 'var(--brand)' : 'var(--surface)', color: detailTab === k ? '#fff' : 'var(--text2)',
+                  border: 'none', borderRight: i < 2 ? '1px solid var(--border)' : 'none', fontFamily: 'DM Sans, sans-serif',
+                }}>{label}</button>
+              ))}
+            </div>
+            {detailTab === 'documents' && <AssetDocuments asset={selectedAsset} />}
+            {detailTab === 'lifecycle' && <AssetLifeCycle asset={selectedAsset} onChanged={fetchAll} />}
+            {detailTab === 'service' && <RecordSchedule asset={selectedAsset} />}
+          </>
+        )}
 
+        {(!NON_ASSETS || detailTab === 'service') && (
         <div className="panel" style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 16, fontWeight: 600 }}>Service Reminders</div>
@@ -449,6 +485,7 @@ export default function AssetsManager({ onStartWorkflow }) {
             })
           )}
         </div>
+        )}
 
         {showReminderModal && (
           <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowReminderModal(false)}>
