@@ -21,14 +21,20 @@ function describe(s) {
   return s.description;
 }
 
+// The meeting screen reloads after a save, which rebuilds this panel. This keeps each meeting's
+// suggestions and what has been saved, so the panel comes back as it was and the minutes are
+// not sent to the AI a second time.
+const kept = new Map(); // meeting id -> { suggestions, done }
+
 export default function MinutesReader({ meeting, minutes, maraeName, requestConsent, canSave, onSaved, autoRun }) {
-  const [open, setOpen] = useState(false);
+  const memory = kept.get(meeting.id);
+  const [open, setOpen] = useState(!!memory);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [suggestions, setSuggestions] = useState(null); // null = not run yet
+  const [suggestions, setSuggestions] = useState(memory ? memory.suggestions : null); // null = not run yet
   const [ticked, setTicked] = useState({});
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState({});     // _id -> true once saved
+  const [done, setDone] = useState(memory ? memory.done : {});     // _id -> true once saved
   const [failed, setFailed] = useState({}); // _id -> message
 
   async function run() {
@@ -49,7 +55,11 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
   }
 
   // Dropped-in minutes: read them as soon as the meeting is open, so the suggestions are waiting.
-  const startedRef = useRef(false);
+  useEffect(() => {
+    if (suggestions) kept.set(meeting.id, { suggestions, done }); else kept.delete(meeting.id);
+  }, [suggestions, done, meeting.id]);
+
+  const startedRef = useRef(!!memory);
   useEffect(() => {
     if (autoRun && minutes && minutes.trim() && !startedRef.current) {
       startedRef.current = true;
