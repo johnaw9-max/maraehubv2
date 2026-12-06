@@ -8,6 +8,10 @@ import { useSortPreference } from '../lib/useSortPreference';
 import SortSelect from './SortSelect';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { buildBoardReportText, buildBoardReportHtml } from '../lib/boardReportExport';
+
+// Board Report download/copy. Switched on per app with REACT_APP_BOARD_REPORT_EXPORT=on.
+const BOARD_EXPORT = process.env.REACT_APP_BOARD_REPORT_EXPORT === 'on';
 import { groupGoalsByYear } from '../lib/goalsByYear';
 
 // Read-only "By year" view of the goals. Switched on per app with REACT_APP_GOALS_BY_YEAR=on.
@@ -225,6 +229,7 @@ export default function GoalsReporting() {
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
   const [itemsViewMode, setItemsViewMode] = useSortPreference('goals_view', 'detailed');
+  const [boardCopied, setBoardCopied] = useState(false);
   const [byYear, setByYear] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
 
@@ -441,6 +446,38 @@ export default function GoalsReporting() {
   const completedGoals = filteredGoals.filter(g => g.status === 'completed').sort(inTierCompare);
   const visibleGoals = [...behindGoals, ...atRiskGoals, ...onTrackGoals];
 
+  async function boardReportRows() {
+    const { data } = await supabase.from('marae_settings').select('marae_name').limit(1).maybeSingle();
+    const rows = goals.map(g => {
+      const eff = getEffectiveProgress(g);
+      return {
+        name: g.name, description: g.description, status: g.status, progress: eff,
+        light: getTrafficLight(g, eff), target_date: g.target_date,
+        responsible_name: g.responsible_name, focus_area: g.focus_area,
+      };
+    });
+    const today = new Date().toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
+    return { rows, name: data?.marae_name || 'Marae', today };
+  }
+
+  async function printBoardReport() {
+    const { rows, name, today } = await boardReportRows();
+    const w = window.open('', '_blank');
+    if (!w) { alert('Your browser blocked the report window. Please allow pop-ups for this site and try again.'); return; }
+    w.document.open(); w.document.write(buildBoardReportHtml(rows, name, today)); w.document.close();
+    w.focus(); setTimeout(() => w.print(), 300);
+  }
+
+  async function copyBoardReport() {
+    const { rows, name, today } = await boardReportRows();
+    try {
+      await navigator.clipboard.writeText(buildBoardReportText(rows, name, today));
+      setBoardCopied(true); setTimeout(() => setBoardCopied(false), 2500);
+    } catch (e) {
+      alert('Could not copy. Please use Download PDF instead.');
+    }
+  }
+
   if (loading) return <div className="loading">Loading goals...</div>;
 
   function renderGoalRow(goal) {
@@ -628,6 +665,12 @@ export default function GoalsReporting() {
       {/* ── BOARD REPORTING VIEW ───────────────────────────────────────────── */}
       {section === 'board' && (
         <>
+          {BOARD_EXPORT && (
+            <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-secondary" onClick={printBoardReport}>🖨️ Download PDF</button>
+              <button type="button" className="btn btn-secondary" onClick={copyBoardReport}>{boardCopied ? '✅ Copied' : '📋 Copy to paste'}</button>
+            </div>
+          )}
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden', marginBottom: 8 }}>
             {/* Table header */}
             <div className="stack-head" style={{ display: 'grid', gridTemplateColumns: '40px 2fr 150px 160px 100px 125px 125px', gap: 0, background: 'var(--surface2)', borderBottom: '1px solid var(--border)', padding: '10px 16px' }}>
