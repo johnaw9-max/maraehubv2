@@ -11,16 +11,21 @@
 // expectedSchema.ts's own generator).
 
 export const MASTER_FUNCTIONS: string[] = [
+  "ask-compliance",
   "backup-files-to-s3",
   "ban-trustee",
   "community-auto-login",
   "create-trustee",
   "draft-minutes",
+  "extract-from-document",
+  "extract-from-minutes",
   "generate-compliance-report",
   "generate-financial-report",
   "generate-grant-draft",
   "generate-report",
   "generate-tasks-report",
+  "get-founder-kpis",
+  "get-terere-kpis",
   "get-tineka-session",
   "get-trustee-login-activity",
   "google-calendar-callback",
@@ -48,15 +53,20 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
   "zfefukxaliuximizjkwa": {
     "name": "tineka",
     "expected_functions": [
+      "ask-compliance",
       "backup-files-to-s3",
       "ban-trustee",
       "create-trustee",
       "draft-minutes",
+      "extract-from-document",
+      "extract-from-minutes",
       "generate-compliance-report",
       "generate-financial-report",
       "generate-grant-draft",
       "generate-report",
       "generate-tasks-report",
+      "get-founder-kpis",
+      "get-terere-kpis",
       "get-trustee-login-activity",
       "google-calendar-callback",
       "invite-trustee",
@@ -92,15 +102,19 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
   "fwtxbirekiyhbxqdctkq": {
     "name": "terere",
     "expected_functions": [
+      "ask-compliance",
       "backup-files-to-s3",
       "ban-trustee",
       "create-trustee",
       "draft-minutes",
+      "extract-from-minutes",
       "generate-compliance-report",
       "generate-financial-report",
       "generate-grant-draft",
       "generate-report",
       "generate-tasks-report",
+      "get-founder-kpis",
+      "get-terere-kpis",
       "invite-trustee",
       "mark-action-done",
       "notify-hirer",
@@ -150,6 +164,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
       {
         "name": "xero-financials",
         "reason": "secrets not yet provisioned"
+      },
+      {
+        "name": "extract-from-document",
+        "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7m0khm"
       }
     ],
     "excluded_jobs": [
@@ -162,16 +181,20 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
   "cbeenkpjpnhmtqtnjiyd": {
     "name": "opeke",
     "expected_functions": [
+      "ask-compliance",
       "backup-files-to-s3",
       "ban-trustee",
       "community-auto-login",
       "create-trustee",
       "draft-minutes",
+      "extract-from-minutes",
       "generate-compliance-report",
       "generate-financial-report",
       "generate-grant-draft",
       "generate-report",
       "generate-tasks-report",
+      "get-founder-kpis",
+      "get-terere-kpis",
       "get-tineka-session",
       "get-trustee-login-activity",
       "google-calendar-callback",
@@ -192,6 +215,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
       {
         "name": "iwi-pull-snapshot",
         "reason": "Belongs to the separate Iwi Hub project, not any of the three marae projects."
+      },
+      {
+        "name": "extract-from-document",
+        "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7m0khm"
       }
     ],
     "excluded_jobs": []
@@ -199,16 +227,20 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
   "vftjmyzbhgcqqkqhtzih": {
     "name": "opeke-syd",
     "expected_functions": [
+      "ask-compliance",
       "backup-files-to-s3",
       "ban-trustee",
       "community-auto-login",
       "create-trustee",
       "draft-minutes",
+      "extract-from-minutes",
       "generate-compliance-report",
       "generate-financial-report",
       "generate-grant-draft",
       "generate-report",
       "generate-tasks-report",
+      "get-founder-kpis",
+      "get-terere-kpis",
       "get-tineka-session",
       "get-trustee-login-activity",
       "google-calendar-callback",
@@ -229,6 +261,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
       {
         "name": "iwi-pull-snapshot",
         "reason": "Belongs to the separate Iwi Hub project, not any of the three marae projects."
+      },
+      {
+        "name": "extract-from-document",
+        "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7m0khm"
       }
     ],
     "excluded_jobs": []
