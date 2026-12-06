@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase';
 import { formatDay } from '../lib/complianceEvidence';
 import { buildAuditList, suggestedResult } from '../lib/keyAudit';
 
+const DAY_FMT = iso => (iso ? formatDay(String(iso).slice(0, 10)) : '');
+
 // The quarterly key-equipment audit. Shows only the items marked Key, worst first, so the
 // auditor can see at a glance whether the important things are done on time and have proof.
 // Recording the audit keeps who checked, the result and what was checked, and completes the
@@ -21,6 +23,22 @@ export default function KeyAudit({ items, me, onClose, onRecorded }) {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [editId, setEditId] = useState(null);
+  const [editResult, setEditResult] = useState('all_good');
+  const [editNote, setEditNote] = useState('');
+
+  async function loadPast() {
+    const a = await supabase.from('audits').select('id, audited_on, auditor_name, result, note, edited_by, edited_at').order('audited_on', { ascending: false }).limit(5);
+    setPast(a.data || []);
+  }
+  async function saveEdit() {
+    setError('');
+    const { error: err } = await supabase.from('audits').update({
+      result: editResult, note: editNote.trim() || null, edited_by: me?.full_name || null, edited_at: new Date().toISOString(),
+    }).eq('id', editId);
+    if (err) { setError('Could not save the change. Please try again.'); return; }
+    setEditId(null); loadPast();
+  }
 
   useEffect(() => {
     (async () => {
@@ -29,8 +47,7 @@ export default function KeyAudit({ items, me, onClose, onRecorded }) {
         ? await supabase.from('compliance_completions').select('compliance_item_id, done_on, document_url').in('compliance_item_id', keyIds)
         : { data: [] };
       setCompletions(c.data || []);
-      const a = await supabase.from('audits').select('id, audited_on, auditor_name, result, note').order('audited_on', { ascending: false }).limit(5);
-      setPast(a.data || []);
+      await loadPast();
     })();
   }, [items]);
 
@@ -95,8 +112,25 @@ export default function KeyAudit({ items, me, onClose, onRecorded }) {
         {past.length > 0 && (
           <div style={{ marginTop: 14, fontSize: 14, color: 'var(--text2)' }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>Earlier audits</div>
-            {past.map(p => (
-              <div key={p.id}>{formatDay(p.audited_on)} · {p.auditor_name || 'Unknown'} · {p.result === 'all_good' ? 'All good' : 'Issues found'}{p.note ? ` · ${p.note}` : ''}</div>
+            {past.map(p => editId === p.id ? (
+              <div key={p.id} style={{ border: '1px solid var(--border, #ddd)', borderRadius: 8, padding: 10, margin: '6px 0' }}>
+                <div style={{ marginBottom: 6 }}>{formatDay(p.audited_on)} · {p.auditor_name || 'Unknown'}</div>
+                <div style={{ display: 'flex', gap: 16, marginBottom: 6 }}>
+                  <label><input type="radio" checked={editResult === 'all_good'} onChange={() => setEditResult('all_good')} /> All good</label>
+                  <label><input type="radio" checked={editResult === 'issues'} onChange={() => setEditResult('issues')} /> Issues found</label>
+                </div>
+                <input className="form-input" value={editNote} maxLength={500} onChange={e => setEditNote(e.target.value)} placeholder="Note" />
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+                  <button className="btn-secondary" onClick={() => setEditId(null)}>Cancel</button>
+                  <button className="btn-primary" onClick={saveEdit}>Save change</button>
+                </div>
+              </div>
+            ) : (
+              <div key={p.id}>
+                {formatDay(p.audited_on)} · {p.auditor_name || 'Unknown'} · {p.result === 'all_good' ? 'All good' : 'Issues found'}{p.note ? ` · ${p.note}` : ''}
+                {p.edited_at && <span style={{ color: 'var(--text3)' }}> (edited{p.edited_by ? ` by ${p.edited_by}` : ''} {DAY_FMT(p.edited_at)})</span>}
+                {' '}<button onClick={() => { setEditId(p.id); setEditResult(p.result); setEditNote(p.note || ''); }} style={{ background: 'none', border: 'none', color: 'var(--brand)', cursor: 'pointer', padding: 0, fontWeight: 600 }}>Edit</button>
+              </div>
             ))}
           </div>
         )}
