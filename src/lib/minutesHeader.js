@@ -25,3 +25,14 @@ export function foundSummary(details) {
   const missing = ['title', 'meeting_date'].filter(k => !d[k]).map(k => (k === 'title' ? 'title' : 'date'));
   return { found, missing };
 }
+
+// Storage keys accept only plain characters, so a file name with spaces, macrons, brackets
+// or dashes of another kind is made safe. The original name is still shown to the trustee.
+export function safeFileName(name) {
+  const dot = String(name).lastIndexOf('.');
+  const ext = dot > 0 ? String(name).slice(dot).toLowerCase().replace(/[^a-z0-9.]/g, '') : '';
+  const base = (dot > 0 ? String(name).slice(0, dot) : String(name))
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'minutes';
+  return base + ext;
+}

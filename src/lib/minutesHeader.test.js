@@ -1,4 +1,4 @@
-import { headerToForm, foundSummary } from './minutesHeader';
+import { headerToForm, foundSummary, safeFileName } from './minutesHeader';
 
 const base = { title: '', meeting_type: 'Trustee Meeting', meeting_date: '', chairperson: '', secretary: '', attendees: '', apologies: '', minutes: '' };
 
@@ -28,5 +28,13 @@ describe('foundSummary', () => {
   });
   it('asks for both when nothing is found', () => {
     expect(foundSummary({}).missing).toEqual(['title', 'date']);
+  });
+});
+
+describe('safeFileName', () => {
+  it('makes a file name safe for storage and keeps the type', () => {
+    expect(safeFileName('Trustee Hui – Dec (final) 2026.PDF')).toBe('Trustee_Hui_Dec_final_2026.pdf');
+    expect(safeFileName("Hui kōrero 'nui'.docx")).toBe('Hui_korero_nui.docx');
+    expect(safeFileName('???.txt')).toBe('minutes.txt');
   });
 });

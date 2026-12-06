@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
+import { safeFileName } from '../lib/minutesHeader';
 
 // "Drop in minutes": paste the minutes and the app reads the heading to suggest the title,
 // date and who was there. The trustee then checks them on the normal meeting form; nothing
@@ -19,9 +20,9 @@ export default function DropInMinutes({ maraeName, requestConsent, onRead, onClo
     const consented = await requestConsent();
     if (!consented) return;
     setLoading(true); setError('');
-    const path = `attachments/${Date.now()}-${file.name.replace(/\s+/g, '_')}`;
+    const path = `attachments/${Date.now()}-${safeFileName(file.name)}`;
     const { error: upErr } = await supabase.storage.from('meeting-attachments').upload(path, file);
-    if (upErr) { setLoading(false); setError('The file could not be uploaded. Please try again.'); return; }
+    if (upErr) { setLoading(false); setError(`The file could not be uploaded${upErr.message ? ' (' + upErr.message + ')' : ''}. Please try again.`); return; }
     const { data, error: err } = await supabase.functions.invoke('read-minutes-header', {
       body: { maraeName, path, fileName: file.name },
     });
