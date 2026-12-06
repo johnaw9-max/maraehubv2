@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cleanHeader, dateMatchesQuote, headerOf, HEADER_CHARS } from './clean.ts';
+import { cleanHeader, dateMatchesQuote, dateWithoutYear, headerOf, HEADER_CHARS } from './clean.ts';
 
 const text = `December Trustee Hui
 Held on 14 February 2027
@@ -35,9 +35,30 @@ Deno.test('drops a date the heading does not state', () => {
   assert.equal(cleanHeader({ meeting_date: '2027-02-14', date_quote: 'February' }, text).meeting_date, null);
 });
 
-Deno.test('a date without a year is never used', () => {
-  const t = 'Trustee hui held on 14 February. Present: Sam Tane';
-  assert.equal(cleanHeader({ meeting_date: '2027-02-14', date_quote: '14 February' }, t).meeting_date, null);
+const TODAY = new Date(Date.UTC(2026, 11, 6)); // 6 Dec 2026
+
+Deno.test('a date without a year is taken from the nearest year and flagged', () => {
+  const t = 'Trustee hui held on Sunday 6 December. Present: Sam Tane';
+  const h = cleanHeader({ meeting_date: '2026-12-06', date_quote: 'Sunday 6 December' }, t, TODAY);
+  assert.equal(h.meeting_date, '2026-12-06');
+  assert.ok(h.date_note && h.date_note.includes('2026'));
+});
+
+Deno.test('a written weekday must fit the date', () => {
+  assert.equal(dateWithoutYear('2026-12-06', 'Monday 6 December', TODAY), null);
+  assert.equal(dateWithoutYear('2027-02-14', 'Sunday 14 February', TODAY)?.date, '2027-02-14');
+});
+
+Deno.test('a date without a year uses the year nearest today', () => {
+  assert.equal(dateWithoutYear('2025-11-30', '30 November', TODAY)?.date, '2026-11-30');
+  assert.equal(dateWithoutYear('2026-01-10', '10 January', TODAY)?.date, '2027-01-10');
+  assert.equal(dateWithoutYear('2026-02-14', '14 February', TODAY)?.date, '2027-02-14');
+});
+
+Deno.test('a date that is not in the text is still dropped', () => {
+  const t = 'Trustee hui. Present: Sam Tane';
+  assert.equal(cleanHeader({ meeting_date: '2026-12-06', date_quote: '6 December' }, t, TODAY).meeting_date, null);
+  assert.equal(dateWithoutYear('2026-12-06', '7 December', TODAY), null);
 });
 
 Deno.test('a date that does not match its own quote is dropped', () => {

@@ -154,6 +154,7 @@ function MeetingForm({ initial, onSave, onCancel, saving, error, note }) {
           {note.found.length > 0
             ? <>Read from the minutes: <strong>{note.found.join(', ')}</strong>. Please check them.</>
             : <>Nothing could be read from the top of the minutes.</>}
+          {note.dateNote && <> <strong>{note.dateNote}</strong> Please check the date.</>}
           {note.missing.length > 0 && <> Please add the <strong>{note.missing.join(' and ')}</strong>, because the minutes did not clearly state {note.missing.length > 1 ? 'them' : 'it'}.</>}
         </div>
       )}

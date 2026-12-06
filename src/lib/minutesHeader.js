@@ -23,7 +23,7 @@ export function foundSummary(details) {
   const d = details || {};
   const found = FOUND_LABELS.filter(([k]) => d[k]).map(([, label]) => label);
   const missing = ['title', 'meeting_date'].filter(k => !d[k]).map(k => (k === 'title' ? 'title' : 'date'));
-  return { found, missing };
+  return { found, missing, dateNote: d.date_note || null };
 }
 
 // Storage keys accept only plain characters, so a file name with spaces, macrons, brackets

@@ -53,8 +53,38 @@ const namesIn = (v: unknown, header: string) => {
   return out;
 };
 
-export function cleanHeader(raw: unknown, headerText: string) {
-  const empty = { title: null, meeting_type: null, meeting_date: null, chairperson: null, secretary: null, attendees: null, apologies: null };
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+// A date written without a year (for example "Sunday 6 December"). The year is worked out as the
+// one that puts the date nearest to today, and if a weekday is written it must be the right
+// weekday for that date. The result is always flagged so the trustee checks it.
+export function dateWithoutYear(iso: string, quote: string, today: Date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const month = Number(iso.slice(5, 7));
+  const day = Number(iso.slice(8, 10));
+  const q = norm(quote);
+  if (/\d{4}/.test(q)) return null; // a year is written, so the normal check applies
+  if (!new RegExp(`(^|\\D)0?${day}(\\D|$)`).test(q)) return null;
+  const name = MONTHS[month - 1];
+  const byName = q.includes(name) || q.includes(name.slice(0, 3));
+  const byNumber = !byName && new RegExp(`(^|\\D)0?${month}(\\D|$)`).test(q.replace(new RegExp(`0?${day}`), ' '));
+  if (!byName && !byNumber) return null;
+  const weekday = WEEKDAYS.findIndex((w) => q.includes(w) || q.includes(w.slice(0, 3) + ' ') || q.includes(w.slice(0, 3) + ','));
+  let best: { y: number; diff: number; d: Date } | null = null;
+  for (let y = today.getUTCFullYear() - 1; y <= today.getUTCFullYear() + 1; y++) {
+    const d = new Date(Date.UTC(y, month - 1, day));
+    if (d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) continue; // not a real date that year
+    const diff = Math.abs(d.getTime() - today.getTime());
+    if (!best || diff < best.diff) best = { y, diff, d };
+  }
+  // Only the nearest year is used. A written weekday must fit it, or the date is dropped.
+  if (best && weekday >= 0 && best.d.getUTCDay() !== weekday) return null;
+  if (!best) return null;
+  return { date: `${best.y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`, year: best.y };
+}
+
+export function cleanHeader(raw: unknown, headerText: string, today: Date = new Date()) {
+  const empty = { title: null, meeting_type: null, meeting_date: null, date_note: null, chairperson: null, secretary: null, attendees: null, apologies: null };
   if (!raw || typeof raw !== 'object') return empty;
   const r = raw as Record<string, unknown>;
   const header = norm(headerText);
@@ -67,7 +97,19 @@ export function cleanHeader(raw: unknown, headerText: string) {
 
   const dateRaw = typeof r.meeting_date === 'string' ? r.meeting_date : '';
   const dateQuote = str(r.date_quote, 80);
-  const meeting_date = dateQuote && header.includes(norm(dateQuote)) && dateMatchesQuote(dateRaw, dateQuote) ? dateRaw : null;
+  let meeting_date: string | null = null;
+  let date_note: string | null = null;
+  if (dateQuote && header.includes(norm(dateQuote))) {
+    if (dateMatchesQuote(dateRaw, dateQuote)) {
+      meeting_date = dateRaw;
+    } else {
+      const guess = dateWithoutYear(dateRaw, dateQuote, today);
+      if (guess) {
+        meeting_date = guess.date;
+        date_note = `The year was not written in the minutes, so it was taken as ${guess.year}.`;
+      }
+    }
+  }
 
   const chair = str(r.chairperson, 80);
   const sec = str(r.secretary, 80);
@@ -78,6 +120,7 @@ export function cleanHeader(raw: unknown, headerText: string) {
     title,
     meeting_type,
     meeting_date,
+    date_note,
     chairperson: chair && header.includes(norm(chair)) ? chair : null,
     secretary: sec && header.includes(norm(sec)) ? sec : null,
     attendees: attendees.length ? attendees.join(', ') : null,

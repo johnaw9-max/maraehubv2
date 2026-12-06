@@ -25,6 +25,7 @@ describe('foundSummary', () => {
     const s = foundSummary({ title: 'Hui', attendees: 'Sam' });
     expect(s.found).toEqual(['title', 'who was there']);
     expect(s.missing).toEqual(['date']);
+    expect(s.dateNote).toBeNull();
   });
   it('asks for both when nothing is found', () => {
     expect(foundSummary({}).missing).toEqual(['title', 'date']);

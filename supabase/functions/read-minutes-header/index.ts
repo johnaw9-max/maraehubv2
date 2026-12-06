@@ -28,13 +28,13 @@ const SYSTEM_PROMPT = `You read the top of the minutes of one hui of a Māori ma
 Fields (use null for anything the text does not clearly state):
 - title: the heading or name of the meeting, copied as written.
 - meeting_type: one of ${MEETING_TYPES.join(', ')}, only if the text says which kind it is.
-- meeting_date: YYYY-MM-DD, only if the text gives the day, the month and the year. If the year is missing, use null.
+- meeting_date: YYYY-MM-DD, the date of the meeting if the text states it. The text may write it in any style (for example "Sunday 6 December", "6/12/2026" or "2026-12-06"). If the year is not written, give your best guess for the year; the app checks it.
 - date_quote: the exact words of the date as written in the text (for example "14 February 2027"). Required if meeting_date is given.
 - chairperson, secretary: a name only if the text says who chaired or took the minutes.
 - attendees: a list of the names of people present, as written.
 - apologies: a list of the names of people who sent apologies, as written.
 
-Rules: copy names and titles exactly as written. Never invent or guess a name, a title or a date. Do not work out a date from words like "last Tuesday".
+Rules: copy names and titles exactly as written. Never invent or guess a name, a title or a date. Do not work out a date from words like "last Tuesday" or "next week". If the text gives no date for the meeting at all, use null.
 
 Respond with ONLY valid JSON, no markdown fences, no commentary, in exactly this shape:
 { "title": null, "meeting_type": null, "meeting_date": null, "date_quote": null, "chairperson": null, "secretary": null, "attendees": [], "apologies": [] }`;
