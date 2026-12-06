@@ -27,7 +27,8 @@ export function groupByKind(suggestions) {
 // The source note kept with every item: which document, which page, and the exact words.
 export function fromDocument(doc, page, quote) {
   const where = `From the document “${doc.title}”${page ? ', page ' + page : ''}`;
-  return quote ? `${where}: “${quote}”.` : `${where}.`;
+  const q = String(quote || '').replace(/\s+/g, ' ').trim();
+  return q ? `${where}: “${q}”.` : `${where}.`;
 }
 
 export function normaliseName(s) {
@@ -87,7 +88,7 @@ export function buildPayload(kind, item, doc) {
         name: item.name.trim(),
         category: item.category,
         location: '',
-        condition: 'good',
+        condition: null,
         notes: `${source}${item.notes ? ' ' + item.notes.trim() : ''} Condition not stated: please check.`,
         value: null, purchase_cost: null, lifespan_years: null, replacement_cost: null,
         purchase_date: null, inventory_category: null, quantity: null, last_stocktake: null,

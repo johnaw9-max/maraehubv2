@@ -49,7 +49,7 @@ describe('documentReader', () => {
   test('assets and grants are built from the same fields as the minutes reader', () => {
     const a = buildPayload('asset', { kind: 'asset', name: 'Wharekai', category: 'Building', notes: 'Roof leaks.', quote: 'q', page: 3 }, doc);
     expect(a.name).toBe('Wharekai');
-    expect(a.condition).toBe('good');
+    expect(a.condition).toBeNull();
     expect(a.notes).toContain('Condition not stated');
     const g = buildPayload('grant', { kind: 'grant', funder: 'Lotteries', name: 'Lotteries', amount: null, category: 'Community', quote: 'q', page: 4 }, doc);
     expect(g.status).toBe('researching');
@@ -73,4 +73,8 @@ describe('documentReader', () => {
     expect(nameOf({ kind: 'asset', name: ' B ' })).toBe('B');
     expect(normaliseName('  It’s   X ')).toBe("it's x");
   });
+});
+
+test('the source note keeps the quote on one line', () => {
+  expect(fromDocument({ title: 'T' }, 3, 'one\ntwo   three')).toBe('From the document “T”, page 3: “one two three”.');
 });
