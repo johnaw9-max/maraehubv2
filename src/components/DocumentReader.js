@@ -92,7 +92,7 @@ export default function DocumentReader({ doc, maraeName, requestConsent, canSave
         {!result && !financeAsk && (
           <>
             <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
-              This sends the typed text of this PDF to Anthropic's Claude service to find suggestions. It only runs when you press the button. Pictures and scanned pages are not read.
+              This sends all the typed text in this PDF to Anthropic's Claude service to find suggestions, so only use it on a document you are happy to send. It only runs when you press the button. Pictures and scanned pages are not read.
             </p>
             <button className="btn-primary" style={{ fontSize: 13 }} onClick={() => run(false)} disabled={loading}>
               {loading ? '⏳ Reading the document…' : '🔎 Read this document'}
