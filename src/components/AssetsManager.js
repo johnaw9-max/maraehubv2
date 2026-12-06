@@ -193,7 +193,7 @@ export default function AssetsManager({ onStartWorkflow }) {
   }
 
   async function handleSave() {
-    if (!form.name.trim()) { setError('Asset name is required'); return; }
+    if (!form.name.trim()) { setError(form.category === 'Non-asset' ? 'Please give the service or check a name' : 'Asset name is required'); return; }
     setSaving(true); setError('');
     const isInventory = form.category === 'Inventory';
     const isNon = form.category === 'Non-asset';
@@ -404,7 +404,7 @@ export default function AssetsManager({ onStartWorkflow }) {
           <button className="btn-secondary" onClick={closeReminders} style={{ padding: '8px 15px', fontSize: 14 }}>← Back</button>
           <div>
             <h2 style={{ fontSize: 20 }}>{ICONS[selectedAsset.category]} {selectedAsset.name}</h2>
-            <p style={{ fontSize: 14, color: 'var(--text3)', marginTop: 2 }}>{selectedAsset.category} · {selectedAsset.location}</p>
+            <p style={{ fontSize: 14, color: 'var(--text3)', marginTop: 2 }}>{selectedAsset.category === 'Non-asset' ? 'Service' : selectedAsset.category} · {selectedAsset.location || 'No location'}</p>
           </div>
         </div>
 
@@ -552,16 +552,16 @@ export default function AssetsManager({ onStartWorkflow }) {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 22 }}>Assets Register</h2>
+          <h2 style={{ fontSize: 22 }}>{NON_ASSETS ? 'Assets and Services' : 'Assets Register'}</h2>
           <p style={{ fontSize: 14, color: 'var(--text3)', marginTop: 4 }}>
-            {view === 'assets' ? 'Click an asset to manage service reminders' : view === 'non_assets' ? 'Things that are checked but not owned as assets: first aid kits, test and tag, extinguishers. Open one to see its checks, history and proof.' : 'Track quantities and print stocktake lists'}
+            {view === 'assets' ? 'Click an asset to manage service reminders' : view === 'non_assets' ? 'Things that are checked or serviced on a schedule but not owned as assets: first aid kit checks, test and tag, extinguisher servicing, pest control. Open one to see its checks, history and proof.' : 'Track quantities and print stocktake lists'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {view === 'inventory' && inventoryItems.length > 0 && (
             <button className="btn-secondary" onClick={printStocktake} style={{ fontSize: 14, padding: '8px 15px' }}>🖨️ Print Stocktake</button>
           )}
-          <button className="btn-primary" onClick={openAdd}>+ {view === 'inventory' ? 'Add Item' : view === 'non_assets' ? 'Add Non-asset' : 'Add Asset'}</button>
+          <button className="btn-primary" onClick={openAdd}>+ {view === 'inventory' ? 'Add Item' : view === 'non_assets' ? 'Add Service' : 'Add Asset'}</button>
         </div>
       </div>
 
@@ -570,7 +570,7 @@ export default function AssetsManager({ onStartWorkflow }) {
         {[
           { key: 'assets',    label: '🏛️ Physical Assets', count: physicalItems.length },
           { key: 'inventory', label: '📦 Inventory',        count: inventoryItems.length },
-          ...(NON_ASSETS ? [{ key: 'non_assets', label: '🧯 Non-assets', count: nonAssetItems.length }] : []),
+          ...(NON_ASSETS ? [{ key: 'non_assets', label: '🧯 Services', count: nonAssetItems.length }] : []),
         ].map((tab, i, arr) => (
           <button key={tab.key} onClick={() => setView(tab.key)} style={{
             padding: '9px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
@@ -693,7 +693,7 @@ export default function AssetsManager({ onStartWorkflow }) {
         : displayedAssets.length === 0 ? (
           <div className="empty-state">
             <div className="emoji">{searchingAssets ? '🔍' : view === 'inventory' ? '📦' : view === 'non_assets' ? '🧯' : '🏗️'}</div>
-            <div>{searchingAssets ? `Nothing matches “${assetSearch.trim()}”.` : view === 'inventory' ? 'No inventory items yet. Add your first one!' : view === 'non_assets' ? 'No non-assets yet. Add your first one, for example the first aid kits.' : 'No assets yet. Add your first one!'}</div>
+            <div>{searchingAssets ? `Nothing matches “${assetSearch.trim()}”.` : view === 'inventory' ? 'No inventory items yet. Add your first one!' : view === 'non_assets' ? 'No services yet. Add your first one, for example First aid kit check.' : 'No assets yet. Add your first one!'}</div>
             <button className="btn-primary" style={{ marginTop: 16 }} onClick={openAdd}>+ {view === 'inventory' ? 'Add Item' : 'Add Asset'}</button>
           </div>
         ) : (
@@ -719,7 +719,7 @@ export default function AssetsManager({ onStartWorkflow }) {
                       {a.name}
                     </div>
                     <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 14, color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {isInv ? (a.inventory_category || 'Inventory') : a.category} · {a.location || 'No location'}
+                      {isInv ? (a.inventory_category || 'Inventory') : (a.category === 'Non-asset' ? 'Service' : a.category)} · {a.location || 'No location'}
                     </div>
                     {entityName && (
                       <span style={{ fontSize: 12, borderRadius: 20, padding: '3px 10px', fontWeight: 600, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', flexShrink: 0 }}>
@@ -814,17 +814,17 @@ export default function AssetsManager({ onStartWorkflow }) {
       {showModal && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
           <div className="modal">
-            <div className="modal-title">{editId ? (form.category === 'Inventory' ? 'Edit Inventory Item' : 'Edit Asset') : (view === 'inventory' ? 'Add Inventory Item' : 'Add New Asset')}</div>
+            <div className="modal-title">{editId ? (form.category === 'Inventory' ? 'Edit Inventory Item' : (form.category === 'Non-asset' ? 'Edit Service' : 'Edit Asset')) : (view === 'inventory' ? 'Add Inventory Item' : view === 'non_assets' ? 'Add Service' : 'Add New Asset')}</div>
             {error && <div className="alert alert-error">{error}</div>}
             <div className="form-group">
-              <label className="form-label">Asset Name *</label>
-              <input className="form-input" value={form.name} onChange={e => setField('name', e.target.value)} placeholder="e.g. Wharenui Main Hall" />
+              <label className="form-label">{form.category === 'Non-asset' ? 'Service or check name *' : 'Asset Name *'}</label>
+              <input className="form-input" value={form.name} onChange={e => setField('name', e.target.value)} placeholder={form.category === 'Non-asset' ? 'e.g. First aid kit check, Test and tag, Pest control' : 'e.g. Wharenui Main Hall'} />
             </div>
             <div className="grid-2">
               <div className="form-group">
                 <label className="form-label">Category</label>
                 {form.category === 'Non-asset'
-                  ? <input className="form-input" value="Non-asset" disabled />
+                  ? <input className="form-input" value="Service" disabled />
                   : <select className="form-input" value={form.category} onChange={e => setField('category', e.target.value)}>
                       {CATEGORIES.map(c => <option key={c}>{c}</option>)}
                     </select>}
