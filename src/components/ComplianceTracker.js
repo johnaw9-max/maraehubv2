@@ -293,7 +293,7 @@ function ComplianceRowMenu({ item, onEdit, onDelete, onStartWorkflow, onOpenDoc,
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
+export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initialSection }) {
   const profiles = useProfiles();
   const trustees = profiles.filter(p => p.role === 'trustee');
 
@@ -302,7 +302,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   const [entities, setEntities] = useState([]);
   const [fireWardens, setFireWardens] = useState([]);
   const [loading, setLoading]   = useState(true);
-  const [section, setSection]   = useState('items');
+  const [section, setSection]   = useState(initialSection || 'items');
   const [setupOpen, setSetupOpen]   = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
@@ -338,6 +338,8 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk }) {
   // false once we find this marae's database has no history table yet (update not applied):
   // then the History features hide themselves instead of showing errors.
   const [historyAvailable, setHistoryAvailable] = useState(true);
+  // If the history table is missing on this marae, never leave the page blank.
+  useEffect(() => { if (section === 'history' && !historyAvailable) setSection('items'); }, [section, historyAvailable]);
   const [historyVersion, setHistoryVersion] = useState(0); // bumps when a history row is added/removed
   const [me, setMe] = useState(null); // { id, full_name, trustee_role }
   const [maraeName, setMaraeName] = useState('');

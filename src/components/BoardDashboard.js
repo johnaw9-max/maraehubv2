@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { fetchXeroFinancials, minsAgo } from '../lib/xero';
 import { matchWorkflowTemplate } from '../lib/workflowEngine';
 import { getComplianceStatus, getWeightedCompliancePct, getItemComplianceStatus } from '../lib/complianceStatus';
+import { upcomingCompliance } from '../lib/upcomingCompliance';
 import { noRecordChecks, describeNoRecord } from '../lib/complianceEvidence';
 import { copyReminderText } from '../lib/recordsExport';
 import { getRiskStatus } from '../lib/riskStatus';
@@ -12,6 +13,9 @@ import { normalizeItems, aggregateByAssignee, countUnowned } from '../lib/truste
 import { renderReportText } from '../lib/renderReportText';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { useAiDrafting } from '../lib/useAiDrafting';
+
+// Board View "Coming up" list and history link. Switched on per app with REACT_APP_BOARD_COMPLIANCE_NEXT_DUE=on.
+const BOARD_NEXT_DUE = process.env.REACT_APP_BOARD_COMPLIANCE_NEXT_DUE === 'on';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
@@ -2347,6 +2351,31 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                 </>
               )
             )}
+
+            {BOARD_NEXT_DUE && (() => {
+              const upcoming = upcomingCompliance(complianceForPanel, d.completions, 3);
+              return (
+                <div style={{ marginTop: 14, fontSize: 14 }}>
+                  {upcoming.length > 0 && (
+                    <>
+                      <div style={{ fontWeight: 700, color: 'var(--text2)', marginBottom: 4 }}>Coming up</div>
+                      {upcoming.map(u => (
+                        <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '3px 0', color: 'var(--text2)' }}>
+                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</span>
+                          <span style={{ whiteSpace: 'nowrap' }}>Due {fmt(u.due_date)}{u.last_done ? ` · last done ${fmt(u.last_done)}` : ' · nothing recorded yet'}</span>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                  {onNavigate && (
+                    <button type="button" onClick={() => onNavigate('compliance', { section: 'history' })}
+                      style={{ marginTop: 6, fontSize: 14, fontWeight: 600, color: 'var(--brand)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                      See what was done and when →
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {complianceLevel === 'green' && (
               <div style={{ fontSize: 14, color: '#1a4a3a', fontWeight: 500 }}>
