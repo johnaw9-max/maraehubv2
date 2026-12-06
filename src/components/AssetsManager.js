@@ -348,12 +348,13 @@ export default function AssetsManager({ onStartWorkflow }) {
     const { data: item } = await supabase
       .from('compliance_items').select('id, renewal_months').eq('linked_service_reminder_id', reminderId).maybeSingle();
     if (!item) return;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const iso = d => (TASK_CYCLE ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : d.toISOString().split('T')[0]);
+    const todayStr = iso(new Date());
     const updates = { last_checked_date: todayStr, updated_at: new Date().toISOString() };
     if (item.renewal_months) {
       const next = new Date();
       next.setMonth(next.getMonth() + item.renewal_months);
-      updates.due_date = next.toISOString().split('T')[0];
+      updates.due_date = iso(next);
     }
     await supabase.from('compliance_items').update(updates).eq('id', item.id);
     await recordCompletion({ itemId: item.id, doneOn: todayStr });

@@ -250,6 +250,11 @@ export async function onTaskCompleted(task) {
       if (data && data[0]) { itemId = data[0].id; renewalMonths = data[0].renewal_months; }
     }
 
+    if (itemId && TASK_CYCLE) {
+      // Same cycle as a due-soon task, using the local (NZ) date instead of the UTC date.
+      await completeComplianceCycle(itemId);
+      return;
+    }
     if (itemId) {
       const today = new Date().toISOString().split('T')[0];
       const updates = { last_checked_date: today, updated_at: new Date().toISOString() };
