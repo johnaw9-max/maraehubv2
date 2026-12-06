@@ -255,7 +255,7 @@ function ComplianceRowMenu({ item, onEdit, onDelete, onStartWorkflow, onOpenDoc,
     return () => document.removeEventListener('mousedown', onOutside);
   }, [open]);
 
-  const canStartWorkflow = item.classification === 'workflow' && item.workflow_template_id && onStartWorkflow;
+  const canStartWorkflow = !SCHEDULE_NO_DONE && item.classification === 'workflow' && item.workflow_template_id && onStartWorkflow;
 
   return (
     <span ref={wrapRef} style={{ position: 'relative', flexShrink: 0 }} onClick={e => e.stopPropagation()}>
@@ -1045,7 +1045,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 📄 Template
               </span>
             )}
-            {item.classification === 'workflow' && item.workflow_template_id && onStartWorkflow && (
+            {!SCHEDULE_NO_DONE && item.classification === 'workflow' && item.workflow_template_id && onStartWorkflow && (
               <button
                 onClick={() => onStartWorkflow({
                   templateId: item.workflow_template_id,
