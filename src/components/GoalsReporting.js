@@ -8,14 +8,15 @@ import { useSortPreference } from '../lib/useSortPreference';
 import SortSelect from './SortSelect';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
-import { buildBoardReportText, buildBoardReportHtml } from '../lib/boardReportExport';
 
-// Board Report download/copy. Switched on per app with REACT_APP_BOARD_REPORT_EXPORT=on.
-const BOARD_EXPORT = process.env.REACT_APP_BOARD_REPORT_EXPORT === 'on';
 import { groupGoalsByYear } from '../lib/goalsByYear';
+import { buildBoardReportText, buildBoardReportHtml } from '../lib/boardReportExport';
 
 // Read-only "By year" view of the goals. Switched on per app with REACT_APP_GOALS_BY_YEAR=on.
 const GOALS_BY_YEAR = process.env.REACT_APP_GOALS_BY_YEAR === 'on';
+
+// Board Report download/copy. Switched on per app with REACT_APP_BOARD_REPORT_EXPORT=on.
+const BOARD_EXPORT = process.env.REACT_APP_BOARD_REPORT_EXPORT === 'on';
 
 // Consistent Sort (14yhc7kpea4) Step 4, Part 2. Goals renders as
 // red/orange/green/completed tiers, not a flat list -- the tier grouping
