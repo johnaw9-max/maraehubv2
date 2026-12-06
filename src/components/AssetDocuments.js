@@ -20,6 +20,9 @@ export default function AssetDocuments({ asset }) {
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [editId, setEditId] = useState(null);
+  const [ef, setEf] = useState({ title: '', doc_type: 'Other', service_date: '', note: '' });
+  const [efile, setEfile] = useState(null);
 
   const load = useCallback(async () => {
     const { data, error: err } = await supabase.from('asset_documents').select('*').eq('asset_id', asset.id)
@@ -49,6 +52,33 @@ export default function AssetDocuments({ asset }) {
     if (err) { setError('Could not save. Please try again.'); return; }
     setAdding(false); setFile(null); setForm({ title: '', doc_type: 'Service record', service_date: today(), note: '' });
     load();
+  }
+
+  function startEdit(d) {
+    setEditId(d.id); setEfile(null); setError('');
+    setEf({ title: d.title || '', doc_type: d.doc_type || 'Other', service_date: d.service_date || '', note: d.note || '' });
+  }
+  async function saveEdit(d) {
+    setError('');
+    if (!ef.title.trim()) { setError('Please give it a short title.'); return; }
+    if (ef.service_date && ef.service_date > today()) { setError('The date cannot be in the future.'); return; }
+    setSaving(true);
+    const patch = {
+      title: ef.title.trim(), doc_type: ef.doc_type, service_date: ef.service_date || null, note: ef.note.trim() || null,
+      edited_at: new Date().toISOString(),
+    };
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) { const { data: prof } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(); patch.edited_by = prof?.full_name || null; }
+    if (efile) {
+      const path = `assets/${asset.id}/${Date.now()}-${efile.name.replace(/\s+/g, '_')}`;
+      const { error: upErr } = await supabase.storage.from('compliance-docs').upload(path, efile);
+      if (upErr) { setSaving(false); setError('The new file could not be uploaded. Nothing was changed.'); return; }
+      patch.document_url = path; patch.document_name = efile.name;
+    }
+    const { error: err } = await supabase.from('asset_documents').update(patch).eq('id', d.id);
+    setSaving(false);
+    if (err) { setError('Could not save the change. Please try again.'); return; }
+    setEditId(null); setEfile(null); load();
   }
 
   async function open(d) {
@@ -97,13 +127,37 @@ export default function AssetDocuments({ asset }) {
       )}
 
       {docs.length === 0 && !adding && <div style={{ fontSize: 14, color: 'var(--text3)' }}>No documents yet.</div>}
-      {docs.map(d => (
+      {error && !adding && <div style={{ color: 'var(--danger)', fontSize: 14, marginBottom: 8 }}>{error}</div>}
+      {docs.map(d => editId === d.id ? (
+        <div key={d.id} style={{ border: '1px solid var(--border, #ddd)', borderRadius: 8, padding: 12, margin: '8px 0' }}>
+          <div className="grid-2">
+            <div className="form-group"><label className="form-label">Title *</label>
+              <input className="form-input" value={ef.title} maxLength={120} onChange={e => setEf({ ...ef, title: e.target.value })} /></div>
+            <div className="form-group"><label className="form-label">Type</label>
+              <select className="form-input" value={ef.doc_type} onChange={e => setEf({ ...ef, doc_type: e.target.value })}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
+          </div>
+          <div className="grid-2">
+            <div className="form-group"><label className="form-label">Date</label>
+              <input type="date" className="form-input" value={ef.service_date} onChange={e => setEf({ ...ef, service_date: e.target.value })} /></div>
+            <div className="form-group"><label className="form-label">Replace the file (optional)</label>
+              <input type="file" onChange={e => setEfile(e.target.files?.[0] || null)} /></div>
+          </div>
+          <div className="form-group"><label className="form-label">Note</label>
+            <input className="form-input" value={ef.note} maxLength={300} onChange={e => setEf({ ...ef, note: e.target.value })} /></div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button className="btn-secondary" onClick={() => { setEditId(null); setError(''); }} disabled={saving}>Cancel</button>
+            <button className="btn-primary" onClick={() => saveEdit(d)} disabled={saving}>{saving ? 'Saving…' : 'Save change'}</button>
+          </div>
+        </div>
+      ) : (
         <div key={d.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--border, #eee)', fontSize: 14 }}>
           <button onClick={() => open(d)} style={{ background: 'none', border: 'none', color: 'var(--brand)', fontWeight: 600, cursor: 'pointer', padding: 0, textAlign: 'left', flex: '1 1 240px' }}>📎 {d.title}</button>
           <span style={{ color: 'var(--text3)' }}>{d.doc_type || 'Document'}</span>
           <span style={{ color: 'var(--text2)' }}>{d.service_date ? formatDay(d.service_date) : ''}</span>
           {d.uploaded_by && <span style={{ color: 'var(--text3)' }}>{d.uploaded_by}</span>}
           {d.note && <span style={{ color: 'var(--text3)', flexBasis: '100%' }}>{d.note}</span>}
+          {d.edited_at && <span style={{ color: 'var(--text3)', flexBasis: '100%' }}>Edited{d.edited_by ? ` by ${d.edited_by}` : ''} {formatDay(String(d.edited_at).slice(0, 10))}</span>}
+          <button onClick={() => startEdit(d)} style={{ background: 'none', border: 'none', color: 'var(--brand)', fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit</button>
           <button onClick={() => remove(d)} style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', padding: 0 }}>Remove</button>
         </div>
       ))}
