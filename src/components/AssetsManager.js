@@ -799,6 +799,7 @@ export default function AssetsManager({ onStartWorkflow }) {
 
                       <div style={{ display: 'flex', gap: 8 }}>
                         {!isInv && <button onClick={() => openReminders(a)} style={{ fontSize: 14, color: '#fff', background: 'var(--brand)', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>{NON_ASSETS ? '📂 Open record: service, documents, life cycle' : '🔔 Reminders'}</button>}
+                        {NON_ASSETS && !isInv && <button onClick={() => { setDetailTab('documents'); setSelectedAsset(a); }} style={{ fontSize: 14, color: 'var(--brand)', background: 'none', border: '1px solid var(--brand)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontWeight: 600 }}>📎 Add proof (service record, invoice, photo)</button>}
                         <button onClick={() => openEdit(a)} style={{ fontSize: 14, color: 'var(--brand-light)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Edit</button>
                         <button onClick={() => handleDelete(a.id)} style={{ fontSize: 14, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Delete</button>
                       </div>
