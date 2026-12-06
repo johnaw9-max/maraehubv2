@@ -18,8 +18,14 @@ export default function ServiceDates({ asset, nextFromReminders, onChanged }) {
       .eq('asset_id', asset.id).is('not_applicable_at', null)
       .then(({ data }) => setLinked(data || []));
   }, [asset.id, asset.last_service]);
-  const nextShown = [asset.next_service, nextFromReminders, ...linked.map(i => i.due_date)].filter(Boolean).sort()[0] || null;
-  const lastShown = [asset.last_service, ...linked.map(i => i.last_checked_date)].filter(Boolean).sort().reverse()[0] || null;
+  // With a linked schedule item, the schedule is the source and these dates are read-only.
+  const fromSchedule = linked.length > 0;
+  const nextShown = fromSchedule
+    ? (linked.map(i => i.due_date).filter(Boolean).sort()[0] || null)
+    : ([asset.next_service, nextFromReminders].filter(Boolean).sort()[0] || null);
+  const lastShown = fromSchedule
+    ? (linked.map(i => i.last_checked_date).filter(Boolean).sort().reverse()[0] || null)
+    : asset.last_service;
 
   async function save() {
     setSaving(true); setError('');
@@ -40,7 +46,7 @@ export default function ServiceDates({ asset, nextFromReminders, onChanged }) {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
           <Box label="Last serviced" value={lastShown} />
           <Box label="Next due" value={nextShown} />
-          <button className="btn-secondary" onClick={() => { setLast(asset.last_service || ''); setNext(asset.next_service || ''); setError(''); setEdit(true); }} style={{ padding: '8px 15px', fontSize: 14 }}>Edit dates</button>
+          {fromSchedule ? <span style={{ fontSize: 13, color: 'var(--text3)' }}>Set from the Maintenance Schedule</span> : <button className="btn-secondary" onClick={() => { setLast(asset.last_service || ''); setNext(asset.next_service || ''); setError(''); setEdit(true); }} style={{ padding: '8px 15px', fontSize: 14 }}>Edit dates</button>}
         </div>
       ) : (
         <div>

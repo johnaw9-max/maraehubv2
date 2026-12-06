@@ -53,6 +53,7 @@ export default function AssetsManager({ onStartWorkflow }) {
   const [reminderForm, setReminderForm] = useState(EMPTY_REMINDER);
   const [saving, setSaving] = useState(false);
   const [editId, setEditId] = useState(null);
+  const [scheduleByAsset, setScheduleByAsset] = useState({}); // assetId -> { last, next } from its Maintenance Schedule items
   const [error, setError] = useState('');
   const [view, setView] = useState('assets'); // 'assets' | 'inventory'
   const [entityFilter, setEntityFilter] = useState('all');
@@ -86,6 +87,14 @@ export default function AssetsManager({ onStartWorkflow }) {
     // A reminder that has its own Maintenance Schedule item gets its task from that item, so there is one task, not two.
     let taskReminders = reminderData;
     if (TASK_CYCLE) {
+      const { data: sched } = await supabase.from('compliance_items').select('asset_id, due_date, last_checked_date').not('asset_id', 'is', null).is('not_applicable_at', null);
+      const map = {};
+      (sched || []).forEach(i => {
+        const m = map[i.asset_id] || (map[i.asset_id] = { last: null, next: null });
+        if (i.last_checked_date && (!m.last || i.last_checked_date > m.last)) m.last = i.last_checked_date;
+        if (i.due_date && (!m.next || i.due_date < m.next)) m.next = i.due_date;
+      });
+      setScheduleByAsset(map);
       const { data: linkedItems } = await supabase.from('compliance_items').select('linked_service_reminder_id').not('linked_service_reminder_id', 'is', null);
       const linkedIds = new Set((linkedItems || []).map(i => i.linked_service_reminder_id));
       taskReminders = reminderData.filter(r => !linkedIds.has(r.id));
@@ -817,11 +826,12 @@ export default function AssetsManager({ onStartWorkflow }) {
                       })()}
 
                       {NON_ASSETS && !isInv && (() => {
-                        const nextDue = [a.next_service, ...aReminders.map(r => r.due_date)].filter(Boolean).sort()[0] || null;
+                        const sch = TASK_CYCLE ? scheduleByAsset[a.id] : null;
+                        const nextDue = sch ? sch.next : ([a.next_service, ...aReminders.map(r => r.due_date)].filter(Boolean).sort()[0] || null);
                         const lc = lifeCycle(a);
                         return (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, fontSize: 14, margin: '4px 0 12px' }}>
-                            <span><span style={{ color: 'var(--text3)' }}>Last serviced </span><strong>{a.last_service ? formatDate(a.last_service) : '—'}</strong></span>
+                            <span><span style={{ color: 'var(--text3)' }}>Last serviced </span><strong>{(sch ? sch.last : a.last_service) ? formatDate(sch ? sch.last : a.last_service) : '—'}</strong></span>
                             <span><span style={{ color: 'var(--text3)' }}>Next due </span><strong>{nextDue ? formatDate(nextDue) : '—'}</strong></span>
                             {lc.usedPct != null && <span><span style={{ color: 'var(--text3)' }}>Life </span><strong>{Math.min(lc.usedPct, 100)}% used · {STAGE_LABEL[lc.stage]}</strong></span>}
                           </div>
@@ -905,7 +915,11 @@ export default function AssetsManager({ onStartWorkflow }) {
                 </div>
               )}
             </div>
-            {NON_ASSETS && form.category !== 'Inventory' && (
+            {NON_ASSETS && form.category !== 'Inventory' && TASK_CYCLE && editId && scheduleByAsset[editId] ? (
+              <div style={{ fontSize: 14, color: 'var(--text2)', margin: '0 0 12px' }}>
+                Last serviced and next due are set from the Maintenance Schedule. To change them, change the schedule item or complete its task.
+              </div>
+            ) : NON_ASSETS && form.category !== 'Inventory' && (
               <div className="grid-2">
                 <div className="form-group">
                   <label className="form-label">Last serviced</label>
