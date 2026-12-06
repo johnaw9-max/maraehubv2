@@ -12,6 +12,7 @@ import RecordSchedule from './RecordSchedule';
 import AssetDocuments from './AssetDocuments';
 import AssetLifeCycle from './AssetLifeCycle';
 import ServiceDates from './ServiceDates';
+import { lifeCycle, STAGE_LABEL } from '../lib/assetLifeCycle';
 
 // Non-assets (first aid kits, test and tag, extinguishers...) get their own board next to assets,
 // and every record shows its linked checks, history and proof. REACT_APP_NON_ASSETS=on.
@@ -30,7 +31,7 @@ const CONDITION_STYLE = {
 const RECURRING_LABELS = { none: 'One-time', monthly: 'Monthly', quarterly: 'Quarterly', biannual: '6-monthly', annual: 'Annual', '2years': '2-yearly' };
 const RECURRING_MONTHS = { monthly: 1, quarterly: 3, biannual: 6, annual: 12, '2years': 24 };
 const ICONS = { Building: '🏛️', Equipment: '🔧', Vehicle: '🚐', Technology: '💻', Grounds: '🌿', Inventory: '📦', 'Non-asset': '🧯', Other: '📁' };
-const EMPTY_FORM = { name: '', category: 'Building', location: '', condition: 'good', value: '', notes: '', purchase_date: '', purchase_cost: '', lifespan_years: '', replacement_cost: '', inventory_category: 'Linen', quantity: '', last_stocktake: '', entity_id: '', linked_document_id: '' };
+const EMPTY_FORM = { name: '', category: 'Building', location: '', condition: 'good', value: '', notes: '', purchase_date: '', purchase_cost: '', lifespan_years: '', replacement_cost: '', inventory_category: 'Linen', quantity: '', last_stocktake: '', entity_id: '', linked_document_id: '', last_service: '', next_service: '' };
 const EMPTY_REMINDER = { type: '', due_date: '', recurring: 'annual', owner: '', notes: '' };
 
 export default function AssetsManager({ onStartWorkflow }) {
@@ -186,6 +187,7 @@ export default function AssetsManager({ onStartWorkflow }) {
       last_stocktake: a.last_stocktake || '',
       entity_id: a.entity_id || '',
       linked_document_id: a.linked_document_id || '',
+      last_service: a.last_service || '', next_service: a.next_service || '',
     });
     setEditId(a.id); setError(''); setShowModal(true);
   }
@@ -208,6 +210,7 @@ export default function AssetsManager({ onStartWorkflow }) {
       last_stocktake:     isInventory && form.last_stocktake  ? form.last_stocktake  : null,
       entity_id: form.entity_id || null,
       linked_document_id: form.linked_document_id || null,
+      ...(NON_ASSETS && !isInventory ? { last_service: form.last_service || null, next_service: form.next_service || null } : {}),
     };
     const { error } = editId
       ? await supabase.from('assets').update(payload).eq('id', editId)
@@ -782,8 +785,20 @@ export default function AssetsManager({ onStartWorkflow }) {
                         ) : null;
                       })()}
 
+                      {NON_ASSETS && !isInv && (() => {
+                        const nextDue = [a.next_service, ...aReminders.map(r => r.due_date)].filter(Boolean).sort()[0] || null;
+                        const lc = lifeCycle(a);
+                        return (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, fontSize: 14, margin: '4px 0 12px' }}>
+                            <span><span style={{ color: 'var(--text3)' }}>Last serviced </span><strong>{a.last_service ? formatDate(a.last_service) : '—'}</strong></span>
+                            <span><span style={{ color: 'var(--text3)' }}>Next due </span><strong>{nextDue ? formatDate(nextDue) : '—'}</strong></span>
+                            {lc.usedPct != null && <span><span style={{ color: 'var(--text3)' }}>Life </span><strong>{Math.min(lc.usedPct, 100)}% used · {STAGE_LABEL[lc.stage]}</strong></span>}
+                          </div>
+                        );
+                      })()}
+
                       <div style={{ display: 'flex', gap: 8 }}>
-                        {!isInv && <button onClick={() => openReminders(a)} style={{ fontSize: 14, color: '#fff', background: 'var(--brand)', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>🔔 Reminders</button>}
+                        {!isInv && <button onClick={() => openReminders(a)} style={{ fontSize: 14, color: '#fff', background: 'var(--brand)', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>{NON_ASSETS ? '📂 Open record: service, documents, life cycle' : '🔔 Reminders'}</button>}
                         <button onClick={() => openEdit(a)} style={{ fontSize: 14, color: 'var(--brand-light)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Edit</button>
                         <button onClick={() => handleDelete(a.id)} style={{ fontSize: 14, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Delete</button>
                       </div>
@@ -858,6 +873,18 @@ export default function AssetsManager({ onStartWorkflow }) {
                 </div>
               )}
             </div>
+            {NON_ASSETS && form.category !== 'Inventory' && (
+              <div className="grid-2">
+                <div className="form-group">
+                  <label className="form-label">Last serviced</label>
+                  <input type="date" className="form-input" value={form.last_service} onChange={e => setField('last_service', e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Next service due</label>
+                  <input type="date" className="form-input" value={form.next_service} onChange={e => setField('next_service', e.target.value)} />
+                </div>
+              </div>
+            )}
             {form.category === 'Non-asset' ? null : form.category === 'Inventory' ? (
               <div className="grid-2">
                 <div className="form-group">
