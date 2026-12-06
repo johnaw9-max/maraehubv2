@@ -14,6 +14,9 @@ import { renderReportText } from '../lib/renderReportText';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { useAiDrafting } from '../lib/useAiDrafting';
 
+// Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
+const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+
 // Board View "Coming up" list and history link. Switched on per app with REACT_APP_BOARD_COMPLIANCE_NEXT_DUE=on.
 const BOARD_NEXT_DUE = process.env.REACT_APP_BOARD_COMPLIANCE_NEXT_DUE === 'on';
 
@@ -69,7 +72,7 @@ const TOTAL_HAZARD_TYPES = 12; // 12 since Heat / Hot weather was added (26 Nov 
 
 const NAV_LABELS = {
   minutes:    'View Minutes →',
-  compliance: 'View Compliance →',
+  compliance: `View ${COMPLIANCE_LABEL} →`,
   goals:      'View Goals →',
   tasks:      'View Tasks →',
   grants:     'View Grants →',
@@ -2235,7 +2238,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
       {/* ── COMPLIANCE TRACKER ─────────────────────────────────────────── */}
       <StatusCard
         icon="📋"
-        title="Compliance Tracker"
+        title={COMPLIANCE_LABEL === 'Compliance' ? 'Compliance Tracker' : COMPLIANCE_LABEL}
         level={complianceLevel}
         number={complianceNumber}
         message={complianceMessage}

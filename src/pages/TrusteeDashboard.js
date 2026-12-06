@@ -32,6 +32,9 @@ import OnboardingFlow from '../components/OnboardingFlow';
 import OurMarae from '../components/OurMarae';
 import { OpenHuiContext } from '../lib/OpenHuiContext';
 
+// Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
+const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+
 const NAV_GROUPS = [
   {
     label: 'Governance', icon: '🛡️',
@@ -56,7 +59,7 @@ const NAV_GROUPS = [
     label: 'Assets & Compliance', icon: '🏛️',
     tabs: [
       { key: 'assets',         label: 'Assets' },
-      { key: 'compliance',     label: 'Compliance' },
+      { key: 'compliance',     label: COMPLIANCE_LABEL },
       { key: 'risks',          label: 'Risk Register' },
       { key: 'emergency_plan', label: 'Emergency Plan' },
     ],

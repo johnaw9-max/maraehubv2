@@ -21,6 +21,9 @@ import AskCompliance from './AskCompliance';
 import { indexSources, sourceTag, hasSources } from '../lib/itemSources';
 import { needsApplicabilityAnswer, applicabilityQuestion, applicabilityHelp, applicabilityPlain, groupOpenQuestions, nextSteps, isEveryBuildingSafetyItem } from '../lib/complianceApplicability';
 
+// Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
+const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+
 // After ✓ Done, offer to add proof (photo, report, certificate) straight away. Switched on per app with REACT_APP_DONE_OFFER_PROOF=on.
 const DONE_OFFER_PROOF = process.env.REACT_APP_DONE_OFFER_PROOF === 'on';
 
@@ -1270,7 +1273,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {section === 'items' ? (
-            <div style={{ fontSize: 18, fontWeight: 700 }}>📋 Compliance Items</div>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>📋 {COMPLIANCE_LABEL === 'Compliance' ? 'Compliance Items' : COMPLIANCE_LABEL}</div>
           ) : (
             <>
               <button type="button" className="btn" onClick={() => setSection('items')} style={{ fontSize: 14 }}>← Compliance Items</button>
