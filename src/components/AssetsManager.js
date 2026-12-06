@@ -165,7 +165,7 @@ export default function AssetsManager({ onStartWorkflow }) {
   function openEdit(a) {
     setForm({
       name: a.name, category: a.category, location: a.location || '',
-      condition: a.condition || 'good', value: a.value || '', notes: a.notes || '',
+      condition: a.condition || '', value: a.value || '', notes: a.notes || '',
       purchase_date: a.purchase_date || '', purchase_cost: a.purchase_cost || '',
       lifespan_years: a.lifespan_years || '', replacement_cost: a.replacement_cost || '',
       inventory_category: a.inventory_category || 'Linen',
@@ -183,7 +183,7 @@ export default function AssetsManager({ onStartWorkflow }) {
     const isInventory = form.category === 'Inventory';
     const payload = {
       name: form.name, category: form.category, location: form.location,
-      condition: form.condition, notes: form.notes,
+      condition: form.condition || null, notes: form.notes,
       value:            !isInventory && form.value            ? parseFloat(form.value)            : null,
       purchase_cost:    !isInventory && form.purchase_cost    ? parseFloat(form.purchase_cost)    : null,
       lifespan_years:   !isInventory && form.lifespan_years   ? parseInt(form.lifespan_years)     : null,
@@ -655,7 +655,7 @@ export default function AssetsManager({ onStartWorkflow }) {
               const dueSoon = aReminders.filter(r => getReminderStatus(r) === 'due-soon').length;
               const isZeroStock = isInv && a.quantity != null && a.quantity === 0;
               const isExpanded = expandedIds.has(a.id);
-              const condStyle = CONDITION_STYLE[a.condition] || CONDITION_STYLE.good;
+              const condStyle = a.condition ? (CONDITION_STYLE[a.condition] || CONDITION_STYLE.good) : { color: 'var(--text3)', bg: 'var(--surface2)' };
               const dotColor = overdue > 0 ? 'var(--danger)' : dueSoon > 0 ? 'var(--warning)' : null;
               const entityName = a.entity_id ? entities.find(e => e.id === a.entity_id)?.name : null;
               return (
@@ -677,7 +677,7 @@ export default function AssetsManager({ onStartWorkflow }) {
                       </span>
                     )}
                     <span style={{ fontSize: 14, borderRadius: 20, padding: '3px 10px', fontWeight: 700, color: condStyle.color, background: condStyle.bg, flexShrink: 0 }}>
-                      {a.condition ? a.condition.charAt(0).toUpperCase() + a.condition.slice(1) : 'Good'}
+                      {a.condition ? a.condition.charAt(0).toUpperCase() + a.condition.slice(1) : 'Not assessed'}
                     </span>
                     <div style={{ width: 130, textAlign: 'right', fontSize: 14, fontWeight: 600, flexShrink: 0, color: isZeroStock ? 'var(--danger)' : 'inherit' }}>
                       {isInv
@@ -767,6 +767,7 @@ export default function AssetsManager({ onStartWorkflow }) {
               <div className="form-group">
                 <label className="form-label">Condition</label>
                 <select className="form-input" value={form.condition} onChange={e => setField('condition', e.target.value)}>
+                  {!form.condition && <option value="">Not assessed</option>}
                   {CONDITIONS.map(c => <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>)}
                 </select>
               </div>

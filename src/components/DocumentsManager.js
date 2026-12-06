@@ -11,6 +11,8 @@ import SearchBox from './SearchBox';
 import { matchesQuery } from '../lib/listSearch';
 import { TRASH_RETENTION_DAYS, daysLeft, permanentlyDelete, purgeExpired } from '../lib/documentTrash';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import DocumentReader from './DocumentReader';
+import { useAiDrafting } from '../lib/useAiDrafting';
  
 const CATEGORIES = ['Governance', 'Finance', 'Legal', 'Health & Safety', 'Policies', 'Other'];
  
@@ -50,6 +52,30 @@ export default function DocumentsManager() {
   const [trashed, setTrashed] = useState([]);
   const [trashMsg, setTrashMsg] = useState('');
   const fileRef = useRef();
+
+  // Document reader: switched on per app with REACT_APP_DOCUMENT_READER=on (test app first).
+  const readerOn = process.env.REACT_APP_DOCUMENT_READER === 'on';
+  const [readerDoc, setReaderDoc] = useState(null);
+  const [maraeName, setMaraeName] = useState('');
+  const [maraeEntityId, setMaraeEntityId] = useState(null);
+  const [aiDraftingEnabled, setAiDraftingEnabled] = useState(false);
+  const [isAdminTrustee, setIsAdminTrustee] = useState(false);
+  const { ConsentModal, requestConsent } = useAiDrafting(maraeEntityId, aiDraftingEnabled);
+  useEffect(() => {
+    if (!readerOn) return;
+    supabase.from('marae_settings').select('id, marae_name, ai_drafting_enabled').single()
+      .then(({ data }) => {
+        setMaraeName(data?.marae_name || 'Our Marae');
+        setMaraeEntityId(data?.id || null);
+        setAiDraftingEnabled(!!data?.ai_drafting_enabled);
+      });
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      supabase.from('profiles').select('trustee_role').eq('id', user.id).maybeSingle()
+        .then(({ data }) => setIsAdminTrustee(data?.trustee_role === 'admin'));
+    });
+  }, [readerOn]);
+  const canRead = doc => readerOn && doc.file_url && String(doc.file_type || '').toLowerCase() === 'pdf';
  
   useEffect(() => { fetchDocs(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
  
@@ -340,6 +366,9 @@ export default function DocumentsManager() {
                       {doc.file_url && (
                         <button onClick={() => openSignedUrl('documents', doc.file_url)} style={{ height: 28, padding: '0 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--brand)' }} title="Open this document to view it">Open to view</button>
                       )}
+                      {canRead(doc) && (
+                        <button onClick={() => setReaderDoc(doc)} style={{ height: 28, padding: '0 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--brand)' }} title="Let the AI suggest goals, risks and more from this document. You decide what to keep.">🔎 Suggest items</button>
+                      )}
                       <button onClick={() => handleDelete(doc)} style={{ height: 28, padding: '0 10px', fontWeight: 600, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', fontSize: 13, color: 'var(--danger)' }} title="Delete">Delete</button>
                     </span>
                   }
@@ -407,6 +436,11 @@ export default function DocumentsManager() {
                       style={{ height: 32, padding: '0 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--brand)' }}
                       title="Open this document to view it">Open to view</button>
                   )}
+                  {canRead(doc) && (
+                    <button onClick={() => setReaderDoc(doc)}
+                      style={{ height: 32, padding: '0 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--brand)' }}
+                      title="Let the AI suggest goals, risks and more from this document. You decide what to keep.">🔎 Suggest items</button>
+                  )}
                   <button onClick={() => handleDelete(doc)}
                     style={{ height: 32, padding: '0 10px', fontWeight: 600, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', fontSize: 13, color: 'var(--danger)' }}
                     title="Delete">Delete</button>
@@ -418,6 +452,18 @@ export default function DocumentsManager() {
       )}
  
       {/* UPLOAD MODAL */}
+      {readerOn && <ConsentModal />}
+      {readerOn && readerDoc && (
+        <DocumentReader
+          doc={readerDoc}
+          maraeName={maraeName}
+          requestConsent={requestConsent}
+          canSave={isAdminTrustee}
+          onSaved={fetchDocs}
+          onClose={() => setReaderDoc(null)}
+        />
+      )}
+
       {showModal && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
           <div className="modal">
