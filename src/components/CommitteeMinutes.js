@@ -395,7 +395,7 @@ function ActionForm({ initial, onSave, onCancel, saving, error }) {
 
 // ─── MEETING DETAIL VIEW ──────────────────────────────────────────────────────
 
-function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHuiMode }) {
+function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHuiMode, autoRead }) {
   const [resolutions, setResolutions] = useState([]);
   const [actions, setActions] = useState([]);
   const [loadingDetail, setLoadingDetail] = useState(true);
@@ -908,6 +908,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
               requestConsent={requestConsent}
               canSave={isAdminTrustee}
               onSaved={fetchDetail}
+              autoRun={autoRead}
             />
           )}
 
@@ -1136,6 +1137,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
   const dropInOn = process.env.REACT_APP_MINUTES_READER === 'on';
   const [showDropIn, setShowDropIn] = useState(false);
   const [dropInNote, setDropInNote] = useState(null); // set while a dropped-in meeting is being checked
+  const [autoReadId, setAutoReadId] = useState(null); // a dropped-in meeting whose minutes are read on opening
   const [diMaraeName, setDiMaraeName] = useState('');
   const [diEntityId, setDiEntityId] = useState(null);
   const [diAiEnabled, setDiAiEnabled] = useState(false);
@@ -1276,7 +1278,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
       if (dropInNote && inserted && inserted[0]) {
         // Dropped-in minutes: go straight to the meeting so the reader can suggest the rest.
         setSaving(false); setEditMeeting(null); setDropInNote(null);
-        setSelectedMeeting(inserted[0]); setView('detail');
+        setAutoReadId(inserted[0].id); setSelectedMeeting(inserted[0]); setView('detail');
         fetchAll();
         return;
       }
@@ -1389,7 +1391,8 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
     return (
       <MeetingDetail
         meeting={selectedMeeting}
-        onBack={() => { setSelectedMeeting(null); setView('list'); }}
+        onBack={() => { setSelectedMeeting(null); setAutoReadId(null); setView('list'); }}
+        autoRead={autoReadId === selectedMeeting.id}
         onEdit={() => { setEditMeeting(selectedMeeting); setError(''); setView('form'); }}
         onDelete={() => handleDeleteMeeting(selectedMeeting)}
         documents={documents}

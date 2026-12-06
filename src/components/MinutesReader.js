@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { groupByKind, saveSuggestion } from '../lib/minutesReader';
@@ -21,7 +21,7 @@ function describe(s) {
   return s.description;
 }
 
-export default function MinutesReader({ meeting, minutes, maraeName, requestConsent, canSave, onSaved }) {
+export default function MinutesReader({ meeting, minutes, maraeName, requestConsent, canSave, onSaved, autoRun }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -47,6 +47,17 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
     if (data?.error) { setError(data.error); return; }
     setSuggestions(data.suggestions || []);
   }
+
+  // Dropped-in minutes: read them as soon as the meeting is open, so the suggestions are waiting.
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (autoRun && minutes && minutes.trim() && !startedRef.current) {
+      startedRef.current = true;
+      setOpen(true);
+      run();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun, minutes]);
 
   const groups = suggestions ? groupByKind(suggestions) : [];
   const tickedItems = suggestions
@@ -130,6 +141,9 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
                           </span>
                         )}
                         <span style={{ fontSize: 12, color: 'var(--text3)', display: 'block', fontStyle: 'italic' }}>From the minutes: “{s.quote}”</span>
+                        {s.removed && s.removed.length > 0 && (
+                          <span style={{ fontSize: 12, color: 'var(--warning, #a65a00)', display: 'block' }}>Left blank because the {s.removed.join(' and ')} was not clearly written in the minutes. Please add it if you need it.</span>
+                        )}
                         {done[s._id] && <span style={{ fontSize: 12, color: 'var(--success)', fontWeight: 600 }}>Saved to {KIND_DEST[s.kind]}</span>}
                         {failed[s._id] && <span style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 600 }}>Could not save: {failed[s._id]}</span>}
                       </span>
@@ -140,6 +154,9 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <button className="btn-primary" style={{ fontSize: 13 }} onClick={saveTicked} disabled={!canSave || saving || tickedItems.length === 0}>
                   {saving ? 'Saving…' : `Save ${tickedItems.length} ticked`}
+                </button>
+                <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => { const all = {}; suggestions.forEach((s, i) => { if (!done[i]) all[i] = true; }); setTicked(all); }} disabled={!canSave || saving}>
+                  Tick all
                 </button>
                 <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => { setSuggestions(null); setTicked({}); setDone({}); setFailed({}); }} disabled={saving}>
                   Start again

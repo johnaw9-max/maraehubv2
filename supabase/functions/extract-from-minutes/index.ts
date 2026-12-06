@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'https://esm.sh/@anthropic-ai/sdk@0.121.0';
+import { verifyFacts } from './verify.ts';
 
 const ALLOWED_ORIGINS = [Deno.env.get('FRONTEND_URL') ?? '', 'http://localhost:3000'].filter(Boolean);
 
@@ -121,7 +122,9 @@ export function cleanSuggestions(raw: unknown, minutes: string, meetingDate: str
     const key = `${clean.kind}:${norm(String(clean.description ?? clean.name ?? clean.funder))}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ ...clean, quote });
+    // Any name, date or amount that is not really written near the quote is removed, and said so.
+    const checked = verifyFacts(clean, quote, minutes);
+    out.push({ ...checked.item, quote, ...(checked.removed.length ? { removed: checked.removed } : {}) });
   }
   return out;
 }
