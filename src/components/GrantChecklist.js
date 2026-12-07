@@ -1,6 +1,6 @@
 // Grant Application checklist and funding links. Switch: REACT_APP_GRANT_CHECKLIST=on.
 // One checklist for every grant. It lists what funders usually ask for so trustees can see what is ready
-// and what is missing. It does not decide eligibility and holds no funder rules. The three help lines quote
+// and what is missing. It does not decide eligibility and holds no funder rules. The help lines quote
 // only what Community Matters (DIA), Lottery Funding for Community Facilities, says; that page was read in
 // full on 7 Dec 2026 and is recorded in the Marae Governance and Compliance Framework, Appendix C.2, key FUNDLCF.
 import React, { useState } from 'react';
@@ -8,7 +8,13 @@ import { supabase } from '../lib/supabase';
 
 export const GRANT_CHECKLIST = process.env.REACT_APP_GRANT_CHECKLIST === 'on';
 
-const LOTTERY_SOURCE = 'Source: Community Matters (Department of Internal Affairs), Lottery Funding for Community Facilities, page read 7 December 2026. Rules change, so check the funder’s own page before you apply.';
+const LOTTERY_URL = 'https://www.communitymatters.govt.nz/lottery-fund/lottery-facilities';
+// The date the Lottery page was read. Change it only after re-reading the page in full (and updating Framework key FUNDLCF).
+export const HELP_READ_ON = '2026-12-07';
+export const HELP_STALE_AFTER_DAYS = 90;
+const QUOTE_MAX_MONTHS = 4;
+const DEADLINE_WARN_DAYS = 30;
+const CLOSED_STATUSES = ['submitted', 'approved', 'declined', 'reporting'];
 
 export const CHECKLIST_ROWS = [
   { id: 'entity', label: 'Legal entity and governing document (trust deed, constitution, charter or Māori Reservation)' },
@@ -18,7 +24,7 @@ export const CHECKLIST_ROWS = [
   { id: 'land', label: 'Land status: marae reservation, or permission to use the land' },
   { id: 'plan', label: 'Project brief or plan, timeline and budget',
     help: 'The Lottery fund asks for a project brief, a timeline and a budget that clearly shows how the money will be used. For a planning application it says the brief should describe the scope and outcomes, assess the need, assess technical and financial feasibility, and give evidence the project is viable and likely to be delivered.' },
-  { id: 'quotes', label: 'Quotes',
+  { id: 'quotes', label: 'Quotes', quoteDate: true,
     help: 'The Lottery fund asks for two quotes for each major cost item (a quantity surveyor’s report or two quotes for each major item over $250,000). Quotes must be no more than 4 months old when you apply, clearly describe what is provided, match the project scope, and be obtained through a fair process. Declare any conflict of interest.' },
   { id: 'insurance', label: 'Insurance cover' },
   { id: 'consents', label: 'Building or resource consents, where required' },
@@ -31,6 +37,40 @@ export const CHECKLIST_ROWS = [
 ];
 
 const linkStyle = { color: 'var(--brand)' };
+const warnStyle = { fontSize: 11, color: 'var(--warning)', background: 'var(--surface2)', borderRadius: 6, padding: '6px 8px', marginTop: 4 };
+
+// Local-date helpers (never toISOString, which is UTC and a day early in the NZ morning).
+function localIso(d) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function parseLocal(iso) { return new Date(iso + 'T00:00:00'); }
+function fmtDate(iso) { return parseLocal(iso).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+// A tick is stored as { on, at, note, quoteDate }. Earlier ticks were just true.
+export function readTick(ticks, id) {
+  const v = ticks && ticks[id];
+  if (v === true) return { on: true, at: '', note: '', quoteDate: '' };
+  if (v && typeof v === 'object') return { on: !!v.on, at: v.at || '', note: v.note || '', quoteDate: v.quoteDate || '' };
+  return { on: false, at: '', note: '', quoteDate: '' };
+}
+
+export function helpAgeDays(today) {
+  return Math.floor((parseLocal(today) - parseLocal(HELP_READ_ON)) / 86400000);
+}
+
+// Is a quote dated quoteDate more than 4 months old on the reference date?
+export function quoteTooOld(quoteDate, refIso) {
+  if (!quoteDate) return false;
+  const limit = parseLocal(quoteDate);
+  limit.setMonth(limit.getMonth() + QUOTE_MAX_MONTHS);
+  return limit < parseLocal(refIso);
+}
+
+export function deadlineDays(deadline, today) {
+  if (!deadline) return null;
+  return Math.ceil((parseLocal(String(deadline).slice(0, 10)) - parseLocal(today)) / 86400000);
+}
 
 export function FundingLinks() {
   return (
@@ -55,55 +95,123 @@ export function FundingLinks() {
   );
 }
 
-export function GrantChecklist({ grant, onSaved }) {
+export function GrantChecklist({ grant, onSaved, today }) {
+  const todayIso = today || localIso(new Date());
   const [ticks, setTicks] = useState(grant.checklist || {});
   const [error, setError] = useState('');
   const [open, setOpen] = useState(null);
-  const done = CHECKLIST_ROWS.filter(r => ticks[r.id]).length;
+  const done = CHECKLIST_ROWS.filter(r => readTick(ticks, r.id).on).length;
+  const total = CHECKLIST_ROWS.length;
+  const allDone = done === total;
+  const days = deadlineDays(grant.deadline, todayIso);
+  const showDeadlineWarn = !allDone && days !== null && days >= 0 && days <= DEADLINE_WARN_DAYS && !CLOSED_STATUSES.includes(grant.status);
+  const helpStale = helpAgeDays(todayIso) > HELP_STALE_AFTER_DAYS;
+  const quoteRef = grant.deadline && days !== null && days >= 0 ? String(grant.deadline).slice(0, 10) : todayIso;
 
-  async function toggle(id) {
+  async function save(id, patch) {
     const before = ticks;
-    const next = { ...ticks, [id]: !ticks[id] };
+    const next = { ...ticks, [id]: { ...readTick(ticks, id), ...patch } };
     setTicks(next);
     setError('');
     const { error: err } = await supabase.from('grants').update({ checklist: next }).eq('id', grant.id);
-    if (err) { setTicks(before); setError('Could not save that tick. Please try again.'); return; }
+    if (err) { setTicks(before); setError('Could not save that change. Please try again.'); return; }
     if (onSaved) onSaved(grant.id, next);
+  }
+
+  function toggle(id) {
+    const cur = readTick(ticks, id);
+    save(id, { on: !cur.on, at: !cur.on ? todayIso : '' });
   }
 
   return (
     <div style={{ marginBottom: 12 }} data-testid="grant-checklist">
       <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>
-        Application checklist — {done} of {CHECKLIST_ROWS.length} ready
+        Application checklist — {done} of {total} ready
       </div>
       <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 8 }}>
-        Funders usually ask for these. Always check the funder’s own page — what they ask for changes.
+        Funders usually ask for these. Always check the funder’s own page — what they ask for changes. Ticking every row does not mean you are eligible or will be funded.
       </div>
-      {CHECKLIST_ROWS.map(r => (
-        <div key={r.id} style={{ marginBottom: 4 }}>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, cursor: 'pointer' }}>
-            <input type="checkbox" checked={!!ticks[r.id]} onChange={() => toggle(r.id)} style={{ marginTop: 2 }} />
-            <span>{r.label}</span>
-          </label>
-          {r.help && (
+      {showDeadlineWarn && (
+        <div style={{ ...warnStyle, marginBottom: 8 }}>
+          {days === 0 ? 'The deadline is today' : `The deadline is in ${days} day${days === 1 ? '' : 's'}`} and {total - done} {total - done === 1 ? 'row is' : 'rows are'} not ticked yet.
+        </div>
+      )}
+      {allDone && (
+        <div style={{ fontSize: 11, color: 'var(--text2)', background: 'var(--surface2)', borderRadius: 6, padding: '6px 8px', marginBottom: 8 }}>
+          Every row is ticked. That means you have what funders usually ask for. It does not mean you are eligible or will be funded, so now check the funder’s own page.
+        </div>
+      )}
+      {CHECKLIST_ROWS.map(r => {
+        const t = readTick(ticks, r.id);
+        const tooOld = r.quoteDate && quoteTooOld(t.quoteDate, quoteRef);
+        return (
+          <div key={r.id} style={{ marginBottom: 6 }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, cursor: 'pointer' }}>
+              <input type="checkbox" checked={t.on} onChange={() => toggle(r.id)} style={{ marginTop: 2 }} />
+              <span>{r.label}{t.on && t.at ? <span style={{ color: 'var(--text3)' }}> — ticked {fmtDate(t.at)}</span> : null}</span>
+            </label>
             <div style={{ marginLeft: 22 }}>
-              <button
-                type="button"
-                onClick={() => setOpen(open === r.id ? null : r.id)}
-                style={{ fontSize: 11, color: 'var(--brand)', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-              >
-                {open === r.id ? 'Hide what the funder says' : 'What the funder says'}
-              </button>
-              {open === r.id && (
-                <div style={{ fontSize: 11, color: 'var(--text2)', background: 'var(--surface2)', borderRadius: 6, padding: '6px 8px', marginTop: 4 }}>
-                  {r.help}
-                  <div style={{ color: 'var(--text3)', marginTop: 4 }}>{LOTTERY_SOURCE}</div>
+              {t.on && (
+                <input
+                  className="form-input"
+                  style={{ fontSize: 11, marginTop: 4, maxWidth: 360 }}
+                  defaultValue={t.note}
+                  maxLength={200}
+                  placeholder="Where is it kept? (never type account numbers or passwords)"
+                  aria-label={`Where is this kept: ${r.label}`}
+                  onBlur={e => { if (e.target.value !== t.note) save(r.id, { note: e.target.value }); }}
+                />
+              )}
+              {r.quoteDate && (
+                <div style={{ marginTop: 4, fontSize: 11 }}>
+                  <label style={{ color: 'var(--text3)' }}>
+                    Date of your oldest quote{' '}
+                    <input
+                      type="date"
+                      className="form-input"
+                      style={{ fontSize: 11, maxWidth: 150, display: 'inline-block' }}
+                      value={t.quoteDate}
+                      onChange={e => save(r.id, { quoteDate: e.target.value })}
+                    />
+                  </label>
+                  {t.quoteDate && (
+                    <div style={tooOld ? warnStyle : { color: 'var(--text3)', marginTop: 4 }}>
+                      {tooOld
+                        ? `This quote will be more than ${QUOTE_MAX_MONTHS} months old on ${fmtDate(quoteRef)}. The Lottery fund asks for quotes no more than ${QUOTE_MAX_MONTHS} months old when you apply, so get a new one.`
+                        : `This quote is within ${QUOTE_MAX_MONTHS} months on ${fmtDate(quoteRef)}.`}
+                    </div>
+                  )}
+                </div>
+              )}
+              {r.help && (
+                <div style={{ marginTop: 2 }}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(open === r.id ? null : r.id)}
+                    style={{ fontSize: 11, color: 'var(--brand)', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                  >
+                    {open === r.id ? 'Hide what the Lottery fund says' : 'What the Lottery fund says'}
+                  </button>
+                  {open === r.id && (
+                    <div style={{ fontSize: 11, color: 'var(--text2)', background: 'var(--surface2)', borderRadius: 6, padding: '6px 8px', marginTop: 4 }}>
+                      {r.help}
+                      <div style={{ color: 'var(--text3)', marginTop: 4 }}>
+                        Source: <a href={LOTTERY_URL} target="_blank" rel="noopener noreferrer" style={linkStyle}>Community Matters (Department of Internal Affairs), Lottery Funding for Community Facilities</a>, page read {fmtDate(HELP_READ_ON)}.
+                        {' '}Other funders ask for different things, so check the page of the fund you are applying to.
+                      </div>
+                      {helpStale && (
+                        <div style={warnStyle}>
+                          This was read more than {HELP_STALE_AFTER_DAYS} days ago, so it may have changed. Check the page before you rely on it.
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-        </div>
-      ))}
+          </div>
+        );
+      })}
       {error && <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 6 }}>{error}</div>}
     </div>
   );
