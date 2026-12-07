@@ -3,9 +3,10 @@
 // and what is missing. It does not decide eligibility and holds no funder rules. The help lines quote
 // only what Community Matters (DIA), Lottery Funding for Community Facilities, says; that page was read in
 // full on 7 Dec 2026 and is recorded in the Marae Governance and Compliance Framework, Appendix C.2, key FUNDLCF.
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { SOURCES, CLAIMS, basisText } from './grantClaims';
+import { heldHints } from '../lib/grantHeldRecords';
 
 export const GRANT_CHECKLIST = process.env.REACT_APP_GRANT_CHECKLIST === 'on';
 
@@ -99,11 +100,21 @@ export function FundingLinks() {
   );
 }
 
-export function GrantChecklist({ grant, onSaved, today }) {
+export function GrantChecklist({ grant, onSaved, today, held }) {
   const todayIso = today || localIso(new Date());
   const [ticks, setTicks] = useState(grant.checklist || {});
   const [error, setError] = useState('');
   const [open, setOpen] = useState(null);
+  const [hints, setHints] = useState(held || {});
+  // Read what the marae already holds. Facts only; failure to read just means no hint.
+  useEffect(() => {
+    if (held) return undefined;
+    let live = true;
+    const pick = async (table, cols) => { try { const r = await supabase.from(table).select(cols); return r.error ? null : (r.data || null); } catch (e) { return null; } };
+    Promise.all([pick('documents', 'title, category, deleted_at'), pick('compliance_items', '*'), pick('assets', 'next_service')])
+      .then(([documents, compliance, assets]) => { if (live) setHints(heldHints({ documents, compliance, assets })); });
+    return () => { live = false; };
+  }, [held]);
   const done = CHECKLIST_ROWS.filter(r => readTick(ticks, r.id).on).length;
   const total = CHECKLIST_ROWS.length;
   const allDone = done === total;
@@ -188,6 +199,7 @@ export function GrantChecklist({ grant, onSaved, today }) {
                   )}
                 </div>
               )}
+              {hints[r.id] && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>In MaraeHub: {hints[r.id]}</div>}
               <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2 }}>{basisText(r.id)}</div>
               {r.help && (
                 <div style={{ marginTop: 2 }}>
