@@ -14,6 +14,8 @@ function niceDate(iso) {
 
 export default function AskCompliance({ items, sourcesByKey }) {
   const [ai, setAi] = useState({ id: null, enabled: false });
+  const [shown, setShown] = useState(() => { try { return localStorage.getItem('mh_ask_box') !== 'hidden'; } catch (e) { return true; } });
+  function setVisible(v) { setShown(v); try { localStorage.setItem('mh_ask_box', v ? 'shown' : 'hidden'); } catch (e) { /* storage unavailable */ } }
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [sources, setSources] = useState([]);
@@ -48,7 +50,14 @@ export default function AskCompliance({ items, sourcesByKey }) {
   return (
     <div data-testid="ask-compliance" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 14 }}>
       <ConsentModal />
-      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>Ask a question</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>💬 Ask a question</div>
+        <button type="button" data-testid="ask-toggle" aria-expanded={shown} onClick={() => setVisible(!shown)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--text2)' }}>{shown ? 'Hide ▲' : 'Show ▼'}</button>
+      </div>
+      {shown && (<>
+      <div style={{ fontSize: 13, color: 'var(--text2)', margin: '4px 0 6px' }}>
+        Not sure what a job is or whether it applies to your marae? Type your question in plain words and get a quick answer, for example whether you need a written evacuation procedure.
+      </div>
       <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }}>
         Answers come only from your {(process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance') === 'Compliance' ? 'compliance' : 'maintenance schedule'} items and their recorded sources. If there is no source, it will say so. It is a draft for the trustees to decide.
       </div>
@@ -95,6 +104,7 @@ export default function AskCompliance({ items, sourcesByKey }) {
         );
       })()}
       {answer && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text2)' }}>Draft for the trustees to decide.</div>}
+      </>)}
     </div>
   );
 }
