@@ -31,22 +31,25 @@ const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
 const TASK_CYCLE_ON = process.env.REACT_APP_TASK_CYCLE === 'on';
 const TASK_PROOF_ON = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
 
-// A short explainer at the top of the schedule. Open the first time, then remembers if a trustee closes it.
-function MaintenanceHowItWorks() {
+// Explainer for the schedule. Opened by the ❓ beside the screen name; open the first time, remembers if closed.
+function useHowItWorks() {
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('mh_schedule_howto') !== 'closed'; } catch (e) { return true; } });
   function toggle() {
     setOpen(o => { const n = !o; try { localStorage.setItem('mh_schedule_howto', n ? 'open' : 'closed'); } catch (e) { /* storage unavailable */ } return n; });
   }
+  return [open, toggle];
+}
+
+function MaintenanceHowItWorks({ onClose }) {
   return (
     <div data-testid="schedule-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 16px', marginBottom: 14 }}>
-      <button type="button" aria-expanded={open} onClick={toggle} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
-        ℹ️ How this works {open ? '▲' : '▼'}
-      </button>
-      {open && (
-        <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 6 }}>
-          This screen is your marae's schedule of recurring jobs: the regular checks and services, and when each is next due. It only lists the jobs. The work itself is done on the Tasks screen. When a job is coming due or overdue, a task for it appears on Tasks. Do the job there and complete the task. MaraeHub records it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and sets the next date for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button on this screen.' : ''}
-        </div>
-      )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
+        <button type="button" aria-label="Close" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+      </div>
+      <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 6 }}>
+        This screen is your marae's schedule of recurring jobs: the regular checks and services, and when each is next due. It only lists the jobs. The work itself is done on the Tasks screen. When a job is coming due or overdue, a task for it appears on Tasks. Do the job there and complete the task. MaraeHub records it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and sets the next date for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button on this screen.' : ''}
+      </div>
     </div>
   );
 }
@@ -930,6 +933,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const visibleItems = filteredItems.filter(i => getItemComplianceStatus(i) !== 'not_set');
   const neverAssessedItems = filteredItems.filter(i => getItemComplianceStatus(i) === 'not_set');
 
+  const [howOpen, toggleHow] = useHowItWorks();
   // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
   function renderQuestionPanel() {
             const groups = groupOpenQuestions(items);
@@ -1357,7 +1361,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {section === 'items' ? (
-            <div style={{ fontSize: 18, fontWeight: 700 }}>📋 {COMPLIANCE_LABEL === 'Compliance' ? 'Compliance Items' : COMPLIANCE_LABEL}</div>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>📋 {COMPLIANCE_LABEL === 'Compliance' ? 'Compliance Items' : COMPLIANCE_LABEL}
+              {TASK_CYCLE_ON && (
+                <button type="button" data-testid="howto-help" aria-label="How this works" aria-expanded={howOpen} onClick={toggleHow}
+                  style={{ marginLeft: 8, width: 24, height: 24, borderRadius: '50%', border: '1px solid var(--border)', background: 'var(--surface2)', cursor: 'pointer', fontSize: 14, fontWeight: 700, lineHeight: 1 }}>?</button>
+              )}
+            </div>
           ) : (
             <>
               <button type="button" className="btn" onClick={() => setSection('items')} style={{ fontSize: 14 }}>← Compliance Items</button>
@@ -1405,7 +1414,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       {/* ── COMPLIANCE ITEMS SECTION ─────────────────────────────────────── */}
       {section === 'items' && (
         <>
-          {TASK_CYCLE_ON && <MaintenanceHowItWorks />}
+          {TASK_CYCLE_ON && howOpen && <MaintenanceHowItWorks onClose={toggleHow} />}
           <AskCompliance items={items} sourcesByKey={sourcesByKey} />
           {/* Setup questions and "what to do next" fold into one line until tapped */}
           {(() => {
