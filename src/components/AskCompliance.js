@@ -50,7 +50,7 @@ export default function AskCompliance({ items, sourcesByKey }) {
       <ConsentModal />
       <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>Ask a question</div>
       <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }}>
-        Answers come only from your compliance items and their recorded sources. If there is no source, it will say so. It is a draft for the trustees to decide.
+        Answers come only from your {(process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance') === 'Compliance' ? 'compliance' : 'maintenance schedule'} items and their recorded sources. If there is no source, it will say so. It is a draft for the trustees to decide.
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input

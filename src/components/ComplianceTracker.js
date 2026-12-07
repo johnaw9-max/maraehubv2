@@ -27,6 +27,29 @@ const KEY_AUDIT = process.env.REACT_APP_KEY_AUDIT === 'on';
 
 // Hide the Done / Mark done buttons: work is completed on the Task Board, or recorded from the item's history. REACT_APP_SCHEDULE_NO_DONE=on.
 const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
+// Marae that use the task cycle: the schedule only lists the recurring jobs and feeds the Task Board. REACT_APP_TASK_CYCLE=on.
+const TASK_CYCLE_ON = process.env.REACT_APP_TASK_CYCLE === 'on';
+const TASK_PROOF_ON = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
+
+// A short explainer at the top of the schedule. Open the first time, then remembers if a trustee closes it.
+function MaintenanceHowItWorks() {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem('mh_schedule_howto') !== 'closed'; } catch (e) { return true; } });
+  function toggle() {
+    setOpen(o => { const n = !o; try { localStorage.setItem('mh_schedule_howto', n ? 'open' : 'closed'); } catch (e) { /* storage unavailable */ } return n; });
+  }
+  return (
+    <div data-testid="schedule-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 16px', marginBottom: 14 }}>
+      <button type="button" aria-expanded={open} onClick={toggle} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
+        ℹ️ How this works {open ? '▲' : '▼'}
+      </button>
+      {open && (
+        <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 6 }}>
+          This screen is your marae's schedule of recurring jobs: the regular checks and services, and when each is next due. It only lists the jobs. The work itself is done on the Tasks screen. When a job is coming due or overdue, a task for it appears on Tasks. Do the job there and complete the task. MaraeHub records it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and sets the next date for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button on this screen.' : ''}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
 const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
@@ -306,7 +329,7 @@ function ComplianceRowMenu({ item, onEdit, onDelete, onStartWorkflow, onOpenDoc,
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initialSection }) {
+export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initialSection, questionsOnly, onNavigate }) {
   const profiles = useProfiles();
   const trustees = profiles.filter(p => p.role === 'trustee');
 
@@ -907,7 +930,44 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const visibleItems = filteredItems.filter(i => getItemComplianceStatus(i) !== 'not_set');
   const neverAssessedItems = filteredItems.filter(i => getItemComplianceStatus(i) === 'not_set');
 
-  if (loading) return <div className="loading">Loading compliance data...</div>;
+  // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
+  function renderQuestionPanel() {
+            const groups = groupOpenQuestions(items);
+            if (groups.length === 0) return null;
+            return (
+              <div data-testid="question-panel" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 14 }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>Questions for your marae ({groups.length})</div>
+                <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }}>One answer covers every item that depends on it. If you do not know yet, leave it. The report will say it is not yet answered.</div>
+                {groups.map(g => (
+                  <div key={g.question} data-testid="question-group" style={{ borderTop: '1px solid var(--border)', padding: '10px 0' }}>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>{g.plainQuestion || g.question}</div>
+                    {g.why && <div style={{ fontSize: 13, margin: '2px 0' }}><strong>Why we ask:</strong> {g.why}</div>}
+                    <div style={{ fontSize: 12, color: 'var(--text2)', margin: '2px 0 4px' }}>Covers {g.items.length} item{g.items.length !== 1 ? 's' : ''}: {g.items.slice(0, 3).map(i => i.name).join('; ')}{g.items.length > 3 ? '; and more' : ''}</div>
+                    {g.help && <div style={{ fontSize: 12, lineHeight: 1.5, marginBottom: 6 }}><strong>How to find out:</strong> {g.help}</div>}
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button type="button" className="btn btn-primary" data-testid="group-yes" disabled={qaSaving} onClick={() => handleGroupYes(g)}>{g.yesLabel}</button>
+                      <button type="button" className="btn" data-testid="group-no" disabled={qaSaving} onClick={() => { setQaNoFor(g.question); setQaReason(g.noReason || ''); }}>{g.noLabel}</button>
+                    </div>
+                    {qaNoFor === g.question && (
+                      <div style={{ marginTop: 8 }}>
+                        <input
+                          data-testid="group-no-reason"
+                          value={qaReason}
+                          onChange={e => setQaReason(e.target.value)}
+                          placeholder="Reason, in a few words (for the next trustee)"
+                          style={{ width: '100%', maxWidth: 420, padding: '6px 8px', fontSize: 13 }}
+                        />{' '}
+                        <button type="button" className="btn btn-primary" data-testid="group-no-save" disabled={qaSaving || qaReason.trim().length < 5} onClick={() => handleGroupNo(g)}>Save</button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+  }
+
+  if (loading) return questionsOnly ? null : <div className="loading">Loading compliance data...</div>;
+  if (questionsOnly) return renderQuestionPanel();
 
   function renderItemRow(item) {
     const status = getItemComplianceStatus(item);
@@ -1345,55 +1405,29 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       {/* ── COMPLIANCE ITEMS SECTION ─────────────────────────────────────── */}
       {section === 'items' && (
         <>
+          {TASK_CYCLE_ON && <MaintenanceHowItWorks />}
           <AskCompliance items={items} sourcesByKey={sourcesByKey} />
           {/* Setup questions and "what to do next" fold into one line until tapped */}
           {(() => {
             const nOpenQ = groupOpenQuestions(items).length;
             const nNext = items.some(i => 'applies' in i) ? nextSteps(items).total : 0;
             if (nOpenQ === 0 && nNext === 0) return null;
-            const label = nOpenQ > 0 ? `${nOpenQ} question${nOpenQ !== 1 ? 's' : ''} to answer` : `What to do next (${nNext})`;
+            const label = nNext > 0 ? `What to do next (${nNext})` : 'Show by priority';
             return (
-              <button type="button" className="btn" data-testid="setup-toggle" aria-expanded={setupOpen} onClick={() => setSetupOpen(o => !o)} style={{ fontSize: 14, marginBottom: 12 }}>
-                ❓ {label} {setupOpen ? '▲' : '▼'}
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {nOpenQ > 0 && (
+                  <button type="button" className="btn" data-testid="questions-link" onClick={() => onNavigate && onNavigate('our_marae')} style={{ fontSize: 14 }}>
+                    ❓ {nOpenQ} question{nOpenQ !== 1 ? 's' : ''} about your marae to answer on Our Marae →
+                  </button>
+                )}
+                <button type="button" className="btn" data-testid="setup-toggle" aria-expanded={setupOpen} onClick={() => setSetupOpen(o => !o)} style={{ fontSize: 14 }}>
+                  {label} {setupOpen ? '▲' : '▼'}
+                </button>
+              </div>
             );
           })()}
           {setupOpen && <>
           {/* Stage tabs: only shown when items have been staged */}
-          {(() => {
-            const groups = groupOpenQuestions(items);
-            if (groups.length === 0) return null;
-            return (
-              <div data-testid="question-panel" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 14 }}>
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>Questions for your marae ({groups.length})</div>
-                <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }}>One answer covers every item that depends on it. If you do not know yet, leave it. The report will say it is not yet answered.</div>
-                {groups.map(g => (
-                  <div key={g.question} data-testid="question-group" style={{ borderTop: '1px solid var(--border)', padding: '10px 0' }}>
-                    <div style={{ fontSize: 15, fontWeight: 700 }}>{g.plainQuestion || g.question}</div>
-                    {g.why && <div style={{ fontSize: 13, margin: '2px 0' }}><strong>Why we ask:</strong> {g.why}</div>}
-                    <div style={{ fontSize: 12, color: 'var(--text2)', margin: '2px 0 4px' }}>Covers {g.items.length} item{g.items.length !== 1 ? 's' : ''}: {g.items.slice(0, 3).map(i => i.name).join('; ')}{g.items.length > 3 ? '; and more' : ''}</div>
-                    {g.help && <div style={{ fontSize: 12, lineHeight: 1.5, marginBottom: 6 }}><strong>How to find out:</strong> {g.help}</div>}
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <button type="button" className="btn btn-primary" data-testid="group-yes" disabled={qaSaving} onClick={() => handleGroupYes(g)}>{g.yesLabel}</button>
-                      <button type="button" className="btn" data-testid="group-no" disabled={qaSaving} onClick={() => { setQaNoFor(g.question); setQaReason(g.noReason || ''); }}>{g.noLabel}</button>
-                    </div>
-                    {qaNoFor === g.question && (
-                      <div style={{ marginTop: 8 }}>
-                        <input
-                          data-testid="group-no-reason"
-                          value={qaReason}
-                          onChange={e => setQaReason(e.target.value)}
-                          placeholder="Reason, in a few words (for the next trustee)"
-                          style={{ width: '100%', maxWidth: 420, padding: '6px 8px', fontSize: 13 }}
-                        />{' '}
-                        <button type="button" className="btn btn-primary" data-testid="group-no-save" disabled={qaSaving || qaReason.trim().length < 5} onClick={() => handleGroupNo(g)}>Save</button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            );
-          })()}
 
           {(() => {
             if (!items.some(i => 'applies' in i)) return null;
@@ -1504,7 +1538,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             </div>
           )}
 
-          {/* Never Assessed — collapsed by default, same pattern as Resolved Incident Archive */}
+          {/* Not yet assessed — collapsed by default, same pattern as Resolved Incident Archive */}
           {neverAssessedItems.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <button
@@ -1519,7 +1553,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 }}
               >
                 <span>{(showNeverAssessed || searchingItems) ? '▲' : '▼'}</span>
-                <span>📋 Never Assessed — {neverAssessedItems.length} item{neverAssessedItems.length !== 1 ? 's' : ''}</span>
+                <span>📋 Not yet assessed — {neverAssessedItems.length} item{neverAssessedItems.length !== 1 ? 's' : ''}</span>
               </button>
               {(showNeverAssessed || searchingItems) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>

@@ -40,7 +40,7 @@ const ITEM_META = {
   maraeDetails:     { label: 'Marae details set',                navTo: 'settings' },
   trusteeInvited:   { label: 'Trustee invited',                  navTo: 'settings' },
   firstAsset:       { label: 'First asset added',                navTo: 'assets' },
-  complianceItem:   { label: 'Compliance item tracked',          navTo: 'compliance' },
+  complianceItem:   { label: (process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance') + ' item tracked', navTo: 'compliance' },
   emergencyPlan:    { label: 'Emergency Preparedness started',   navTo: 'emergency_plan' },
   documentUploaded: { label: 'Document uploaded',                navTo: 'documents' },
   firstHui:         { label: 'First hui recorded',               navTo: 'minutes' },

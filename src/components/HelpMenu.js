@@ -655,7 +655,7 @@ const HELP_TOPICS = {
         { q: 'What does the Governance Report show?', a: [
           { text: 'A full picture, not just the exceptions Board View highlights on screen:' },
           { items: [
-            'Compliance — every item with its status, plus the same Overdue/Due Soon/Never Assessed/Compliant tile counts shown on Board View',
+            'Compliance — every item with its status, plus the same Overdue/Due Soon/Not Yet Assessed/Compliant tile counts shown on Board View',
             'Risk Register — every risk with its rating and status, not just High-rated ones',
             'Assets — your physical asset register (name, category, location, condition, value)',
           ]},

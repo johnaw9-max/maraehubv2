@@ -227,11 +227,11 @@ test.each([
   expect(row.textContent).toMatch(wordBoundaryRegex);
 });
 
-test('a not_set item is bucketed under Never Assessed and shows its chip word once expanded', async () => {
+test('a not_set item is bucketed under Not yet assessed and shows its chip word once expanded', async () => {
   const container = await renderTracker({}, [NOT_SET_ITEM]);
   expect(getItemComplianceStatus(NOT_SET_ITEM)).toBe('not_set');
 
-  const neverAssessedBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Never Assessed'));
+  const neverAssessedBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Not yet assessed'));
   expect(neverAssessedBtn).toBeTruthy();
   await act(async () => { Simulate.click(neverAssessedBtn); });
 
@@ -307,7 +307,7 @@ describe('not applicable, with a reason', () => {
 
   test('a not-applicable item is out of the never-assessed list and shown, with its reason, in its own section', async () => {
     const c = await renderTracker({}, [EP_MARKER, NEW_ITEM, NA_ITEM]);
-    expect(c.textContent).toContain('Never Assessed — 1 item');
+    expect(c.textContent).toContain('Not yet assessed — 1 item');
     expect(c.textContent).toContain('Not applicable to us — 1 item');
     // the item sits only in the not-applicable section (collapsed by default, so its reason is not yet on screen)
     expect(c.textContent).not.toContain('Employer duty item');
@@ -320,7 +320,7 @@ describe('not applicable, with a reason', () => {
 
   test('marking an item not applicable needs a reason, then saves reason and time without deleting anything', async () => {
     const c = await renderTracker({}, [EP_MARKER, NEW_ITEM]);
-    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Never Assessed'));
+    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Not yet assessed'));
     await act(async () => { Simulate.click(never); });
     await act(async () => { Simulate.click(c.querySelector('[data-testid="mark-not-applicable"]')); });
     // empty reason is refused
@@ -368,7 +368,7 @@ describe('sources on an item', () => {
     return container;
   }
   const open = async (c, name) => {
-    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Never Assessed'));
+    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Not yet assessed'));
     await act(async () => { Simulate.click(never); });
     const row = findRow(c, name);
     const clickable = Array.from(row.querySelectorAll('div')).find(d => d.textContent.includes(name) && d.onclick !== undefined) || row.firstChild;
@@ -480,16 +480,33 @@ describe('calmer top of the page', () => {
     expect(c.textContent).toContain(OVERDUE_ITEM.name);
   });
 
-  test('unanswered questions fold into one line and open when tapped', async () => {
+  test('unanswered questions are not on the schedule: a link points to Our Marae', async () => {
     const Q_ITEM = { ...DOCUMENT_ITEM, id: 'q1', name: 'Charity return filed', framework_class: 'conditional_legal', applies: 'not_answered', applicability_test: 'Does the marae employ anyone?', category: 'other' };
-    const c = await renderTracker({}, [Q_ITEM]);
+    const onNavigate = jest.fn();
+    const c = await renderTracker({ onNavigate }, [Q_ITEM]);
     expect(c.querySelector('[data-testid="question-panel"]')).toBeNull();
-    const toggle = c.querySelector('[data-testid="setup-toggle"]');
-    expect(toggle).not.toBeNull();
-    expect(toggle.textContent).toMatch(/question/);
-    await act(async () => { Simulate.click(toggle); });
+    const link = c.querySelector('[data-testid="questions-link"]');
+    expect(link).not.toBeNull();
+    expect(link.textContent).toMatch(/question/);
+    await act(async () => { Simulate.click(link); });
+    expect(onNavigate).toHaveBeenCalledWith('our_marae');
+    // the item itself is still listed, so nothing legal disappears
+    expect(c.textContent).toContain('Charity return filed');
+  });
+
+  test('on Our Marae the questions show alone and can be answered', async () => {
+    const Q_ITEM = { ...DOCUMENT_ITEM, id: 'q1', name: 'Charity return filed', framework_class: 'conditional_legal', applies: 'not_answered', applicability_test: 'Does the marae employ anyone?', category: 'other' };
+    const c = await renderTracker({ questionsOnly: true }, [Q_ITEM]);
     expect(c.querySelector('[data-testid="question-panel"]')).not.toBeNull();
     expect(c.querySelector('[data-testid="group-yes"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="ask-compliance"]')).toBeNull();
+  });
+
+  test('on Our Marae nothing is shown once every question is answered', async () => {
+    const Q_ITEM = { ...DOCUMENT_ITEM, id: 'q1', name: 'Charity return filed', framework_class: 'conditional_legal', applies: 'yes', applicability_test: 'Does the marae employ anyone?', category: 'other' };
+    const c = await renderTracker({ questionsOnly: true }, [Q_ITEM]);
+    expect(c.querySelector('[data-testid="question-panel"]')).toBeNull();
+    expect(c.textContent).toBe('');
   });
 });
 
