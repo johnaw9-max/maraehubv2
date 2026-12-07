@@ -3,6 +3,19 @@ import React, { useState } from 'react';
 // Help for features that are switched on per marae only appears where the feature is on.
 const EVENTS_HELP_ON = process.env.REACT_APP_CALENDAR_EVENTS === 'on';
 const REPEAT_HELP_ON = process.env.REACT_APP_REPEAT_MEETINGS === 'on';
+const SCHEDULE_NO_DONE_HELP = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
+const TASK_CYCLE_HELP = process.env.REACT_APP_TASK_CYCLE === 'on';
+const TASK_PROOF_HELP = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
+const KEY_AUDIT_HELP = process.env.REACT_APP_KEY_AUDIT === 'on';
+const NON_ASSETS_HELP = process.env.REACT_APP_NON_ASSETS === 'on';
+const BOARD_NEXT_DUE_HELP = process.env.REACT_APP_BOARD_COMPLIANCE_NEXT_DUE === 'on';
+const SCREEN_LABEL_HELP = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+const GOALS_BY_YEAR_HELP = process.env.REACT_APP_GOALS_BY_YEAR === 'on';
+const BOARD_EXPORT_HELP = process.env.REACT_APP_BOARD_REPORT_EXPORT === 'on';
+const MINUTES_READER_HELP = process.env.REACT_APP_MINUTES_READER === 'on';
+const GRANT_CHECKLIST_HELP = process.env.REACT_APP_GRANT_CHECKLIST === 'on';
+// The Compliance screen can have another name on a marae (for example Maintenance Schedule).
+const MAINTENANCE_HELP_ON = SCHEDULE_NO_DONE_HELP || TASK_CYCLE_HELP || TASK_PROOF_HELP || KEY_AUDIT_HELP || NON_ASSETS_HELP || BOARD_NEXT_DUE_HELP || SCREEN_LABEL_HELP !== 'Compliance';
 
 const HELP_TOPICS = {
   trustee: [
@@ -193,7 +206,7 @@ const HELP_TOPICS = {
         { q: 'What is the Incident Archive?', a: 'Once you have more than 50 resolved incidents, older ones are automatically moved to a collapsible archive below the incident list. Active (unresolved) incidents and the 50 most recent resolved incidents are always shown in the main view. Click "📦 Resolved Incident Archive" to expand and view older records — you can still open any archived incident to view its full details.' },
         { q: 'Does it connect to the Board View?', a: 'Yes. Overdue and due-soon compliance items automatically appear as red alerts in the Board View Smart Insights panel. Trustees see a summary at the start of every meeting without needing to open the Compliance tab separately.' },
         { q: 'What is the "Create Risk" suggestion I sometimes see on an overdue item?', a: 'If an Emergency Preparedness item is overdue, MaraeHub may show a prompt suggesting you log it as a risk in the Risk Register, so the same information does not need entering twice. Click "Create Risk" to open the Risk Register with a new risk already started from that item, or "Not now" to dismiss it. Once dismissed, it will not reappear on that item for at least 7 days, and it will not reappear at all once a risk has actually been created from it.' },
-        { q: 'What is "Link to Asset Service Reminder"?', a: 'If a compliance item is really the same real-world obligation as one of your asset service reminders — for example, an annual fire extinguisher service tracked as both an Asset reminder and a Compliance item — you can link them together instead of tracking the same task twice. Once linked, marking either one done (Mark Done here, or Mark as Serviced on the Assets tab) automatically updates the other, each using its own renewal schedule.' },
+        { q: 'What is "Link to Asset Service Reminder"?', a: SCHEDULE_NO_DONE_HELP ? 'If a compliance item is really the same real-world obligation as one of your asset service reminders — for example, an annual fire extinguisher service tracked as both an Asset reminder and a Compliance item — you can link them together instead of tracking the same task twice. Once linked, marking the service done on the Assets tab (Mark as Serviced) automatically updates the other, each using its own renewal schedule.' : 'If a compliance item is really the same real-world obligation as one of your asset service reminders — for example, an annual fire extinguisher service tracked as both an Asset reminder and a Compliance item — you can link them together instead of tracking the same task twice. Once linked, marking either one done (Mark Done here, or Mark as Serviced on the Assets tab) automatically updates the other, each using its own renewal schedule.' },
         { q: 'What is "Link to Existing Document"?', a: 'Instead of uploading a fresh copy of a supporting document every time, you can link a compliance item to a document already saved in your Document Library — useful when one document (like a full Emergency Preparedness Plan) is genuinely evidence for more than one compliance item. This is separate from the regular "Document" upload field above it — you can use either, or both, depending on whether the evidence already exists in your Document Library.' },
         { q: 'What is "Link to Existing Expense"?', a: 'If a compliance renewal has a real cost behind it — a fire extinguisher servicing invoice, a BWOF inspection fee — you can link the compliance item to the actual expense already recorded in Finance, instead of the two living as separate, disconnected records. Once linked, the item shows a "💰 Cost" badge with the real amount, and the expense itself shows a matching "🆘 Linked" badge back to the compliance item in Finance — so either screen tells you the full picture, not just half of it.' },
         { q: 'What is the "Questions for your marae" box?', a: [
@@ -206,7 +219,7 @@ const HELP_TOPICS = {
           { text: 'Your answers are the marae\'s own assessment. They are not legal advice.' },
         ] },
         { q: 'What does "Yes, this applies to us" do?', a: 'Some items show a short question with a "Yes, this applies to us" link. Clicking it records that the item applies to your marae, so it joins your to-do list. You can answer from the item or from the "Questions for your marae" box.' },
-        { q: 'What is "What to do next"?', a: 'Once you have answered the questions, a "What to do next" box lists the first items that apply to your marae and have not been checked yet. Open one, do the check, then click ✓ Done and add evidence.' },
+        { q: 'What is "What to do next"?', a: SCHEDULE_NO_DONE_HELP ? 'Once you have answered the questions, a "What to do next" box lists the first items that apply to your marae and have not been checked yet. Open one and do the check. Then complete its task on the Task Board and add proof.' : 'Once you have answered the questions, a "What to do next" box lists the first items that apply to your marae and have not been checked yet. Open one, do the check, then click ✓ Done and add evidence.' },
         { q: 'How do I mark an item as not applicable?', a: [
           { text: 'Click "Mark as not applicable to us…" on the item. Write a few words on why not, then Save.' },
           { items: [
@@ -218,6 +231,50 @@ const HELP_TOPICS = {
         { q: 'Who can access the Compliance Tracker?', a: 'Trustees only. The community role cannot access this module. This is intentional — marae are PCBUs under the Health and Safety at Work Act 2015 and trustees have personal legal liability for compliance. The tracker protects trustees by keeping a digital record of all obligations and actions taken.' },
       ]
     },
+    ...(MAINTENANCE_HELP_ON ? [{
+      category: 'Maintenance Schedule: how it works',
+      icon: '🔧',
+      items: [
+        ...(SCREEN_LABEL_HELP !== 'Compliance' ? [
+          { q: 'Why is the Compliance screen called ' + SCREEN_LABEL_HELP + '?', a: 'On this marae the Compliance screen is called “' + SCREEN_LABEL_HELP + '”. Anywhere help says Compliance, it means that screen.' },
+        ] : []),
+        ...(SCHEDULE_NO_DONE_HELP ? [
+          { q: 'Where did the ✓ Done button go?', a: [
+            { text: 'Work is finished on the Task Board, not on the schedule itself, so there is one place to do it.' },
+            { text: TASK_CYCLE_HELP
+              ? 'When an item is coming due or overdue, a task for it appears on the Task Board. Complete that task there. MaraeHub records it in the item’s History, sets Last done to today and, if the item repeats, moves Next due forward by its repeat interval.'
+              : 'When an item is coming due or overdue, a task for it appears on the Task Board. Complete that task there.' },
+            { text: 'To record work that was done earlier, open the item’s History and add a past record.' },
+          ] },
+        ] : []),
+        ...(TASK_PROOF_HELP ? [
+          { q: 'What is “Add proof?”', a: 'After you complete a compliance or maintenance task on the Task Board, a box asks “Done. Add proof?”. A photo, contractor report or certificate is kept with that record, so it is easy to find later. You can press Skip and add proof later from the item’s History.' },
+        ] : []),
+        ...(KEY_AUDIT_HELP ? [
+          { q: 'What is the quarterly audit?', a: [
+            { text: 'A quick check that the important things are being done on time and have proof.' },
+            { header: 'How to use it:', items: [
+              'Edit an item and tick “Key item” for the important things, for example the building warrant of fitness, fire extinguishers, alarms and evacuation routes.',
+              'Click “✔ Quarterly audit” at the top of the schedule.',
+              'The list shows each Key item with its Last done, Next due and whether it has proof. Anything overdue, with no date, or with no proof on file is at the top.',
+              'Choose All good or Issues found, add a note if you like, and press “Record audit”. It keeps who checked, the result and the note.',
+            ]},
+          ] },
+        ] : []),
+        ...(NON_ASSETS_HELP ? [
+          { q: 'What are Assets and Services?', a: [
+            { text: 'The Assets page is called “Assets and Services”. Checks and services that are not a physical asset go under the Services tab.' },
+            { text: 'Each asset row shows Last serviced and Next due, and an “Add proof” button that opens that asset’s Documents tab.' },
+          ] },
+        ] : []),
+        ...(TASK_CYCLE_HELP ? [
+          { q: 'Why can’t I type the service dates on an asset?', a: 'If an asset’s service is linked to a schedule item, Last serviced and Next due are set from that item and shown on the asset. To change them, change the schedule item or complete its task. Dates can be typed on the asset only when it has no linked schedule item.' },
+        ] : []),
+        ...(BOARD_NEXT_DUE_HELP ? [
+          { q: 'What is “Coming up” on the Board View?', a: 'It lists the next three schedule items that fall due, with the due date and when each was last done (or “nothing recorded yet”). “See what was done and when” opens the history.' },
+        ] : []),
+      ]
+    }] : []),
     {
       category: 'Contacts',
       icon: '👥',
@@ -449,7 +506,7 @@ const HELP_TOPICS = {
           ]},
           { text: 'These reflect standard Civil Defence guidance for marae welfare centres.' },
         ] },
-        { q: 'How do I mark an item as done?', a: 'Open the Compliance tab, find the Emergency Preparedness item, and click the "✓ Done" button on the right. If the item has a renewal schedule (e.g. every 3 or 6 months), MaraeHub will automatically set the next due date forward by that interval. The item moves from Overdue or Due Soon to Compliant immediately.' },
+        { q: 'How do I mark an item as done?', a: (SCHEDULE_NO_DONE_HELP && TASK_CYCLE_HELP) ? "This marae does not use the ✓ Done button. When the item is coming due or overdue, a task for it appears on the Task Board. Complete that task there. MaraeHub records it in the item’s History, sets Last done to today and, if the item repeats (for example every 3 or 6 months), moves the next due date forward by that interval." : 'Open the Compliance tab, find the Emergency Preparedness item, and click the "✓ Done" button on the right. If the item has a renewal schedule (e.g. every 3 or 6 months), MaraeHub will automatically set the next due date forward by that interval. The item moves from Overdue or Due Soon to Compliant immediately.' },
         { q: 'Does it create a task automatically?', a: 'Yes. If an Emergency Preparedness item is overdue, MaraeHub automatically creates a High-priority task in the Task Board — prefixed with "OVERDUE:" — so it appears alongside all other open work for your committee. When a trustee marks the compliance item as done from the Compliance tab, or completes the task from the Task Board, both records are updated automatically.' },
         { q: 'How often should each item be reviewed?', a: [
           { header: 'Renewal periods vary by item:', items: [
@@ -936,6 +993,12 @@ const HELP_TOPICS = {
           ]},
           { text: 'This means trustees do not need to manually update every goal — MaraeHub does it for them.' },
         ] },
+        ...(GOALS_BY_YEAR_HELP ? [
+          { q: 'How do I see my goals by year?', a: 'On the Goals page, click “📆 By year”. Goals are grouped under the year of their target date, earliest year first, and goals with no target date go last under “No date yet”. It only changes how the list is shown. Click it again to go back.' },
+        ] : []),
+        ...(BOARD_EXPORT_HELP ? [
+          { q: 'Can I print or copy the Board Report?', a: 'Yes. Open the “📊 Board Report” view, then click “🖨️ Download PDF” (it opens a print page so you can save it as a PDF) or “📋 Copy to paste” to copy plain text for an email or minutes. It lists each goal with its status, progress, target date and responsible person, built only from the goals already on the screen. If the print page does not open, allow pop-ups for this site.' },
+        ] : []),
         { q: 'Who can see Goals & Reporting?', a: 'Trustees only. The community role cannot access this module. Goals & Reporting exists to keep the committee accountable and give every trustee visibility of progress — without anyone needing to manually chase updates.' },
       ]
     },
@@ -959,6 +1022,14 @@ const HELP_TOPICS = {
           { text: 'It never invents facts. Anywhere it does not have real recorded information — a budget breakdown, your charity or IRD registration number, bank details, a track record — it inserts a bracketed placeholder such as [INSERT: charity registration number] instead of writing something that merely sounds plausible. It also never claims your marae is legally compliant, or that it can or cannot afford the project — those are judgement calls for trustees, not the AI.' },
           { text: 'This is always a first draft, never a finished application. Every draft ends with a reminder that a trustee must check every fact and fill in every placeholder before it is used anywhere. Nothing is saved automatically — copy it out and edit it yourself.' },
         ] },
+        ...(GRANT_CHECKLIST_HELP ? [
+          { q: 'What is the Application checklist?', a: [
+            { text: 'In the Grants tracker, each grant has an Application checklist of the things funders usually ask to see, for example legal entity details, trustees, finances, quotes and insurance. Tick a row when you have it.' },
+            { text: 'Each tick saves by itself. You will see “Saved ✓” when it has.' },
+            { text: 'Lines that start “In MaraeHub:” show what your marae already holds in Documents, Compliance and Assets. They are facts only and never tick a row for you. If you hold something on paper or elsewhere, you can still tick the row.' },
+            { text: 'Each row has a “Based on” line saying where it comes from. The checklist helps you get ready. It is not a promise that a funder will accept an application, so always check the funder’s own page.' },
+          ] },
+        ] : []),
       ]
     },
     {
@@ -1224,6 +1295,16 @@ const HELP_TOPICS = {
           ]},
           { text: 'Actions show as Open until marked complete — click "Edit" on any action to update its status.' },
         ] },
+        ...(MINUTES_READER_HELP ? [
+          { q: 'What is “Drop in minutes”?', a: [
+            { text: 'On the Minutes screen, click “📥 Drop in minutes”, then drop in the minutes file or paste the minutes. MaraeHub reads the top of them to fill in the title, date and who was there. You check it, then it can suggest jobs, risks and decisions. Nothing is saved until you press Add Meeting.' },
+            { text: 'Not for financial documents. The top of the minutes is sent to Anthropic’s Claude service to read the details, and only when you drop in a file or press the button.' },
+          ] },
+          { q: 'What does “Find risks, jobs and more in these minutes” do?', a: [
+            { text: 'Open a meeting that has minutes, click Open on “🔎 Find risks, jobs and more in these minutes”, then press “🔎 Read these minutes”. The AI suggests. You tick what to keep. Nothing is saved until you press Save.' },
+            { text: 'This sends the minutes text of that hui to Anthropic’s Claude service, and only when you press the button. Trustees who cannot save can still read the suggestions; only an administrator or the Secretary can save them.' },
+          ] },
+        ] : []),
       ]
     },
     {
