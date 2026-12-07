@@ -118,5 +118,8 @@ test('funding links point at the official pages', () => {
   expect(hrefs).toEqual([
     'https://www.tupu.nz/en/kokiri/search-for-funding-opportunities/',
     'https://www.communitymatters.govt.nz/important-dia-funding-dates',
+    'https://generosity.org.nz/',
   ]);
+  expect(container.textContent).toContain('some public libraries give members free access');
+  expect(container.textContent).not.toContain('many public libraries');
 });

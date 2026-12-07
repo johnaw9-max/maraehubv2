@@ -5,12 +5,13 @@
 // full on 7 Dec 2026 and is recorded in the Marae Governance and Compliance Framework, Appendix C.2, key FUNDLCF.
 import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { SOURCES, CLAIMS, basisText } from './grantClaims';
 
 export const GRANT_CHECKLIST = process.env.REACT_APP_GRANT_CHECKLIST === 'on';
 
-const LOTTERY_URL = 'https://www.communitymatters.govt.nz/lottery-fund/lottery-facilities';
+const LOTTERY_URL = SOURCES.FUNDLCF.url;
 // The date the Lottery page was read. Change it only after re-reading the page in full (and updating Framework key FUNDLCF).
-export const HELP_READ_ON = '2026-12-07';
+export const HELP_READ_ON = SOURCES.FUNDLCF.readOn;
 export const HELP_STALE_AFTER_DAYS = 90;
 const QUOTE_MAX_MONTHS = 4;
 const DEADLINE_WARN_DAYS = 30;
@@ -81,14 +82,17 @@ export function FundingLinks() {
       </div>
       <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
         <li>
-          <a href="https://www.tupu.nz/en/kokiri/search-for-funding-opportunities/" target="_blank" rel="noopener noreferrer" style={linkStyle}>Tupu.nz fund finder (Te Puni Kōkiri)</a>
+          <a href={SOURCES[CLAIMS.tupuLink].url} target="_blank" rel="noopener noreferrer" style={linkStyle}>Tupu.nz fund finder (Te Puni Kōkiri)</a>
           {' '}— search funds by region and type.
         </li>
         <li>
-          <a href="https://www.communitymatters.govt.nz/important-dia-funding-dates" target="_blank" rel="noopener noreferrer" style={linkStyle}>Community Matters funding dates (Department of Internal Affairs)</a>
+          <a href={SOURCES[CLAIMS.datesLink].url} target="_blank" rel="noopener noreferrer" style={linkStyle}>Community Matters funding dates (Department of Internal Affairs)</a>
           {' '}— opening and closing dates for Lottery, Crown and trust funds.
         </li>
-        <li>givUS (Generosity New Zealand) — a funding database available through many public libraries; ask your library.</li>
+        <li>
+          <a href={SOURCES[CLAIMS.givus].url} target="_blank" rel="noopener noreferrer" style={linkStyle}>givUS (Generosity New Zealand)</a>
+          {' '}— a funding database for community groups. It is a subscription service; some public libraries give members free access, so ask your library.
+        </li>
         <li>Your council and your iwi — many marae funds are local, so check their websites too.</li>
       </ul>
     </div>
@@ -179,10 +183,12 @@ export function GrantChecklist({ grant, onSaved, today }) {
                       {tooOld
                         ? `This quote will be more than ${QUOTE_MAX_MONTHS} months old on ${fmtDate(quoteRef)}. The Lottery fund asks for quotes no more than ${QUOTE_MAX_MONTHS} months old when you apply, so get a new one.`
                         : `This quote is within ${QUOTE_MAX_MONTHS} months on ${fmtDate(quoteRef)}.`}
+                      {' '}<a href={SOURCES[CLAIMS.quoteAge].url} target="_blank" rel="noopener noreferrer" style={linkStyle}>Source</a> (page read {fmtDate(SOURCES[CLAIMS.quoteAge].readOn)}).
                     </div>
                   )}
                 </div>
               )}
+              <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2 }}>{basisText(r.id)}</div>
               {r.help && (
                 <div style={{ marginTop: 2 }}>
                   <button
