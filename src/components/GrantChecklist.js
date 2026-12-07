@@ -14,6 +14,8 @@ const LOTTERY_URL = SOURCES.FUNDLCF.url;
 // The date the Lottery page was read. Change it only after re-reading the page in full (and updating Framework key FUNDLCF).
 export const HELP_READ_ON = SOURCES.FUNDLCF.readOn;
 export const HELP_STALE_AFTER_DAYS = 90;
+// Name of the recurring-items screen in this app (Compliance, or e.g. Maintenance Schedule).
+const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
 const QUOTE_MAX_MONTHS = 4;
 const DEADLINE_WARN_DAYS = 30;
 const CLOSED_STATUSES = ['submitted', 'approved', 'declined', 'reporting'];
@@ -30,8 +32,8 @@ export const CHECKLIST_ROWS = [
     help: 'The Lottery fund asks for two quotes for each major cost item (a quantity surveyor’s report or two quotes for each major item over $250,000). Quotes must be no more than 4 months old when you apply, clearly describe what is provided, match the project scope, and be obtained through a fair process. Declare any conflict of interest.' },
   { id: 'insurance', label: 'Insurance cover' },
   { id: 'consents', label: 'Building or resource consents, where required' },
-  { id: 'maintenance', label: 'Maintenance plan (your Maintenance Schedule)' },
-  { id: 'compliance', label: 'Compliance evidence for the buildings (your Compliance tab)' },
+  { id: 'maintenance', label: 'Maintenance plan (service dates on your assets)' },
+  { id: 'compliance', label: `Compliance evidence for the buildings (your ${COMPLIANCE_LABEL} screen)` },
   { id: 'need', label: 'Evidence of need and use: condition report, who uses it, what for, how often',
     help: 'The Lottery fund asks applicants to show who will use the facility, the types of activities it will support and how often it is expected to be used.' },
   { id: 'partner', label: 'Partnership funding evidence, if asking for $100,000 or more',
@@ -104,6 +106,7 @@ export function GrantChecklist({ grant, onSaved, today, held }) {
   const todayIso = today || localIso(new Date());
   const [ticks, setTicks] = useState(grant.checklist || {});
   const [error, setError] = useState('');
+  const [saveState, setSaveState] = useState('idle');
   const [open, setOpen] = useState(null);
   const [hints, setHints] = useState(held || {});
   // Read what the marae already holds. Facts only; failure to read just means no hint.
@@ -112,7 +115,7 @@ export function GrantChecklist({ grant, onSaved, today, held }) {
     let live = true;
     const pick = async (table, cols) => { try { const r = await supabase.from(table).select(cols); return r.error ? null : (r.data || null); } catch (e) { return null; } };
     Promise.all([pick('documents', 'title, category, deleted_at'), pick('compliance_items', '*'), pick('assets', 'next_service')])
-      .then(([documents, compliance, assets]) => { if (live) setHints(heldHints({ documents, compliance, assets })); });
+      .then(([documents, compliance, assets]) => { if (live) setHints(heldHints({ documents, compliance, assets }, COMPLIANCE_LABEL)); });
     return () => { live = false; };
   }, [held]);
   const done = CHECKLIST_ROWS.filter(r => readTick(ticks, r.id).on).length;
@@ -128,8 +131,10 @@ export function GrantChecklist({ grant, onSaved, today, held }) {
     const next = { ...ticks, [id]: { ...readTick(ticks, id), ...patch } };
     setTicks(next);
     setError('');
+    setSaveState('saving');
     const { error: err } = await supabase.from('grants').update({ checklist: next }).eq('id', grant.id);
-    if (err) { setTicks(before); setError('Could not save that change. Please try again.'); return; }
+    if (err) { setTicks(before); setSaveState('idle'); setError('Could not save that change. Please try again.'); return; }
+    setSaveState('saved');
     if (onSaved) onSaved(grant.id, next);
   }
 
@@ -142,7 +147,13 @@ export function GrantChecklist({ grant, onSaved, today, held }) {
     <div style={{ marginBottom: 12 }} data-testid="grant-checklist">
       <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>
         Application checklist — {done} of {total} ready
+        <span role="status" style={{ fontWeight: 400, fontSize: 11, marginLeft: 8, color: 'var(--text3)' }}>
+          {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved ✓' : ''}
+        </span>
       </div>
+      {saveState === 'idle' && !error && (
+        <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 4 }}>Each tick saves by itself. You will see “Saved” when it has.</div>
+      )}
       <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 8 }}>
         Funders usually ask for these. Always check the funder’s own page — what they ask for changes. Ticking every row does not mean you are eligible or will be funded.
       </div>

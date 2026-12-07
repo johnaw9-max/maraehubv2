@@ -129,3 +129,15 @@ test('shows what the marae already holds without ticking the row', () => {
   expect(container.textContent).toContain('In MaraeHub: 2 Governance documents. Check they are current.');
   expect(container.textContent).toContain('0 of 13 ready');
 });
+
+test('says Saved after a tick saves, and does not when the save fails', async () => {
+  act(() => root.render(<GrantChecklist grant={{ id: 'g1', checklist: {} }} today="2026-12-07" held={{}} />));
+  expect(container.textContent).toContain('Each tick saves by itself');
+  expect(container.textContent).not.toContain('Saved ✓');
+  await act(async () => { container.querySelector('input[type=checkbox]').click(); });
+  expect(container.textContent).toContain('Saved ✓');
+  mockError = { message: 'nope' };
+  await act(async () => { container.querySelectorAll('input[type=checkbox]')[1].click(); });
+  expect(container.textContent).toContain('Could not save that change');
+  expect(container.textContent).not.toContain('Saved ✓');
+});
