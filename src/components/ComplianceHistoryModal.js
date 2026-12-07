@@ -3,6 +3,9 @@ import { supabase } from '../lib/supabase';
 import FormError from './FormError';
 import { sortCompletions, formatDay, sourceLabel, buildEvidenceHtml, itemUpdatesForDone } from '../lib/complianceEvidence';
 
+// Hide the Done wording on marae that complete work on the Task Board. REACT_APP_SCHEDULE_NO_DONE=on.
+const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
+
 // History of when a compliance item was actually done, with proof.
 // Append-only for trustees: add a record, view, print. (Admins can remove a mistaken one.)
 export default function ComplianceHistoryModal({ item, maraeName, isAdmin, currentUserName, onClose, onUpload, onOpenProof, onChanged }) {
@@ -126,7 +129,7 @@ export default function ComplianceHistoryModal({ item, maraeName, isAdmin, curre
         {loading ? (
           <p style={{ color: 'var(--text3)' }}>Loading…</p>
         ) : rows.length === 0 ? (
-          <p style={{ color: 'var(--text3)' }}>Nothing recorded yet. Tap “✓ Done” on the item when it is next done, or add a past record above.</p>
+          <p style={{ color: 'var(--text3)' }}>{SCHEDULE_NO_DONE ? 'Nothing recorded yet. When the task for this item is completed on the Task Board it will appear here, or add a past record above.' : 'Nothing recorded yet. Tap “✓ Done” on the item when it is next done, or add a past record above.'}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {rows.map(r => (

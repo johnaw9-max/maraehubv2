@@ -856,7 +856,7 @@ const HELP_TOPICS = {
           { items: [
             'LIM report reviewed for known flood-hazard information (24-monthly)',
           ]},
-          { text: 'Go to Compliance and filter by the Emergency Preparedness category to see its current status and mark it done once you\'ve requested and reviewed your marae\'s current LIM report.' },
+          { text: SCHEDULE_NO_DONE_HELP ? 'Go to Compliance and filter by the Emergency Preparedness category to see its current status. When it is coming due, complete its task on the Task Board once you\'ve requested and reviewed your marae\'s current LIM report.' : 'Go to Compliance and filter by the Emergency Preparedness category to see its current status and mark it done once you\'ve requested and reviewed your marae\'s current LIM report.' },
         ] },
         { q: 'Will trustees actually be reminded when this is due?', a: 'Yes — this is an ordinary compliance item, so it uses the exact same email reminder mechanism as everything else in Compliance. Once it has a real due date set, MaraeHub emails the responsible trustee automatically starting 30 days before it\'s due (see Email Notifications).' },
         { q: 'What does the Emergency Plan show for Flood?', a: 'Go to Assets & Compliance → Emergency Plan → Hazards, and open "Flood". It has real Likely Impact and What To Do content, based on Get Ready / National Emergency Management Agency guidance — including the real before/during/after guidance: check your marae\'s real flood risk via your local council\'s flood viewer (https://www.naturalhazardsportal.govt.nz links to every regional council\'s own hazard maps) and know your evacuation route to higher ground before anything happens, head for higher ground immediately and never walk, swim or drive through floodwater during an event, and only return once Civil Defence confirms it\'s safe afterwards.' },
@@ -885,7 +885,7 @@ const HELP_TOPICS = {
           { items: [
             'Building Warrant of Fitness — annual renewal, only if your building has a compliance schedule (12-monthly)',
           ]},
-          { text: 'Go to Compliance and filter by the 🏛️ Building category to see its current status and mark it done once you have confirmed your real position with your council.' },
+          { text: SCHEDULE_NO_DONE_HELP ? 'Go to Compliance and filter by the 🏛️ Building category to see its current status. When it is coming due, complete its task on the Task Board once you have confirmed your real position with your council.' : 'Go to Compliance and filter by the 🏛️ Building category to see its current status and mark it done once you have confirmed your real position with your council.' },
         ] },
         { q: 'Why does it say "only if your building has a compliance schedule"?', a: [
           { text: 'Because that is what the law actually says, and stating it as an unconditional annual obligation for every marae would be wrong. Under the Building Act 2004 (sections 100–108), a council only issues a compliance schedule — and therefore only requires an annual BWOF — for a building that contains one or more "specified systems": things like a sprinkler system, a fire alarm, emergency lighting, a lift, or mechanical ventilation.' },
