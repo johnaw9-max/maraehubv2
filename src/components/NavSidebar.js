@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { getGettingStartedStatus } from '../lib/gettingStarted';
 
 // 14yhc7kp9th Step 2: vertical left-column nav, trustee dashboard only.
@@ -20,6 +21,7 @@ export default function NavSidebar({ profile, activeTab, setActiveTab, groups, i
   // wide screen none of this is visible (see the max-width rule in index.css),
   // so a laptop looks and works exactly as before.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [gsOpen, toggleGs] = usePersistedOpen('getting_started', true);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -110,12 +112,16 @@ export default function NavSidebar({ profile, activeTab, setActiveTab, groups, i
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: '#fff' }}>Getting Started</span>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{gsStatus.completed} of {gsStatus.total}</span>
+                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
+                  {gsStatus.completed} of {gsStatus.total}
+                  <button type="button" data-testid="gs-toggle" aria-expanded={gsOpen} aria-label={gsOpen ? 'Hide Getting Started list' : 'Show Getting Started list'} onClick={toggleGs}
+                    style={{ marginLeft: 8, background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', fontSize: 11 }}>{gsOpen ? '▲' : '▼'}</button>
+                </span>
               </div>
               <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 8, height: 6, overflow: 'hidden', marginBottom: 10 }}>
                 <div style={{ width: `${(gsStatus.completed / gsStatus.total) * 100}%`, height: '100%', background: 'var(--accent-light)', borderRadius: 8, transition: 'width 0.4s ease' }} />
               </div>
-              <div>
+              {gsOpen && <div>
                 {gsStatus.items.map(item => (
                   <div
                     key={item.key}
@@ -141,7 +147,7 @@ export default function NavSidebar({ profile, activeTab, setActiveTab, groups, i
                     </span>
                   </div>
                 ))}
-              </div>
+              </div>}
             </>
           )}
         </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { buildAskContext, buildAskSources } from '../lib/complianceCheck';
 
 // "Ask" box: a trustee asks a question and gets an answer drawn only from the marae's own
@@ -14,8 +15,7 @@ function niceDate(iso) {
 
 export default function AskCompliance({ items, sourcesByKey }) {
   const [ai, setAi] = useState({ id: null, enabled: false });
-  const [shown, setShown] = useState(() => { try { return localStorage.getItem('mh_ask_box') !== 'hidden'; } catch (e) { return true; } });
-  function setVisible(v) { setShown(v); try { localStorage.setItem('mh_ask_box', v ? 'shown' : 'hidden'); } catch (e) { /* storage unavailable */ } }
+  const [shown, toggleShown] = usePersistedOpen('ask_box', true);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [sources, setSources] = useState([]);
@@ -52,7 +52,7 @@ export default function AskCompliance({ items, sourcesByKey }) {
       <ConsentModal />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 700, fontSize: 15 }}>💬 Ask a question</div>
-        <button type="button" data-testid="ask-toggle" aria-expanded={shown} onClick={() => setVisible(!shown)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--text2)' }}>{shown ? 'Hide ▲' : 'Show ▼'}</button>
+        <button type="button" data-testid="ask-toggle" aria-expanded={shown} onClick={toggleShown} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--text2)' }}>{shown ? 'Hide ▲' : 'Show ▼'}</button>
       </div>
       {shown && (<>
       <div style={{ fontSize: 13, color: 'var(--text2)', margin: '4px 0 6px' }}>

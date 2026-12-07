@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { openStorageFile } from '../lib/storageLinks';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
@@ -32,13 +33,7 @@ const TASK_CYCLE_ON = process.env.REACT_APP_TASK_CYCLE === 'on';
 const TASK_PROOF_ON = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
 
 // Explainer for the schedule. Opened by the ❓ beside the screen name; open the first time, remembers if closed.
-function useHowItWorks() {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem('mh_schedule_howto') !== 'closed'; } catch (e) { return true; } });
-  function toggle() {
-    setOpen(o => { const n = !o; try { localStorage.setItem('mh_schedule_howto', n ? 'open' : 'closed'); } catch (e) { /* storage unavailable */ } return n; });
-  }
-  return [open, toggle];
-}
+function useHowItWorks() { return usePersistedOpen('schedule_howto', true); }
 
 function MaintenanceHowItWorks({ onClose }) {
   return (
