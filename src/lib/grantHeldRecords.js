@@ -18,7 +18,7 @@ export function heldHints({ documents, compliance, assets }, complianceLabel = '
     const g = docsIn(documents, 'Governance').length;
     const f = docsIn(documents, 'Finance').length;
     const l = docsIn(documents, 'Legal').length;
-    const fmtDocs = (n, cat) => n ? `${plural(n, cat + ' document', cat + ' documents')}. Check they are current.` : `No ${cat} documents yet. Add them in Documents.`;
+    const fmtDocs = (n, cat) => n ? `${plural(n, cat + ' document', cat + ' documents')}. Check they are current.` : `Not added to MaraeHub yet. If you have it on paper or elsewhere, you can still tick this row, or add it in Documents.`;
     out.entity = fmtDocs(g, 'Governance');
     out.trustees = fmtDocs(g, 'Governance');
     out.finance = fmtDocs(f, 'Finance');
@@ -37,19 +37,19 @@ export function heldHints({ documents, compliance, assets }, complianceLabel = '
       if (insDocs) parts.push(`${plural(insDocs, 'document', 'documents')} with “insur” in the title`);
       out.insurance = parts.join('; ') + '. Check cover is current.';
     } else {
-      out.insurance = `No insurance item or document found. Add them in ${complianceLabel} or Documents.`;
+      out.insurance = `Not added to MaraeHub yet. If you have it elsewhere, you can still tick this row, or add it in ${complianceLabel} or Documents.`;
     }
     const b = items.filter(c => c.category === 'building');
     const bs = getComplianceStatus(b);
     out.compliance = b.length
       ? `${plural(b.length, 'building item', 'building items')} in ${complianceLabel}: ${bs.overdue.length} overdue, ${bs.neverAssessed.length} not yet assessed.`
-      : `No building items in ${complianceLabel} yet.`;
+      : `Not added to MaraeHub yet. You can add building items in ${complianceLabel}.`;
   }
   if (assets) {
     const n = assets.filter(a => a.next_service).length;
     out.maintenance = n
       ? `${plural(n, 'asset', 'assets')} with a next service date.`
-      : 'No assets with a service date yet. Add them in Assets.';
+      : 'No service dates added to MaraeHub yet. If you keep a maintenance plan elsewhere, you can still tick this row, or add dates in Assets.';
   }
   return out;
 }
