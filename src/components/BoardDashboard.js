@@ -551,7 +551,7 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
     complianceForPanel.length === 0 ? 'No compliance items set up' :
     complianceLevel === 'red' ? `item${panelOverdueCompliance.length !== 1 ? 's' : ''} overdue` :
     complianceLevel === 'amber' ? `item${panelDueSoonCompliance.length !== 1 ? 's' : ''} due within 30 days` :
-    complianceLevel === 'grey' ? `item${panelNeverAssessedCompliance.length !== 1 ? 's' : ''} never assessed` :
+    complianceLevel === 'grey' ? `item${panelNeverAssessedCompliance.length !== 1 ? 's' : ''} not yet assessed` :
     `${complianceForPanel.length} item${complianceForPanel.length !== 1 ? 's' : ''} tracked, all clear`;
 
   // Emergency Preparedness — high-priority check (overdue OR no due_date set)
@@ -728,7 +728,7 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
       max: 25,
       detail: [
         overdueCompliance.length > 0 && `${overdueCompliance.length} overdue`,
-        neverAssessedCompliance.length > 0 && `${neverAssessedCompliance.length} never assessed`,
+        neverAssessedCompliance.length > 0 && `${neverAssessedCompliance.length} not yet assessed`,
       ].filter(Boolean).join(', ') || 'All compliance items up to date',
     });
   }
@@ -1342,7 +1342,7 @@ const overdueActions = d.actions.filter(a => a.due_date && new Date(a.due_date +
       const items = reportCompliance.filter(c => c.category === cat);
       if (items.length === 0) return `- ${categoryLabel(cat)}: 0 items recorded`;
       const status = getComplianceStatus(items);
-      return `- ${categoryLabel(cat)}: ${items.length} item${items.length !== 1 ? 's' : ''} — ${status.overdue.length} overdue, ${status.dueSoon.length} due soon, ${status.neverAssessed.length} never assessed, ${status.compliant.length} compliant`;
+      return `- ${categoryLabel(cat)}: ${items.length} item${items.length !== 1 ? 's' : ''} — ${status.overdue.length} overdue, ${status.dueSoon.length} due soon, ${status.neverAssessed.length} not yet assessed, ${status.compliant.length} compliant`;
     }).join('\n');
 
     // The Check: item statuses come from the database view (plain SQL, not AI). On a
@@ -1553,7 +1553,7 @@ ${financeSection}
     function complianceRowStatus(c) {
       if (c.due_date && new Date(c.due_date + 'T12:00:00') < now) return 'Overdue';
       if (c.due_date && new Date(c.due_date + 'T12:00:00') <= in30) return 'Due Soon';
-      if (!c.due_date && !c.last_checked_date) return 'Never Assessed';
+      if (!c.due_date && !c.last_checked_date) return 'Not Yet Assessed';
       return 'Compliant';
     }
 
@@ -1595,7 +1595,7 @@ ${financeSection}
 <div class="tiles">
   <div class="tile"><div class="n">${complianceStatus.overdue.length}</div><div class="l">Overdue</div></div>
   <div class="tile"><div class="n">${complianceStatus.dueSoon.length}</div><div class="l">Due Soon</div></div>
-  <div class="tile"><div class="n">${complianceStatus.neverAssessed.length}</div><div class="l">Never Assessed</div></div>
+  <div class="tile"><div class="n">${complianceStatus.neverAssessed.length}</div><div class="l">Not Yet Assessed</div></div>
   <div class="tile"><div class="n">${complianceStatus.compliant.length}</div><div class="l">Compliant</div></div>
   <div class="tile"><div class="n">${complianceStatus.compliancePct === null ? '—' : complianceStatus.compliancePct + '%'}</div><div class="l">% Compliant</div></div>
 </div>
@@ -1712,7 +1712,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                 : panelDueSoonCompliance.length > 0
                 ? `${panelDueSoonCompliance.length} due soon`
                 : panelNeverAssessedCompliance.length > 0
-                ? `${panelNeverAssessedCompliance.length} never assessed`
+                ? `${panelNeverAssessedCompliance.length} not yet assessed`
                 : complianceForPanel.length > 0
                 ? `${panelCompliantComplianceArr.length} compliant`
                 : 'No items set up',
@@ -2264,7 +2264,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
               {[
                 { label: 'Overdue',   count: panelOverdueCompliance.length,  dot: '#d9534f', bg: '#faeae7', color: '#a63020' },
                 { label: 'Due Soon',  count: panelDueSoonCompliance.length,  dot: '#c8902a', bg: '#fdf0dc', color: '#7a4f00' },
-                { label: 'Never Assessed', count: panelNeverAssessedCompliance.length, dot: '#7a7268', bg: '#f5f0e8', color: 'var(--text3)' },
+                { label: 'Not Yet Assessed', count: panelNeverAssessedCompliance.length, dot: '#7a7268', bg: '#f5f0e8', color: 'var(--text3)' },
                 { label: 'Compliant', count: panelCompliantComplianceArr.length, dot: '#2e7d52', bg: '#e8f4ef', color: '#1a4a3a' },
                 { label: '% Compliant', count: panelCompliancePct === null ? '—' : `${panelCompliancePct}%`, dot: '#4a6fa5', bg: '#eaf0fa', color: '#1a4a8a' },
               ].map(s => (
@@ -2320,7 +2320,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', background: '#f5f0e8', borderRadius: 7, cursor: 'pointer' }}
                 >
                   <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text3)' }}>
-                    📋 {panelNeverAssessedCompliance.length} item{panelNeverAssessedCompliance.length !== 1 ? 's' : ''} never assessed — click to see
+                    📋 {panelNeverAssessedCompliance.length} item{panelNeverAssessedCompliance.length !== 1 ? 's' : ''} not yet assessed — click to see
                   </span>
                   <span style={{ fontSize: 14, color: 'var(--text3)' }}>▼</span>
                 </div>
@@ -2328,7 +2328,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text3)' }}>
-                      📋 {panelNeverAssessedCompliance.length} item{panelNeverAssessedCompliance.length !== 1 ? 's' : ''} never assessed — no due date, never checked:
+                      📋 {panelNeverAssessedCompliance.length} item{panelNeverAssessedCompliance.length !== 1 ? 's' : ''} not yet assessed — no due date, not checked yet:
                     </span>
                     <span onClick={() => setShowNeverAssessedDetail(false)} style={{ fontSize: 14, color: 'var(--text3)', cursor: 'pointer' }}>▲ Hide</span>
                   </div>

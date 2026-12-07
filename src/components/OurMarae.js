@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import OrgChart from './OrgChart';
 import { summariseMaintenance } from '../lib/maintenanceSummary';
 import { formatDay } from '../lib/complianceEvidence';
+import ComplianceTracker from './ComplianceTracker';
 
 // Maintenance and compliance summary card. Switched on per app with REACT_APP_OUR_MARAE_COMPLIANCE_CARD=on.
 const COMPLIANCE_CARD = process.env.REACT_APP_OUR_MARAE_COMPLIANCE_CARD === 'on';
@@ -151,6 +152,9 @@ export default function OurMarae({ isAdmin, onNavigate }) {
           </p>
         )}
       </div>
+
+      {/* ONE-TIME QUESTIONS ABOUT THE MARAE (which duties apply). Renders nothing once all are answered. */}
+      <ComplianceTracker questionsOnly />
 
       {/* MAINTENANCE AND COMPLIANCE AT A GLANCE */}
       {COMPLIANCE_CARD && complianceItems && complianceItems.length > 0 && (() => {
