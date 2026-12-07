@@ -83,6 +83,13 @@ export function FundingLinks() {
       <div style={{ color: 'var(--text2)', marginBottom: 8 }}>
         Funding changes often, so these are the official places to look. Dates and rules on those pages are theirs, not ours.
       </div>
+      <div style={{ marginBottom: 8 }} data-testid="marae-pathway">
+        <strong>Marae building projects now apply through <a href={SOURCES.FUNDLCF.url} target="_blank" rel="noopener noreferrer" style={linkStyle}>Lottery Funding for Community Facilities</a>.</strong>
+        {' '}There is no separate marae pathway, and Oranga Marae and Mātauranga Māori Marae Ora are closed. Some lists may still show those funds as open, so check each fund’s own page.
+        <div style={{ color: 'var(--text3)', marginTop: 2 }}>
+          Source: Department of Internal Affairs (Community Matters), reply by email to MaraeHub, {fmtDate(SOURCES[CLAIMS.marae].readOn)}.
+        </div>
+      </div>
       <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
         <li>
           <a href={SOURCES[CLAIMS.tupuLink].url} target="_blank" rel="noopener noreferrer" style={linkStyle}>Tupu.nz fund finder (Te Puni Kōkiri)</a>

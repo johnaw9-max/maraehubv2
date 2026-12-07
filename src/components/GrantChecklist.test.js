@@ -116,6 +116,7 @@ test('funding links point at the official pages', () => {
   act(() => root.render(<FundingLinks />));
   const hrefs = Array.from(container.querySelectorAll('a')).map(a => a.getAttribute('href'));
   expect(hrefs).toEqual([
+    'https://www.communitymatters.govt.nz/lottery-fund/lottery-facilities',
     'https://www.tupu.nz/en/kokiri/search-for-funding-opportunities/',
     'https://www.communitymatters.govt.nz/important-dia-funding-dates',
     'https://generosity.org.nz/',
@@ -140,4 +141,12 @@ test('says Saved after a tick saves, and does not when the save fails', async ()
   await act(async () => { container.querySelectorAll('input[type=checkbox]')[1].click(); });
   expect(container.textContent).toContain('Could not save that change');
   expect(container.textContent).not.toContain('Saved ✓');
+});
+
+test('Find funding says marae now apply through Lottery and cites the DIA email', () => {
+  act(() => root.render(<FundingLinks />));
+  const t = container.querySelector('[data-testid="marae-pathway"]').textContent;
+  expect(t).toContain('Marae building projects now apply through Lottery Funding for Community Facilities');
+  expect(t).toContain('no separate marae pathway');
+  expect(t).toContain('7 Dec 2026');
 });
