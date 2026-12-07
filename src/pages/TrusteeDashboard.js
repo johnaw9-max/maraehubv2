@@ -59,7 +59,7 @@ const NAV_GROUPS = [
     ],
   },
   {
-    label: 'Assets & Compliance', icon: '🏛️',
+    label: 'Assets & Safety', icon: '🏛️',
     tabs: [
       { key: 'assets',         label: 'Assets' },
       { key: 'risks',          label: 'Risk Register' },
