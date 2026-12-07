@@ -15,6 +15,7 @@ import SortSelect from './SortSelect';
 import SourceHuiLink from './SourceHuiLink';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { GrantChecklist, FundingLinks, GRANT_CHECKLIST } from './GrantChecklist';
 
 const GRANT_URGENCY_OPTS = { dateField: 'deadline', dueSoonDays: 14, doneStatuses: ['approved', 'declined'] };
 
@@ -363,6 +364,8 @@ export default function GrantsTracker() {
         </div>
       </div>
 
+      {GRANT_CHECKLIST && <FundingLinks />}
+
       {success && <div className="alert alert-success">{success}</div>}
 
       {/* ADD / EDIT MODAL */}
@@ -625,6 +628,14 @@ export default function GrantsTracker() {
                       <div style={{ color: 'var(--text3)', marginTop: 2 }}>{reasons.join(' · ')}</div>
                     </div>
                   ))}
+
+                  {GRANT_CHECKLIST && (
+                    <GrantChecklist
+                      key={g.id}
+                      grant={g}
+                      onSaved={(id, checklist) => setGrants(prev => prev.map(x => (x.id === id ? { ...x, checklist } : x)))}
+                    />
+                  )}
 
                   <div style={{ marginBottom: 12 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Draft an application (AI)</div>
