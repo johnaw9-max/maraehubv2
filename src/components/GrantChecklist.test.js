@@ -123,3 +123,9 @@ test('funding links point at the official pages', () => {
   expect(container.textContent).toContain('some public libraries give members free access');
   expect(container.textContent).not.toContain('many public libraries');
 });
+
+test('shows what the marae already holds without ticking the row', () => {
+  act(() => root.render(<GrantChecklist grant={{ id: 'g1', checklist: {} }} today="2026-12-07" held={{ entity: '2 Governance documents. Check they are current.' }} />));
+  expect(container.textContent).toContain('In MaraeHub: 2 Governance documents. Check they are current.');
+  expect(container.textContent).toContain('0 of 13 ready');
+});
