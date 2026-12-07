@@ -49,6 +49,8 @@ const NAV_GROUPS = [
   {
     label: 'Operations', icon: '⚙️',
     tabs: [
+      { key: 'tasks',       label: 'Tasks' },
+      { key: 'compliance',  label: COMPLIANCE_LABEL },
       { key: 'bookings',    label: 'Bookings' },
       { key: 'calendar',    label: 'Calendar' },
       { key: 'noticeboard', label: 'Notices' },
@@ -60,7 +62,6 @@ const NAV_GROUPS = [
     label: 'Assets & Compliance', icon: '🏛️',
     tabs: [
       { key: 'assets',         label: 'Assets' },
-      { key: 'compliance',     label: COMPLIANCE_LABEL },
       { key: 'risks',          label: 'Risk Register' },
       { key: 'emergency_plan', label: 'Emergency Plan' },
     ],
@@ -70,7 +71,6 @@ const NAV_GROUPS = [
     tabs: [
       { key: 'grants',   label: 'Grants' },
       { key: 'projects', label: 'Projects' },
-      { key: 'tasks',    label: 'Tasks' },
       { key: 'finance',  label: 'Finance' },
     ],
   },

@@ -699,9 +699,9 @@ const HELP_TOPICS = {
           { items: [
             'The Dashboard is your starting point — a summary of recent bookings, active projects, and community feedback.',
             'Governance covers the Board View, Minutes, and Goals.',
-            'Operations covers Bookings, Calendar, Notices, Contacts, and Workflows.',
-            'Assets & Compliance covers the Assets register and Compliance Tracker.',
-            'Funding & Projects covers Grants, Projects, and the Task Board.',
+            'Operations covers Tasks (the Task Board), ' + (SCREEN_LABEL_HELP === 'Compliance' ? 'the Compliance Tracker' : 'the ' + SCREEN_LABEL_HELP) + ', Bookings, Calendar, Notices, Contacts, and Workflows.',
+            'Assets & Compliance covers the Assets register, the Risk Register, and the Emergency Plan.',
+            'Funding & Projects covers Grants and Projects, and Finance for administrators.',
             'Admin covers Documents and Settings.',
           ]},
         ] },
