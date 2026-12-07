@@ -12,7 +12,7 @@ function docsTitled(documents, word) {
 }
 
 // Returns { rowId: 'text' }. Any source that could not be read (null) gives no hint for the rows that depend on it.
-export function heldHints({ documents, compliance, assets }) {
+export function heldHints({ documents, compliance, assets }, complianceLabel = 'Compliance') {
   const out = {};
   if (documents) {
     const g = docsIn(documents, 'Governance').length;
@@ -33,22 +33,22 @@ export function heldHints({ documents, compliance, assets }) {
     if (ins.length || insDocs) {
       const s = getComplianceStatus(ins);
       const parts = [];
-      if (ins.length) parts.push(`${plural(ins.length, 'insurance item', 'insurance items')} in Compliance${s.overdue.length ? ` (${s.overdue.length} overdue)` : ''}`);
+      if (ins.length) parts.push(`${plural(ins.length, 'insurance item', 'insurance items')} in ${complianceLabel}${s.overdue.length ? ` (${s.overdue.length} overdue)` : ''}`);
       if (insDocs) parts.push(`${plural(insDocs, 'document', 'documents')} with “insur” in the title`);
       out.insurance = parts.join('; ') + '. Check cover is current.';
     } else {
-      out.insurance = 'No insurance item or document found. Add them in Compliance or Documents.';
+      out.insurance = `No insurance item or document found. Add them in ${complianceLabel} or Documents.`;
     }
     const b = items.filter(c => c.category === 'building');
     const bs = getComplianceStatus(b);
     out.compliance = b.length
-      ? `${plural(b.length, 'building item', 'building items')} in Compliance: ${bs.overdue.length} overdue, ${bs.neverAssessed.length} not yet assessed.`
-      : 'No building items in Compliance yet.';
+      ? `${plural(b.length, 'building item', 'building items')} in ${complianceLabel}: ${bs.overdue.length} overdue, ${bs.neverAssessed.length} not yet assessed.`
+      : `No building items in ${complianceLabel} yet.`;
   }
   if (assets) {
     const n = assets.filter(a => a.next_service).length;
     out.maintenance = n
-      ? `${plural(n, 'asset', 'assets')} with a next service date in your Maintenance Schedule.`
+      ? `${plural(n, 'asset', 'assets')} with a next service date.`
       : 'No assets with a service date yet. Add them in Assets.';
   }
   return out;

@@ -39,11 +39,17 @@ test('not-applicable items are left out and building compliance reports facts on
 });
 
 test('maintenance counts assets with a next service date', () => {
-  expect(heldHints({ documents: null, compliance: null, assets: [{ next_service: '2027-01-01' }, { next_service: null }] }).maintenance).toBe('1 asset with a next service date in your Maintenance Schedule.');
+  expect(heldHints({ documents: null, compliance: null, assets: [{ next_service: '2027-01-01' }, { next_service: null }] }).maintenance).toBe('1 asset with a next service date.');
   expect(heldHints({ documents: null, compliance: null, assets: [] }).maintenance).toMatch(/^No assets/);
 });
 
 test('hints never claim a row is ready or complete', () => {
   const h = heldHints({ documents: [doc('Governance')], compliance: [], assets: [{ next_service: '2027-01-01' }] });
   Object.values(h).forEach(t => expect(t).not.toMatch(/\bready\b|\bcomplete\b|eligible/i));
+});
+
+test('uses the own name of the app for the compliance screen', () => {
+  const h = heldHints({ documents: [], compliance: [{ category: 'building', name: 'WOF', due_date: '2020-01-01' }], assets: null }, 'Maintenance Schedule');
+  expect(h.compliance).toContain('in Maintenance Schedule');
+  expect(h.insurance).toContain('Maintenance Schedule');
 });
