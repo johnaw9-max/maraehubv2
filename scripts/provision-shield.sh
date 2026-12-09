@@ -243,10 +243,11 @@ select net.http_post(
     'Content-Type', 'application/json',
     'apikey',       (select decrypted_secret from vault.decrypted_secrets where name = 'check_deadlines_secret_key' order by created_at desc limit 1)
   ),
-  body    := '{}'::jsonb
+  body    := '{}'::jsonb,
+  timeout_milliseconds := 30000
 ) as request_id;
 EOF
-E2E_OUT=$(supabase db query --linked --file "$SCRATCH_DIR/e2e.sql" 2>&1)
+E2E_OUT=$(supabase db query --linked --output json --file "$SCRATCH_DIR/e2e.sql" 2>&1)
 REQUEST_ID=$(echo "$E2E_OUT" | python3 -c "
 import json, sys
 text = sys.stdin.read()
@@ -260,7 +261,7 @@ echo "   Waiting for response (request_id $REQUEST_ID)..."
 STATUS_CODE=""
 for i in $(seq 1 12); do
   sleep 5
-  CHECK_OUT=$(supabase db query --linked --file <(echo "select status_code from net._http_response where id = $REQUEST_ID;") 2>&1)
+  CHECK_OUT=$(supabase db query --linked --output json --file <(echo "select status_code from net._http_response where id = $REQUEST_ID;") 2>&1)
   STATUS_CODE=$(echo "$CHECK_OUT" | python3 -c "
 import json, sys
 text = sys.stdin.read()
