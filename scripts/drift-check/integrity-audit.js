@@ -124,7 +124,7 @@ function run(cmd, args, ref) {
 function linkProject(ref) { return run('npx', ['supabase', 'link', '--project-ref', ref], ref); }
 
 function dbQueryJSON(sql, ref) {
-  const res = run('npx', ['supabase', 'db', 'query', '--linked', sql], ref);
+  const res = run('npx', ['supabase', 'db', 'query', '--linked', '--output', 'json', sql], ref);
   if (!res.ok) return { error: (res.stderr || res.stdout || 'unknown error').trim() };
   try { return { rows: JSON.parse(res.stdout).rows || [] }; }
   catch (e) { return { error: `could not parse CLI output as JSON: ${e.message}` }; }
@@ -270,7 +270,7 @@ function checkMigrations(ref, localVersions) {
 function checkEdgeFunctions(ref, project, allFunctions, allowlist) {
   const expected = expectedFunctionsFor(project, allFunctions);
   const excluded = (project.excluded_functions || []).map((f) => f.name);
-  const listRes = cliListJSON(['supabase', 'functions', 'list'], ref);
+  const listRes = cliListJSON(['supabase', 'functions', 'list', '--output-format', 'json'], ref);
   if (listRes.error) return { result: 'could not check', evidence: listRes.error, short: 'CLI error listing functions' };
   const deployed = new Map(listRes.data.map((f) => [f.name, f.status]));
 
@@ -503,7 +503,7 @@ function auditProject(project, allFunctions, allMigrationVersions, allowlist, br
   const requiredSecrets = requiredSecretsFor(expectedFunctions);
   const expectedJobs = expectedJobsFor(project);
 
-  const secretsRes = cliListJSON(['supabase', 'secrets', 'list'], ref);
+  const secretsRes = cliListJSON(['supabase', 'secrets', 'list', '--output-format', 'json'], ref);
   const actualSecrets = secretsRes.error ? null : new Set((secretsRes.data.secrets || []).map((s) => s.name));
 
   const secretsCheck = actualSecrets
