@@ -48,9 +48,14 @@ const ALL_CRON_JOBS = ['maraehub-check-deadlines', 'maraehub-notify-trustees', '
 // policy change on main needs a matching one-line update here.
 const EXPECTED_STORAGE = {
   'meeting-attachments': { public: false, policies: ['meeting-attachments: allow all uploads'] },
+  // public=false since 20261106060209_fix_storage_bucket_visibility.sql made every
+  // bucket private. 'storage: trustees access sensitive buckets' is present on both
+  // live Terere and Manurewa (trustee-only, authenticated) but no migration in the
+  // repo creates it -- listed here so it stops raising a false alarm, but it should
+  // get its own migration so a fresh marae reproduces it from the repo.
   documents: {
-    public: true,
-    policies: ['documents: authenticated insert', 'documents: authenticated update', 'documents: authenticated delete', 'documents: authenticated read'],
+    public: false,
+    policies: ['documents: authenticated insert', 'documents: authenticated update', 'documents: authenticated delete', 'documents: authenticated read', 'storage: trustees access sensitive buckets'],
   },
 };
 const FORBIDDEN_STORAGE_POLICIES = ['Allow all maraehub'];
