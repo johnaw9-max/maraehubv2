@@ -481,7 +481,7 @@ function checkHosting(ref, project, browserFunctions, expectedFunctions) {
     const code = httpStatus(`https://${ref}.supabase.co/functions/v1/${fn}`, 'OPTIONS');
     return { fn, code, isExpected: expectedFunctions.includes(fn) };
   });
-  const corsProblems = corsResults.filter((r) => (r.isExpected && r.code === '404') || (!r.isExpected && r.code !== '404'));
+  const corsProblems = corsResults.filter((r) => (r.isExpected && !/^2/.test(String(r.code))) || (!r.isExpected && r.code !== '404'));
 
   const problems = [];
   if (!ownRefPresent) problems.push(`own ref ${ref} not found in deployed bundle`);
@@ -491,7 +491,7 @@ function checkHosting(ref, project, browserFunctions, expectedFunctions) {
   return {
     result: problems.length === 0 ? 'pass' : 'fail',
     short: problems.length === 0 ? `bundle refs only ${ref}; CORS matches expected deployment` : problems.join('; '),
-    evidence: `bundle (${m[0]}) refs only project(s): {${[...refsFound].join(', ') || 'none found'}} (ref comparison only, no keys printed). CORS OPTIONS checked for app-invoked functions: ${corsResults.map((r) => `${r.fn}=${r.code}${r.isExpected ? '' : '(excluded)'}`).join(', ') || 'none to check'}. ${problems.join(' | ') || 'bundle references only this marae\'s own ref; CORS preflight for excluded functions correctly 404s, for expected functions does not.'}`,
+    evidence: `bundle (${m[0]}) refs only project(s): {${[...refsFound].join(', ') || 'none found'}} (ref comparison only, no keys printed). CORS OPTIONS checked for app-invoked functions: ${corsResults.map((r) => `${r.fn}=${r.code}${r.isExpected ? '' : '(excluded)'}`).join(', ') || 'none to check'}. ${problems.join(' | ') || 'bundle references only this marae\'s own ref; CORS preflight for excluded functions correctly 404s, for expected functions it answers 2xx.'}`,
   };
 }
 
