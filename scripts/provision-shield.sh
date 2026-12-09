@@ -251,9 +251,11 @@ E2E_OUT=$(supabase db query --linked --output json --file "$SCRATCH_DIR/e2e.sql"
 REQUEST_ID=$(echo "$E2E_OUT" | python3 -c "
 import json, sys
 text = sys.stdin.read()
-start = text.find('{')
-obj, _ = json.JSONDecoder().raw_decode(text, start)
-print(obj['rows'][0]['request_id'])
+# --output json is {"rows": [...]} for an AI agent but a bare [...] for a person at a terminal
+starts = [i for i in (text.find('{'), text.find('[')) if i != -1]
+obj, _ = json.JSONDecoder().raw_decode(text, min(starts))
+rows = obj.get('rows', []) if isinstance(obj, dict) else obj
+print(rows[0]['request_id'])
 " 2>/dev/null)
 [ -n "$REQUEST_ID" ] || fail "Could not queue the e2e request -- see: $E2E_OUT"
 
@@ -265,10 +267,10 @@ for i in $(seq 1 12); do
   STATUS_CODE=$(echo "$CHECK_OUT" | python3 -c "
 import json, sys
 text = sys.stdin.read()
-start = text.find('{')
+starts = [i for i in (text.find('{'), text.find('[')) if i != -1]
 try:
-    obj, _ = json.JSONDecoder().raw_decode(text, start)
-    rows = obj.get('rows', [])
+    obj, _ = json.JSONDecoder().raw_decode(text, min(starts))
+    rows = obj.get('rows', []) if isinstance(obj, dict) else obj
     print(rows[0]['status_code'] if rows else '')
 except Exception:
     print('')

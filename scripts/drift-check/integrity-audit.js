@@ -126,8 +126,14 @@ function linkProject(ref) { return run('npx', ['supabase', 'link', '--project-re
 function dbQueryJSON(sql, ref) {
   const res = run('npx', ['supabase', 'db', 'query', '--linked', '--output', 'json', sql], ref);
   if (!res.ok) return { error: (res.stderr || res.stdout || 'unknown error').trim() };
-  try { return { rows: JSON.parse(res.stdout).rows || [] }; }
-  catch (e) { return { error: `could not parse CLI output as JSON: ${e.message}` }; }
+  // The CLI's --output json shape depends on its own agent auto-detection: an AI agent
+  // gets {"rows": [...], ...}; a person at a terminal gets a bare [...] array (see the
+  // note in deploy-migration.sh). Accept both, so a person running this by hand is not
+  // silently handed zero rows.
+  try {
+    const parsed = JSON.parse(res.stdout);
+    return { rows: Array.isArray(parsed) ? parsed : (parsed.rows || []) };
+  } catch (e) { return { error: `could not parse CLI output as JSON: ${e.message}` }; }
 }
 
 function cliListJSON(args, ref) {
@@ -405,6 +411,7 @@ function checkAccounts(ref) {
   const { rows, error } = dbQueryJSON(sql, ref);
   if (error) return { result: 'could not check', evidence: error, short: 'could not read accounts' };
   const r = rows[0];
+  if (!r) return { result: 'could not check', evidence: 'the accounts query returned no rows', short: 'accounts query returned no rows' };
   const problems = [];
   if (r.users_missing_profile > 0) problems.push(`${r.users_missing_profile} auth users with no profile`);
   if (r.profiles_missing_role > 0) problems.push(`${r.profiles_missing_role} profiles with null role`);
@@ -426,6 +433,7 @@ function checkDataSanity(ref) {
   const { rows, error } = dbQueryJSON(sql, ref);
   if (error) return { result: 'could not check', evidence: error, short: 'could not read data sanity counts' };
   const r = rows[0];
+  if (!r) return { result: 'could not check', evidence: 'the data sanity query returned no rows', short: 'data sanity query returned no rows' };
   const problems = [];
   if (r.orphan_resolutions > 0) problems.push(`${r.orphan_resolutions} orphaned resolutions`);
   if (r.orphan_actions > 0) problems.push(`${r.orphan_actions} orphaned meeting_actions`);
