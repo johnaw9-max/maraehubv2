@@ -1202,6 +1202,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
           )}
           chip={<span style={{ flexShrink: 0 }}><StatusPill status={status} /></span>}
           title={item.name}
+          titleStyle={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' }}
           meta={[
             reasonKind(item) ? (
               <span key="reason" data-testid="reason-kind" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span>
