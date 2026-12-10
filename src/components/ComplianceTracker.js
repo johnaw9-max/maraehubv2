@@ -32,19 +32,22 @@ const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
 const TASK_CYCLE_ON = process.env.REACT_APP_TASK_CYCLE === 'on';
 const TASK_PROOF_ON = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
 
-// Explainer for the schedule. Opened by the ❓ beside the screen name; open the first time, remembers if closed.
-function useHowItWorks() { return usePersistedOpen('schedule_howto', true); }
+// Explainer for the schedule: a one-line dropdown bar, closed by default, remembers if opened. The ❓ beside the screen name does the same.
+function useHowItWorks() { return usePersistedOpen('schedule_howto_v2', false); }
 
-function MaintenanceHowItWorks({ onClose }) {
+function MaintenanceHowItWorks({ open, onToggle }) {
   return (
-    <div data-testid="schedule-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 16px', marginBottom: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div data-testid="schedule-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 16px', marginBottom: 14 }}>
+      <button type="button" data-testid="howto-toggle" aria-expanded={open} onClick={onToggle}
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
         <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
-        <button type="button" aria-label="Close" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
-      </div>
-      <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 6 }}>
+        <span aria-hidden="true" style={{ fontSize: 14 }}>{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+      <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
         This screen is your marae's schedule of recurring jobs: the regular checks and services, and when each is next due. It only lists the jobs. The work itself is done on the Tasks screen. When a job is coming due or overdue, a task for it appears on Tasks. Do the job there and complete the task. MaraeHub records it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and sets the next date for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button on this screen.' : ''}
       </div>
+      )}
     </div>
   );
 }
@@ -1410,7 +1413,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       {/* ── COMPLIANCE ITEMS SECTION ─────────────────────────────────────── */}
       {section === 'items' && (
         <>
-          {TASK_CYCLE_ON && howOpen && <MaintenanceHowItWorks onClose={toggleHow} />}
+          {TASK_CYCLE_ON && <MaintenanceHowItWorks open={howOpen} onToggle={toggleHow} />}
           <AskCompliance items={items} sourcesByKey={sourcesByKey} />
           {/* Setup questions and "what to do next" fold into one line until tapped */}
           {(() => {
