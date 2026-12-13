@@ -3053,7 +3053,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                     <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="var(--border)" strokeWidth={SW} />
                     <circle
                       cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none"
-                      stroke="var(--brand)" strokeWidth={SW} strokeLinecap="round"
+                      stroke={hsLeftOut.length > 0 ? 'var(--amber, #b7791f)' : 'var(--brand)'} strokeWidth={SW} strokeLinecap="round"
                       strokeDasharray={C} strokeDashoffset={offset}
                       transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
                     />
@@ -3064,6 +3064,11 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                 );
               })()}
               <div style={{ fontSize: 14, color: 'var(--text3)' }}>
+                {hsLeftOut.length > 0 && (
+                  <div data-testid="hs-partial" style={{ fontWeight: 600, color: 'var(--amber, #b7791f)', marginBottom: 2 }}>
+                    Partial score: {hsLeftOut.length} thing{hsLeftOut.length !== 1 ? 's' : ''} not counted (see below)
+                  </div>
+                )}
                 out of 100 · based on {hsCategories.map(c => c.name).join(' · ')}
               </div>
             </div>
