@@ -823,6 +823,7 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
   const hsHas = (name) => hsCategories.some(c => c.name === name);
   const hsLeftOut = [
     !hsHas('Compliance') && d.compliance.length > 0 && `Compliance: ${neverAssessedCompliance.length} of ${d.compliance.length} items not yet assessed`,
+    hsHas('Compliance') && neverAssessedCompliance.length > 0 && `Compliance: scored on the ${hsAssessedCompliance} assessed items only; ${neverAssessedCompliance.length} not yet assessed`,
     !hsHas('Finance') && 'Finance: not enough finance data yet',
     !hsHas('Goals') && 'Goals: none with a target date yet',
     !hsHas('Risk') && 'Risk: no risks recorded yet',
