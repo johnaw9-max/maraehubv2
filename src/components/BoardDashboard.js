@@ -313,6 +313,7 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
   const [expandedComments, setExpandedComments] = useState(new Set());
   const [showAllFull, setShowAllFull] = useState(false);
   const [showFullActions, setShowFullActions] = useState(false);
+  const [showPassedRes, setShowPassedRes] = useState(false);
   const [showFullRisks, setShowFullRisks] = useState(false);
 
   useEffect(() => { fetchAll(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -816,6 +817,20 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
   }).filter(r => r.total > 0);
   const HS_STAGE_LABEL = { 1: 'Start here', 2: 'Next', 3: 'Later' };
 
+  // Honest-score line (14 Dec 2026): say what the score leaves out, so a high
+  // number never reads as "everything is fine". Display only -- the score
+  // maths above is unchanged.
+  const hsHas = (name) => hsCategories.some(c => c.name === name);
+  const hsLeftOut = [
+    !hsHas('Compliance') && d.compliance.length > 0 && `Compliance: ${neverAssessedCompliance.length} of ${d.compliance.length} items not yet assessed`,
+    hsHas('Compliance') && neverAssessedCompliance.length > 0 && `Compliance: scored on the ${hsAssessedCompliance} assessed items only; ${neverAssessedCompliance.length} not yet assessed`,
+    !hsHas('Finance') && 'Finance: not enough finance data yet',
+    !hsHas('Goals') && 'Goals: none with a target date yet',
+    !hsHas('Risk') && 'Risk: no risks recorded yet',
+    !hsHas('Tasks') && 'Tasks: fewer than 3 tasks recorded',
+    epUrgentCount > 0 && `Emergency Preparedness: ${epUrgentCount} item${epUrgentCount !== 1 ? 's' : ''} overdue or not scheduled`,
+  ].filter(Boolean);
+
   const hsInsufficient = hsCategories.length < 2;
   const hsRawTotal    = hsCategories.reduce((s, c) => s + c.score, 0);
   const hsMaxTotal     = hsCategories.reduce((s, c) => s + c.max, 0);
@@ -949,6 +964,12 @@ const overdueActions = d.actions.filter(a => a.due_date && new Date(a.due_date +
   const grantsUrgent = d.grants.filter(g => g.deadline && !['approved','declined'].includes(g.status) && new Date(g.deadline + 'T12:00:00') >= today && new Date(g.deadline + 'T12:00:00') <= in7);
   // grantsUrgent is surfaced in Decisions Required — not duplicated into Top Priorities
   const openResolutions = d.resolutions.filter(r => !['Completed', 'Cancelled'].includes(r.status));
+  // 14 Dec 2026: a resolution that has simply been passed is not a decision still
+  // waiting on the board. Keep it listed (nothing hidden) but folded away, and
+  // out of the headline count, so real overdue items stand out.
+  const passedResolutions  = openResolutions.filter(r => String(r.status || '').toLowerCase() === 'passed');
+  const pendingResolutions = openResolutions.filter(r => String(r.status || '').toLowerCase() !== 'passed');
+  const shownResolutions   = showPassedRes ? openResolutions : pendingResolutions;
   // openResolutions is surfaced in Decisions Required — not duplicated into Top Priorities
 
   // overdueReminders' single-worst-item-with-owner insight now comes from
@@ -1859,7 +1880,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
           <SectionTitle
             icon="🔔"
             title="Decisions Required"
-            count={pendingBookings.length + overdueActions.length + grantsUrgent.length + openResolutions.length}
+            count={pendingBookings.length + overdueActions.length + grantsUrgent.length + pendingResolutions.length}
             rightContent={overdueActions.length > 0 && (
               <span
                 onClick={() => setShowFullActions(v => !v)}
@@ -2009,7 +2030,16 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                 </div>
               );
             })}
-            {openResolutions.map(r => (
+            {passedResolutions.length > 0 && (
+              <button
+                onClick={() => setShowPassedRes(v => !v)}
+                data-testid="toggle-passed-resolutions"
+                style={{ textAlign: 'left', fontSize: 14, fontWeight: 600, color: 'var(--text3)', background: 'transparent', border: '1px dashed var(--border)', borderRadius: 7, padding: '10px 14px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
+              >
+                {showPassedRes ? '▼ Hide' : '▶ Show'} {passedResolutions.length} passed resolution{passedResolutions.length !== 1 ? 's' : ''} not yet marked complete
+              </button>
+            )}
+            {shownResolutions.map(r => (
               <div key={r.id} style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2027,7 +2057,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                     fontWeight: 700,
                     color: 'var(--text1)',
                   }}>
-                    Resolution awaiting action — {r.description}
+                    {String(r.status || '').toLowerCase() === 'passed' ? 'Passed resolution' : 'Resolution awaiting action'} — {r.description}
                   </div>
                   <div style={{ fontSize: 14, color: 'var(--text3)', marginTop: 2 }}>
                     {r.resolution_number ? `${r.resolution_number} · ` : ''}Passed {fmt(r.date_passed)} · {r.status}
@@ -3045,6 +3075,16 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                 </div>
               ))}
             </div>
+            {hsLeftOut.length > 0 && (
+              <div data-testid="hs-left-out" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }}>Not counted in this score</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {hsLeftOut.map(line => (
+                    <div key={line} style={{ fontSize: 14, color: 'var(--text3)' }}>{line}</div>
+                  ))}
+                </div>
+              </div>
+            )}
             {hsStageRows.length > 0 && (
               <div data-testid="hs-stage-breakdown" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }}>Compliance by stage</div>
