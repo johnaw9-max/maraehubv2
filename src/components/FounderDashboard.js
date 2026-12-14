@@ -216,6 +216,9 @@ const ACTIVITY_LABELS = {
   'create booking':           'bookings added',
   'download document':        'documents downloaded',
   'update compliance_item':   'compliance items updated',
+  'update compliance_doc':    'compliance documents updated',
+  'update trustee':           'trustee details updated',
+  'create trustee':           'trustees added',
 };
 
 function activityLabel(row) {
