@@ -4,13 +4,16 @@ import { supabaseTineka, supabaseTerere } from '../lib/supabaseMulti';
 
 const FOUNDER_EMAILS = ['johnaw9@gmail.com', 'waj@maraehub.co.nz'];
 
+// Same six steps as the ClickUp template "Onboard a new marae" and the Drive
+// "New Marae Set-Up Checklist" (Parts 1 to 6). Changed 15 Dec 2026 from the old
+// sales-style steps, so the dashboard, ClickUp and Drive all say the same thing.
 const ONBOARDING_STEPS = [
-  { key: 'demo_completed',    label: 'Demo completed' },
-  { key: 'email_1_sent',      label: 'Email 1 sent' },
-  { key: 'week_1_session',    label: 'Week 1 session done' },
-  { key: 'email_3_sent',      label: 'Email 3 sent' },
-  { key: 'feedback_received', label: 'Feedback received' },
-  { key: 'converted',         label: 'Converted to paying' },
+  { key: 'step_1_yes_details',   label: '1. Yes in writing and details collected' },
+  { key: 'step_2_agreement',     label: '2. Agreement signed and filed' },
+  { key: 'step_3_technical',     label: '3. Technical set-up done' },
+  { key: 'step_4_web_login',     label: '4. Web address, emails blocked, login tested' },
+  { key: 'step_5_load_walk',     label: '5. Their data loaded, walk-through, trustees invited' },
+  { key: 'step_6_pay_checkins',  label: '6. Payment set up, check-ins set (day 3, 14, 30)' },
 ];
 
 const GREEN  = '#0F6E56';
