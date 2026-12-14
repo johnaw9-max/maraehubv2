@@ -45,15 +45,6 @@ function SectionTitle({ children }) {
   );
 }
 
-function StatRow({ label, value, color, bold }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-      <span style={{ fontSize: 13, color: TEXT3 }}>{label}</span>
-      <span style={{ fontSize: 14, fontWeight: bold ? 700 : 500, color: color || TEXT1 }}>{value}</span>
-    </div>
-  );
-}
-
 function Pill({ text, color, bg }) {
   return (
     <span style={{ fontSize: 11, fontWeight: 700, color, background: bg, padding: '3px 10px', borderRadius: 20, display: 'inline-block' }}>
@@ -438,7 +429,7 @@ export default function FounderDashboard({ profile }) {
   const [terere,   setTerere]   = useState({ status: 'Active', note: '' });
   const [manurewa, setManurewa] = useState({ status: 'Active', note: '' });
 
-  const [taskCount,    setTaskCount]    = useState(0);
+  const [, setTaskCount] = useState(0);
   const [, setActiveUsers] = useState(0);
   const [checklist,    setChecklist]    = useState({});
   const [kpiOpeke,  setKpiOpeke]  = useState(null);
@@ -716,10 +707,6 @@ export default function FounderDashboard({ profile }) {
     setTimeout(() => setSaved(false), 2000);
   }
 
-  const launch        = new Date('2026-09-07');
-  const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
-  const daysToLaunch  = Math.ceil((launch - todayMidnight) / (1000 * 60 * 60 * 24));
-  const launchColor   = daysToLaunch <= 14 ? RED : daysToLaunch <= 30 ? AMBER : GREEN;
 
   if (loading) {
     return (
@@ -791,19 +778,11 @@ export default function FounderDashboard({ profile }) {
       {/* ── MARAEHUB REVENUE ───────────────────────────────────────────── */}
       <Card style={{ marginBottom: 24 }}>
         <SectionTitle>MaraeHub Revenue</SectionTitle>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 24 }}>
           <div>
             <FieldInput label="MRR ($)" value={mrr} onChange={setMrr} type="number" placeholder="0" />
             <FieldInput label="Signed Marae" value={signedMarae} onChange={setSignedMarae} type="number" placeholder="0" />
             <FieldInput label="Last Shipped" value={shipped} onChange={setShipped} placeholder="e.g. Workflow automation" />
-          </div>
-          <div style={{ borderLeft: `1px solid ${BORDER}`, paddingLeft: 24 }}>
-            <StatRow label="Open Tasks" value={taskCount} />
-          </div>
-          <div style={{ borderLeft: `1px solid ${BORDER}`, paddingLeft: 24, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-            <div style={{ fontSize: 11, color: TEXT3, marginBottom: 4 }}>Days to Sep 7 launch</div>
-            <div style={{ fontSize: 52, fontWeight: 700, color: launchColor, lineHeight: 1 }}>{daysToLaunch}</div>
-            <div style={{ fontSize: 11, color: TEXT3, marginTop: 4 }}>September 7, 2026</div>
           </div>
         </div>
       </Card>
