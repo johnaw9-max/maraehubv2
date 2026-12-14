@@ -116,7 +116,7 @@ function AreaUsagePanel({ usage }) {
   );
 }
 
-// "Top 6 areas, all marae together (last 30 days)": adds up the per-marae counts.
+// "Top 10 areas, all marae together (last 30 days)": adds up the per-marae counts.
 // Counts only. No names. The test marae is left out so it cannot skew the picture.
 function TopAreasTotal({ kpis }) {
   const totals = {};
@@ -127,7 +127,7 @@ function TopAreasTotal({ kpis }) {
       t.people += Number(r.people) || 0;
     });
   });
-  const rows = Object.values(totals).sort((a, b) => b.opens - a.opens).slice(0, 6);
+  const rows = Object.values(totals).sort((a, b) => b.opens - a.opens).slice(0, 10);
   const max = rows.length ? rows[0].opens : 1;
   return (
     <div>
@@ -717,7 +717,7 @@ export default function FounderDashboard({ profile }) {
 
       {/* ── TOP AREAS, ALL MARAE TOGETHER ──────────────────────────────── */}
       <Card style={{ marginBottom: 24 }}>
-        <SectionTitle>Top 6 areas trustees use (all marae together, last 30 days)</SectionTitle>
+        <SectionTitle>Top 10 areas trustees use (all marae together, last 30 days)</SectionTitle>
         <TopAreasTotal kpis={[kpiOpeke, kpiTerere, kpiManurewa]} />
       </Card>
 
