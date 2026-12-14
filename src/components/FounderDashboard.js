@@ -157,6 +157,22 @@ function TopAreasTotal({ kpis }) {
   );
 }
 
+// Founder's own support/admin login. It is not a real trustee at Opeke or
+// Manurewa, so it is left out of usage counts there. At Terere the founder is
+// a real trustee (secretary), so he stays in.
+const FOUNDER_SUPPORT_EMAIL = 'johnaw9@gmail.com';
+
+function realTrustees(kpi, prefix) {
+  const list = kpi?.trustees || [];
+  if (prefix === 'terere') return list;
+  return list.filter(u => (u.email || '').toLowerCase() !== FOUNDER_SUPPORT_EMAIL);
+}
+
+function loggedInWithin(list, days) {
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  return list.filter(u => u.last_sign_in_at && new Date(u.last_sign_in_at).getTime() >= cutoff);
+}
+
 async function fetchEnvKPIs(client, label = '') {
   if (!client) return null;
 
@@ -356,7 +372,7 @@ export default function FounderDashboard({ profile }) {
   const [manurewa, setManurewa] = useState({ status: 'Active', note: '' });
 
   const [taskCount,    setTaskCount]    = useState(0);
-  const [activeUsers,  setActiveUsers]  = useState(0);
+  const [, setActiveUsers] = useState(0);
   const [checklist,    setChecklist]    = useState({});
   const [kpiOpeke,  setKpiOpeke]  = useState(null);
   // eslint-disable-next-line no-unused-vars -- test marae data still loaded, not shown
@@ -646,6 +662,12 @@ export default function FounderDashboard({ profile }) {
     );
   }
 
+  const activeThisWeek = new Set([
+    ...loggedInWithin(realTrustees(kpiOpeke, 'opeke'), 7),
+    ...loggedInWithin(realTrustees(kpiTerere, 'terere'), 7),
+    ...loggedInWithin(realTrustees(kpiManurewa, 'manurewa'), 7),
+  ].map(u => (u.email || '').toLowerCase())).size;
+
   const fixedSections = [
     { label: 'Opeke Marae',  kpi: kpiOpeke,  prefix: 'opeke',  custom: false },
     // Tineka is the test marae: kept for testing, not shown here (15 Dec 2026).
@@ -694,8 +716,8 @@ export default function FounderDashboard({ profile }) {
         </Card>
         <Card>
           <div style={{ fontSize: 12, color: TEXT3, marginBottom: 6 }}>Active This Week</div>
-          <div style={{ fontSize: 32, fontWeight: 700, color: TEXT1 }}>{activeUsers}</div>
-          <div style={{ fontSize: 11, color: TEXT3, marginTop: 4 }}>Total users in system</div>
+          <div style={{ fontSize: 32, fontWeight: 700, color: TEXT1 }}>{activeThisWeek}</div>
+          <div style={{ fontSize: 11, color: TEXT3, marginTop: 4 }}>Different trustees who logged in, last 7 days (all marae, not counting your support login)</div>
         </Card>
       </div>
 
@@ -851,13 +873,17 @@ export default function FounderDashboard({ profile }) {
                 <>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12, paddingBottom: 12, borderBottom: `1px solid ${BORDER}` }}>
                     {[
-                      { label: 'Trustees',    value: kpi.trustees.length },
-                      { label: 'Logins (30d)', value: kpi.logins30d },
+                      { label: 'Trustees',    value: realTrustees(kpi, prefix).length },
+                      {
+                        label: 'Logged in (30d)',
+                        value: `${loggedInWithin(realTrustees(kpi, prefix), 30).length} of ${realTrustees(kpi, prefix).length}`,
+                        raw: loggedInWithin(realTrustees(kpi, prefix), 30).length,
+                      },
                       { label: 'Bookings',    value: kpi.bookings },
                       { label: 'Assets',      value: kpi.assets },
-                    ].map(({ label: kLabel, value }) => (
+                    ].map(({ label: kLabel, value, raw }) => (
                       <div key={kLabel} style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: 22, fontWeight: 700, color: value > 0 ? GREEN : TEXT3 }}>{value}</div>
+                        <div style={{ fontSize: raw !== undefined ? 18 : 22, fontWeight: 700, color: (raw !== undefined ? raw : value) > 0 ? GREEN : TEXT3 }}>{value}</div>
                         <div style={{ fontSize: 10, color: TEXT3, marginTop: 2 }}>{kLabel}</div>
                       </div>
                     ))}
