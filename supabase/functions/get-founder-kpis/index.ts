@@ -72,18 +72,16 @@ serve(async (req) => {
     const actRes = await adminClient.rpc('get_trustee_activity', { p_days: 30 });
     const activity = actRes.error ? [] : (actRes.data ?? []);
 
-    const founderIdsRes = await adminClient.from('profiles').select('id').in('email', FOUNDER_EMAILS);
-    const founderIds = (founderIdsRes.data ?? []).map((r: { id: string }) => r.id);
-    let aiQuery = adminClient.from('ai_usage_log').select('id', { count: 'exact', head: true })
-      .eq('status', 'ok').gte('created_at', thirtyDaysAgoStr);
-    if (founderIds.length) aiQuery = aiQuery.not('user_id', 'in', `(${founderIds.join(',')})`);
-    const aiRes = await aiQuery;
+    // AI uses by trustees only. Matched on the sign-in email inside the database function,
+    // because the founder's profile email is an internal address.
+    const aiRes = await adminClient.rpc('get_trustee_ai_uses', { p_days: 30 });
+    const aiUses = aiRes.error ? null : Number(aiRes.data ?? 0);
     const remindersRes = await adminClient.from('notification_log').select('id', { count: 'exact', head: true })
       .eq('notification_type', 'booking_reminder').gte('sent_at', thirtyDaysAgoStr);
 
     return json({
       activity,
-      aiUses:         aiRes.count ?? 0,
+      aiUses,
       remindersSent:  remindersRes.count ?? 0,
       areaUsage,
       meetings:       meetingsRes.count ?? 0,
