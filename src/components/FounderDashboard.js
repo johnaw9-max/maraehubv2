@@ -920,7 +920,7 @@ export default function FounderDashboard({ profile }) {
                       {kpi.trustees.slice(0, 10).map(u => {
                         const now  = new Date();
                         const last = u.last_sign_in_at ? new Date(u.last_sign_in_at) : null;
-                        const days = last ? Math.floor((now - last) / (1000 * 60 * 60 * 24)) : null;
+                        const days = last ? Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(last.getFullYear(), last.getMonth(), last.getDate())) / (1000 * 60 * 60 * 24)) : null;
                         const hasDate = 'last_sign_in_at' in u;
                         const color = !hasDate ? TEXT3 : days === null ? TEXT3 : days <= 7 ? GREEN : days <= 30 ? AMBER : RED;
                         const dateLabel = !hasDate ? 'not available'
