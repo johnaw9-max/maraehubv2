@@ -13,7 +13,11 @@ const ONBOARDING_STEPS = [
   { key: 'step_3_technical',     label: '3. Technical set-up done' },
   { key: 'step_4_web_login',     label: '4. Web address, emails blocked, login tested' },
   { key: 'step_5_load_walk',     label: '5. Their data loaded, walk-through, trustees invited' },
-  { key: 'step_6_pay_checkins',  label: '6. Payment set up, check-ins set (day 3, 14, 30)' },
+  { key: 'step_6_pay_checkins',  label: '6. Payment set up, check-in dates set (ClickUp and calendar)' },
+  // Part 6 of the Set-Up Checklist ("After go-live"): one tick each, counted from the day trustees first sign in.
+  { key: 'step_7_checkin_day3',  label: '7. Check-in day 3 done (is anyone stuck?)' },
+  { key: 'step_8_checkin_day14', label: '8. Check-in day 14 / 2 weeks done (what is working?)' },
+  { key: 'step_9_checkin_day30', label: '9. Check-in day 30 / 1 month done (usage, short review)' },
 ];
 
 const GREEN  = '#0F6E56';
