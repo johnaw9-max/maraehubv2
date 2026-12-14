@@ -206,7 +206,7 @@ function realTrustees(kpi, prefix) {
 
 function loggedInWithin(list, days) {
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
-  return list.filter(u => u.last_sign_in_at && new Date(u.last_sign_in_at).getTime() >= cutoff);
+  return list.filter(u => { const seen = u.last_seen_at || u.last_sign_in_at; return seen && new Date(seen).getTime() >= cutoff; });
 }
 
 // What trustees did. Counts come from each marae's audit log (see get_trustee_activity).
@@ -781,7 +781,7 @@ export default function FounderDashboard({ profile }) {
         <Card>
           <div style={{ fontSize: 12, color: TEXT3, marginBottom: 6 }}>Active This Week</div>
           <div style={{ fontSize: 32, fontWeight: 700, color: TEXT1 }}>{activeThisWeek}</div>
-          <div style={{ fontSize: 11, color: TEXT3, marginTop: 4 }}>Different trustees who logged in, last 7 days (all marae, not counting your support login)</div>
+          <div style={{ fontSize: 11, color: TEXT3, marginTop: 4 }}>Different trustees who had the app open, last 7 days (all marae, not counting your support login)</div>
         </Card>
       </div>
 
@@ -945,7 +945,7 @@ export default function FounderDashboard({ profile }) {
                     {[
                       { label: 'Trustees',    value: realTrustees(kpi, prefix).length },
                       {
-                        label: 'Logged in (30d)',
+                        label: 'Active (30d)',
                         value: `${loggedInWithin(realTrustees(kpi, prefix), 30).length} of ${realTrustees(kpi, prefix).length}`,
                         raw: loggedInWithin(realTrustees(kpi, prefix), 30).length,
                       },
@@ -987,13 +987,14 @@ export default function FounderDashboard({ profile }) {
                   ) : (
                     <div style={{ marginBottom: 4 }}>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr 1fr 1.6fr', paddingBottom: 8, marginBottom: 4, borderBottom: `1px solid ${BORDER}` }}>
-                        {['Name', 'Email', 'Last Login', 'Did (30d)'].map(h => (
+                        {['Name', 'Email', 'Last seen', 'Did (30d)'].map(h => (
                           <span key={h} style={{ fontSize: 10, fontWeight: 700, color: TEXT3, textTransform: 'uppercase', letterSpacing: 0.5 }}>{h}</span>
                         ))}
                       </div>
                       {kpi.trustees.slice(0, 10).map(u => {
                         const now  = new Date();
-                        const last = u.last_sign_in_at ? new Date(u.last_sign_in_at) : null;
+                        const seenAt = u.last_seen_at || u.last_sign_in_at;
+                        const last = seenAt ? new Date(seenAt) : null;
                         const days = last ? Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(last.getFullYear(), last.getMonth(), last.getDate())) / (1000 * 60 * 60 * 24)) : null;
                         const hasDate = 'last_sign_in_at' in u;
                         const color = !hasDate ? TEXT3 : days === null ? TEXT3 : days <= 7 ? GREEN : days <= 30 ? AMBER : RED;
