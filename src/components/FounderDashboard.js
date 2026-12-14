@@ -157,29 +157,18 @@ async function fetchEnvKPIs(client, label = '') {
 // 401. Fix: call get-terere-kpis through the main Opeke supabase client
 // (where the founder IS authenticated), which queries Terere via
 // TERERE_SERVICE_ROLE_KEY server-side. Returns the same shape as fetchEnvKPIs.
-async function fetchTerereKPIs() {
-  // Call get-terere-kpis deployed on the Terere project itself.
-  // Uses SUPABASE_SERVICE_ROLE_KEY (auto-injected) + FOUNDER_SECRET header.
-  // No cross-project JWT issue — same pattern as get-founder-kpis on Opeke.
-  const secret = process.env.REACT_APP_TERERE_FOUNDER_SECRET;
-  if (!secret) return {
-    trustees: [], trusteesError: 'REACT_APP_TERERE_FOUNDER_SECRET not set in Vercel',
+async function fetchSecretKPIs({ label, url, secret, secretName }) {
+  const empty = {
     compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
     documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
   };
+  if (!secret) return { ...empty, trustees: [], trusteesError: `${secretName} not set in Vercel` };
   try {
-    const res = await fetch(
-      'https://fwtxbirekiyhbxqdctkq.supabase.co/functions/v1/get-terere-kpis',
-      { headers: { 'x-founder-secret': secret, 'Content-Type': 'application/json' } }
-    );
+    const res = await fetch(url, { headers: { 'x-founder-secret': secret, 'Content-Type': 'application/json' } });
     const data = await res.json();
     if (!res.ok || data.error) {
-      const detail = data.queryErrors ? `${data.error} | ${JSON.stringify(data.queryErrors)}` : (data.error || 'Failed to load Terere data');
-      return {
-        trustees: [], trusteesError: detail,
-        compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
-        documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
-      };
+      const detail = data.queryErrors ? `${data.error} | ${JSON.stringify(data.queryErrors)}` : (data.error || `Failed to load ${label} data`);
+      return { ...empty, trustees: [], trusteesError: detail };
     }
     return {
       trustees:       data.trustees      || [],
@@ -196,12 +185,28 @@ async function fetchTerereKPIs() {
       areaUsage:      data.areaUsage     || [],
     };
   } catch (err) {
-    return {
-      trustees: [], trusteesError: err.message || 'Network error calling Terere',
-      compliance: 0, bookings: 0, assets: 0, meetings: 0, resolutions: 0,
-      documents: 0, tasksCompleted: 0, complianceDone: 0, logins30d: 0,
-    };
+    return { ...empty, trustees: [], trusteesError: err.message || `Network error calling ${label}` };
   }
+}
+
+async function fetchTerereKPIs() {
+  // get-terere-kpis is deployed on the Terere project itself and is protected by a founder secret header.
+  return fetchSecretKPIs({
+    label: 'Terere',
+    url: 'https://fwtxbirekiyhbxqdctkq.supabase.co/functions/v1/get-terere-kpis',
+    secret: process.env.REACT_APP_TERERE_FOUNDER_SECRET,
+    secretName: 'REACT_APP_TERERE_FOUNDER_SECRET',
+  });
+}
+
+// Manurewa: same pattern as Terere. get-manurewa-kpis is deployed on the Manurewa project.
+async function fetchManurewaKPIs() {
+  return fetchSecretKPIs({
+    label: 'Manurewa',
+    url: 'https://binuxugcbimahgdydsah.supabase.co/functions/v1/get-manurewa-kpis',
+    secret: process.env.REACT_APP_MANUREWA_FOUNDER_SECRET,
+    secretName: 'REACT_APP_MANUREWA_FOUNDER_SECRET',
+  });
 }
 
 function MaraeDatesAndChecklist({
@@ -304,6 +309,7 @@ export default function FounderDashboard({ profile }) {
   const [opeke,    setOpeke]    = useState({ status: 'Active', note: '' });
   const [tineka,   setTineka]   = useState({ status: 'Trial',  note: '' });
   const [terere,   setTerere]   = useState({ status: 'Active', note: '' });
+  const [manurewa, setManurewa] = useState({ status: 'Active', note: '' });
 
   const [taskCount,    setTaskCount]    = useState(0);
   const [activeUsers,  setActiveUsers]  = useState(0);
@@ -311,6 +317,7 @@ export default function FounderDashboard({ profile }) {
   const [kpiOpeke,  setKpiOpeke]  = useState(null);
   const [kpiTineka, setKpiTineka] = useState(null);
   const [kpiTerere, setKpiTerere] = useState(null);
+  const [kpiManurewa, setKpiManurewa] = useState(null);
   const [recentFeedback, setRecentFeedback] = useState([]);
   const [uxPulseSummary, setUxPulseSummary] = useState({ up: 0, down: 0 });
   const [uxPulseEntries, setUxPulseEntries] = useState([]);
@@ -383,7 +390,7 @@ export default function FounderDashboard({ profile }) {
     const startOfMonth = new Date(); startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
     const startOfMonthIso = startOfMonth.toISOString();
 
-    const [metricsRes, tasksRes, profilesRes, kpiT, kpiTi, kpiTe, notesRes, fbOpekeRes, fbTinekaRes, uxOpekeRes, uxTinekaRes, fbTerereRes, uxTerereRes] = await Promise.all([
+    const [metricsRes, tasksRes, profilesRes, kpiT, kpiTi, kpiTe, kpiMa, notesRes, fbOpekeRes, fbTinekaRes, uxOpekeRes, uxTinekaRes, fbTerereRes, uxTerereRes] = await Promise.all([
       // founder_metrics used to live as a column on marae_settings, but
       // RLS is row-level -- it moved to its own table (2026-09-26) so it
       // can be founder-only without locking every trustee out of the
@@ -396,6 +403,7 @@ export default function FounderDashboard({ profile }) {
       fetchEnvKPIs(supabase, 'Opeke'),
       fetchEnvKPIs(supabaseTineka, 'Tineka'),
       fetchTerereKPIs(),
+      fetchManurewaKPIs(),
       supabase.from('founder_notes').select('marae_name, step_key, completed, data'),
       // ux_pulse rows excluded here -- shown as their own summary below, not
       // mixed in with real bug reports/suggestions/questions/compliments.
@@ -417,6 +425,7 @@ export default function FounderDashboard({ profile }) {
       if (m.opeke)     setOpeke(m.opeke);
       if (m.tineka)    setTineka(m.tineka);
       if (m.terere)    setTerere(m.terere);
+      if (m.manurewa)  setManurewa(m.manurewa);
     }
 
     setTaskCount(tasksRes.count || 0);
@@ -424,6 +433,7 @@ export default function FounderDashboard({ profile }) {
     setKpiOpeke(kpiT);
     setKpiTineka(kpiTi);
     setKpiTerere(kpiTe);
+    setKpiManurewa(kpiMa);
 
     const fbOpeke  = (fbOpekeRes.data  || []).map(f => ({ ...f, envLabel: 'Opeke' }));
     const fbTineka = (fbTinekaRes.data || []).map(f => ({ ...f, envLabel: 'Tineka' }));
@@ -562,7 +572,7 @@ export default function FounderDashboard({ profile }) {
   }
 
   async function saveMetrics() {
-    const payload = { mrr, signedMarae, shipped, weekFocus, opeke, tineka, terere };
+    const payload = { mrr, signedMarae, shipped, weekFocus, opeke, tineka, terere, manurewa };
     if (metricsId) {
       await supabase.from('founder_metrics')
         .update({ data: payload, updated_at: new Date().toISOString() })
@@ -594,6 +604,7 @@ export default function FounderDashboard({ profile }) {
     { label: 'Opeke Marae',  kpi: kpiOpeke,  prefix: 'opeke',  custom: false },
     { label: 'Tineka Marae', kpi: kpiTineka, prefix: 'tineka', custom: false },
     { label: 'Terere Marae', kpi: kpiTerere, prefix: 'terere', custom: false },
+    { label: 'Manurewa Marae', kpi: kpiManurewa, prefix: 'manurewa', custom: false },
   ];
   const envSections = [
     ...fixedSections,
@@ -670,6 +681,7 @@ export default function FounderDashboard({ profile }) {
             { label: 'Opeke',    state: opeke,    set: setOpeke },
             { label: 'Tineka',   state: tineka,   set: setTineka },
             { label: 'Terere',   state: terere,   set: setTerere },
+            { label: 'Manurewa', state: manurewa, set: setManurewa },
           ].map(({ label, state, set }, i, arr) => {
             const pill = MARAE_PILL[state.status] || { color: TEXT3, bg: CREAM };
             return (
