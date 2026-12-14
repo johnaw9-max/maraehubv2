@@ -157,6 +157,42 @@ function TopAreasTotal({ kpis }) {
   );
 }
 
+// "What trustees do most (all marae together, last 30 days)": adds up the per-marae activity counts.
+// Counts only. No names, no record content.
+function TopActionsTotal({ kpis }) {
+  const totals = {};
+  kpis.forEach(k => {
+    (k && Array.isArray(k.activity) ? k.activity : []).forEach(r => {
+      const label = activityLabel(r);
+      const t = totals[label] || (totals[label] = { label, n: 0, people: new Set() });
+      t.n += Number(r.n) || 0;
+      t.people.add((r.email || '').toLowerCase());
+    });
+  });
+  const rows = Object.values(totals).sort((a, b) => b.n - a.n).slice(0, 10);
+  const max = rows.length ? rows[0].n : 1;
+  return (
+    <div>
+      {rows.length === 0 ? (
+        <div style={{ fontSize: 12, color: TEXT3 }}>No trustee actions recorded in the last 30 days.</div>
+      ) : rows.map(r => (
+        <div key={r.label} style={{ marginBottom: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+            <span style={{ color: TEXT1, fontWeight: 500 }}>{r.label}</span>
+            <span>
+              <span style={{ color: GREEN, fontWeight: 600 }}>{r.n}</span>
+              <span style={{ color: TEXT3 }}> · {r.people.size} {r.people.size === 1 ? 'person' : 'people'}</span>
+            </span>
+          </div>
+          <div style={{ height: 6, background: CREAM, borderRadius: 3 }}>
+            <div style={{ height: 6, width: `${Math.max(4, Math.round((r.n / max) * 100))}%`, background: GREEN, borderRadius: 3 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Founder's own support/admin login. It is not a real trustee at Opeke or
 // Manurewa, so it is left out of usage counts there. At Terere the founder is
 // a real trustee (secretary), so he stays in.
@@ -171,6 +207,28 @@ function realTrustees(kpi, prefix) {
 function loggedInWithin(list, days) {
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   return list.filter(u => u.last_sign_in_at && new Date(u.last_sign_in_at).getTime() >= cutoff);
+}
+
+// What trustees did. Counts come from each marae's audit log (see get_trustee_activity).
+const ACTIVITY_LABELS = {
+  'create building_plan_pin': 'emergency plan pins added',
+  'update booking':           'bookings updated',
+  'create booking':           'bookings added',
+  'download document':        'documents downloaded',
+  'update compliance_item':   'compliance items updated',
+};
+
+function activityLabel(row) {
+  const key = `${row.action} ${row.resource_type}`.trim();
+  return ACTIVITY_LABELS[key] || key.replace(/_/g, ' ');
+}
+
+// Different trustees, one line: "9 emergency plan pins added, 4 documents downloaded"
+function describeActivity(activity, email) {
+  if (activity === null || activity === undefined) return 'not tracked yet';
+  const mine = activity.filter(r => (r.email || '').toLowerCase() === (email || '').toLowerCase());
+  if (mine.length === 0) return 'no changes recorded';
+  return mine.slice(0, 3).map(r => `${r.n} ${activityLabel(r)}`).join(', ');
 }
 
 async function fetchEnvKPIs(client, label = '') {
@@ -207,6 +265,9 @@ async function fetchEnvKPIs(client, label = '') {
     complianceDone:  kpis.complianceDone || 0,
     logins30d:       kpis.logins30d      || 0,
     areaUsage:       kpis.areaUsage      || [],
+    activity:        kpis.activity       || null,
+    aiUses:          kpis.aiUses         ?? null,
+    remindersSent:   kpis.remindersSent  ?? null,
   };
 }
 
@@ -243,6 +304,9 @@ async function fetchSecretKPIs({ label, url, secret, secretName }) {
       complianceDone: data.complianceDone || 0,
       logins30d:      data.logins30d     || 0,
       areaUsage:      data.areaUsage     || [],
+      activity:       data.activity      || null,
+      aiUses:         data.aiUses        ?? null,
+      remindersSent:  data.remindersSent ?? null,
     };
   } catch (err) {
     return { ...empty, trustees: [], trusteesError: err.message || `Network error calling ${label}` };
@@ -747,6 +811,12 @@ export default function FounderDashboard({ profile }) {
         <TopAreasTotal kpis={[kpiOpeke, kpiTerere, kpiManurewa]} />
       </Card>
 
+      {/* ── WHAT TRUSTEES DO MOST, ALL MARAE TOGETHER ──────────────────── */}
+      <Card style={{ marginBottom: 24 }}>
+        <SectionTitle>What trustees do most (all marae together, last 30 days)</SectionTitle>
+        <TopActionsTotal kpis={[kpiOpeke, kpiTerere, kpiManurewa]} />
+      </Card>
+
       {/* ── MARAE STATUS / WEEKLY FOCUS ────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
         <Card>
@@ -905,6 +975,10 @@ export default function FounderDashboard({ profile }) {
                       </div>
                     ))}
                   </div>
+                  <div style={{ fontSize: 11, color: TEXT3, marginBottom: 12 }}>
+                    AI used by trustees (30d): {kpi.aiUses === null ? 'not tracked yet' : kpi.aiUses}
+                    {' · '}Booking reminder emails sent (30d): {kpi.remindersSent === null ? 'not tracked yet' : kpi.remindersSent}
+                  </div>
                   <AreaUsagePanel usage={kpi.areaUsage} />
                   {kpi.trusteesError ? (
                     <div style={{ fontSize: 13, color: RED, marginBottom: 16 }}>⚠️ Could not load trustee login activity: {kpi.trusteesError}</div>
@@ -912,8 +986,8 @@ export default function FounderDashboard({ profile }) {
                     <div style={{ fontSize: 13, color: TEXT3, marginBottom: 16 }}>No trustees found.</div>
                   ) : (
                     <div style={{ marginBottom: 4 }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', paddingBottom: 8, marginBottom: 4, borderBottom: `1px solid ${BORDER}` }}>
-                        {['Name', 'Email', 'Last Login'].map(h => (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr 1fr 1.6fr', paddingBottom: 8, marginBottom: 4, borderBottom: `1px solid ${BORDER}` }}>
+                        {['Name', 'Email', 'Last Login', 'Did (30d)'].map(h => (
                           <span key={h} style={{ fontSize: 10, fontWeight: 700, color: TEXT3, textTransform: 'uppercase', letterSpacing: 0.5 }}>{h}</span>
                         ))}
                       </div>
@@ -927,10 +1001,11 @@ export default function FounderDashboard({ profile }) {
                           : last ? last.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never';
                         const ago = !hasDate || days === null ? '' : days === 0 ? ' (today)' : ` (${days}d ago)`;
                         return (
-                          <div key={u.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '9px 0', borderBottom: `1px solid ${BORDER}` }}>
+                          <div key={u.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr 1fr 1.6fr', padding: '9px 0', borderBottom: `1px solid ${BORDER}` }}>
                             <span style={{ fontSize: 12, color: TEXT1, fontWeight: 500 }}>{u.full_name || '—'}</span>
                             <span style={{ fontSize: 11, color: TEXT3 }}>{u.email}</span>
                             <span style={{ fontSize: 12, fontWeight: 600, color }}>{dateLabel}{ago}</span>
+                            <span style={{ fontSize: 11, color: TEXT1 }}>{describeActivity(kpi.activity, u.email)}</span>
                           </div>
                         );
                       })}
