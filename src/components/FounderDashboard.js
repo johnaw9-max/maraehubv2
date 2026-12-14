@@ -116,6 +116,43 @@ function AreaUsagePanel({ usage }) {
   );
 }
 
+// "Top 6 areas, all marae together (last 30 days)": adds up the per-marae counts.
+// Counts only. No names. The test marae is left out so it cannot skew the picture.
+function TopAreasTotal({ kpis }) {
+  const totals = {};
+  kpis.forEach(k => {
+    (k && Array.isArray(k.areaUsage) ? k.areaUsage : []).forEach(r => {
+      const t = totals[r.area] || (totals[r.area] = { area: r.area, opens: 0, people: 0 });
+      t.opens  += Number(r.opens)  || 0;
+      t.people += Number(r.people) || 0;
+    });
+  });
+  const rows = Object.values(totals).sort((a, b) => b.opens - a.opens).slice(0, 6);
+  const max = rows.length ? rows[0].opens : 1;
+  return (
+    <div>
+      {rows.length === 0 ? (
+        <div style={{ fontSize: 12, color: TEXT3 }}>
+          No area opens recorded yet. Counting starts once trustees next open the app.
+        </div>
+      ) : rows.map(r => (
+        <div key={r.area} style={{ marginBottom: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+            <span style={{ color: TEXT1, fontWeight: 500 }}>{AREA_LABELS[r.area] || r.area}</span>
+            <span>
+              <span style={{ color: GREEN, fontWeight: 600 }}>{r.opens} opens</span>
+              <span style={{ color: TEXT3 }}> · {r.people} {r.people === 1 ? 'person' : 'people'}</span>
+            </span>
+          </div>
+          <div style={{ height: 6, background: CREAM, borderRadius: 3 }}>
+            <div style={{ height: 6, width: `${Math.max(4, Math.round((r.opens / max) * 100))}%`, background: GREEN, borderRadius: 3 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 async function fetchEnvKPIs(client, label = '') {
   if (!client) return null;
 
@@ -674,6 +711,12 @@ export default function FounderDashboard({ profile }) {
             <div style={{ fontSize: 11, color: TEXT3, marginTop: 4 }}>September 7, 2026</div>
           </div>
         </div>
+      </Card>
+
+      {/* ── TOP AREAS, ALL MARAE TOGETHER ──────────────────────────────── */}
+      <Card style={{ marginBottom: 24 }}>
+        <SectionTitle>Top 6 areas trustees use (all marae together, last 30 days)</SectionTitle>
+        <TopAreasTotal kpis={[kpiOpeke, kpiTerere, kpiManurewa]} />
       </Card>
 
       {/* ── MARAE STATUS / WEEKLY FOCUS ────────────────────────────────── */}
