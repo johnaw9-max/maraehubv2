@@ -355,6 +355,7 @@ export default function FounderDashboard({ profile }) {
   const [activeUsers,  setActiveUsers]  = useState(0);
   const [checklist,    setChecklist]    = useState({});
   const [kpiOpeke,  setKpiOpeke]  = useState(null);
+  // eslint-disable-next-line no-unused-vars -- test marae data still loaded, not shown
   const [kpiTineka, setKpiTineka] = useState(null);
   const [kpiTerere, setKpiTerere] = useState(null);
   const [kpiManurewa, setKpiManurewa] = useState(null);
@@ -476,9 +477,10 @@ export default function FounderDashboard({ profile }) {
     setKpiManurewa(kpiMa);
 
     const fbOpeke  = (fbOpekeRes.data  || []).map(f => ({ ...f, envLabel: 'Opeke' }));
+  // eslint-disable-next-line no-unused-vars -- test marae data still loaded, not shown
     const fbTineka = (fbTinekaRes.data || []).map(f => ({ ...f, envLabel: 'Tineka' }));
     const fbTerere = (fbTerereRes.data || []).map(f => ({ ...f, envLabel: 'Terere' }));
-    setRecentFeedback([...fbOpeke, ...fbTineka, ...fbTerere].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 20));
+    setRecentFeedback([...fbOpeke, ...fbTerere].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 20));
 
     const uxOpeke  = (uxOpekeRes.data  || []).map(r => ({ ...r, envLabel: 'Opeke' }));
     const uxTineka = (uxTinekaRes.data || []).map(r => ({ ...r, envLabel: 'Tineka' }));
@@ -642,7 +644,7 @@ export default function FounderDashboard({ profile }) {
 
   const fixedSections = [
     { label: 'Opeke Marae',  kpi: kpiOpeke,  prefix: 'opeke',  custom: false },
-    { label: 'Tineka Marae', kpi: kpiTineka, prefix: 'tineka', custom: false },
+    // Tineka is the test marae: kept for testing, not shown here (15 Dec 2026).
     { label: 'Terere Marae', kpi: kpiTerere, prefix: 'terere', custom: false },
     { label: 'Manurewa Marae', kpi: kpiManurewa, prefix: 'manurewa', custom: false },
   ];
@@ -725,7 +727,6 @@ export default function FounderDashboard({ profile }) {
           <SectionTitle>Marae Status</SectionTitle>
           {[
             { label: 'Opeke',    state: opeke,    set: setOpeke },
-            { label: 'Tineka',   state: tineka,   set: setTineka },
             { label: 'Terere',   state: terere,   set: setTerere },
             { label: 'Manurewa', state: manurewa, set: setManurewa },
           ].map(({ label, state, set }, i, arr) => {
