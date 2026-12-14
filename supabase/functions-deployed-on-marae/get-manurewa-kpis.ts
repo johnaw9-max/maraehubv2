@@ -79,7 +79,18 @@ serve(async (req) => {
     const areaRes = await adminClient.rpc('get_area_usage', { p_days: 30 });
     const areaUsage = areaRes.error ? [] : (areaRes.data ?? []);
 
+    // What trustees did, AI uses and reminder emails sent (counts only). Failure here never hides the other counts.
+    const actRes = await adminClient.rpc('get_trustee_activity', { p_days: 30 });
+    const activity = actRes.error ? [] : (actRes.data ?? []);
+    const aiRes = await adminClient.rpc('get_trustee_ai_uses', { p_days: 30 });
+    const aiUses = aiRes.error ? null : Number(aiRes.data ?? 0);
+    const remindersRes = await adminClient.from('notification_log').select('id', { count: 'exact', head: true })
+      .eq('notification_type', 'booking_reminder').gte('sent_at', thirtyDaysAgoStr);
+
     return json({
+      activity,
+      aiUses,
+      remindersSent:   remindersRes.count ?? 0,
       areaUsage,
       meetings:        meetingsRes.count ?? 0,
       resolutions:     resolutionsRes.count ?? 0,
