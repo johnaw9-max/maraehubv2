@@ -52,7 +52,15 @@ serve(async (req) => {
     const { data, error } = await adminClient.rpc('get_trustee_login_activity');
     if (error) return json({ error: error.message }, 400);
 
-    return json({ trustees: data ?? [] });
+    // Last seen = the later of last sign-in and the latest session refresh (phones stay signed in).
+    // Failure here never hides the trustee list: last_seen_at is just null then.
+    const seenRes = await adminClient.rpc('get_trustee_last_seen');
+    const seenMap = new Map<string, string | null>(
+      (seenRes.error ? [] : (seenRes.data ?? [])).map((r: { id: string; last_seen_at: string | null }) => [r.id, r.last_seen_at]),
+    );
+    const trustees = (data ?? []).map((t: { id: string }) => ({ ...t, last_seen_at: seenMap.get(t.id) ?? null }));
+
+    return json({ trustees });
 
   } catch (err) {
     return json({ error: (err as Error).message }, 500);
