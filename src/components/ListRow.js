@@ -45,11 +45,14 @@ export default function ListRow({ marker, chip, leading, title, titleStyle, meta
       onClick={onClick}
       style={{
         display: 'flex', alignItems: 'center', gap: 10,
+        // Wrap when the row is too tight (a narrow window or tablet with the side menu open),
+        // so the label never sits on top of the text beside it.
+        flexWrap: 'wrap',
         padding: '10px 14px', borderBottom: '1px solid var(--border)', background: 'var(--surface)',
         ...(onClick ? { cursor: 'pointer' } : {}),
       }}
     >
-      <div className="list-row-primary" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 auto', minWidth: 0 }}>
+      <div className="list-row-primary" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 auto', minWidth: 'min(100%, 240px)' }}>
         {marker}{marker ? ' ' : null}
         {chip}{chip ? ' ' : null}
         {leading}{leading ? ' ' : null}
@@ -62,7 +65,7 @@ export default function ListRow({ marker, chip, leading, title, titleStyle, meta
         </span>
       </div>
 
-      <div className="list-row-meta" style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+      <div className="list-row-meta" style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, marginLeft: 'auto' }}>
         {meta.map((m, i) => (
           <React.Fragment key={i}>{m}{m ? ' ' : null}</React.Fragment>
         ))}
