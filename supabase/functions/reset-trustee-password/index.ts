@@ -59,8 +59,12 @@ serve(async (req) => {
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
+    // Keep the person's other details and mark the account so the app makes them
+    // choose their own password at next sign-in.
+    const { data: existing } = await adminClient.auth.admin.getUserById(userId);
     const { error: updateError } = await adminClient.auth.admin.updateUserById(userId, {
       password: tempPassword,
+      user_metadata: { ...(existing?.user?.user_metadata || {}), must_change_password: true },
     });
 
     if (updateError) return json({ error: updateError.message }, 400);
