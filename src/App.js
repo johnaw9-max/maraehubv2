@@ -114,6 +114,9 @@ export default function App() {
     setRecovering(false);
   }} />;
 
+  const resetLink = readResetLink();
+  if (resetLink && !session) return <ConfirmResetLink tokenHash={resetLink.tokenHash} />;
+
   if (!session) return <LoginPage />;
 
   // New trustees (and trustees an admin has reset) get a temporary password.
@@ -155,6 +158,55 @@ export default function App() {
   }
 
   return <CommunityPortal profile={profile} onLogout={handleLogout} />;
+}
+
+// Password-reset links open this page first. Email scanners follow links but cannot press a
+// button, so the one-time link is only used up when a person taps Continue.
+function readResetLink() {
+  if (window.location.pathname !== '/auth/confirm') return null;
+  const params = new URLSearchParams(window.location.search);
+  const tokenHash = params.get('token_hash');
+  if (!tokenHash || params.get('type') !== 'recovery') return null;
+  return { tokenHash };
+}
+
+function ConfirmResetLink({ tokenHash }) {
+  const [working, setWorking] = useState(false);
+  const [error, setError]     = useState('');
+
+  async function handleContinue() {
+    setError('');
+    setWorking(true);
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+    if (error) {
+      setWorking(false);
+      setError('This link has already been used or has expired. Go back to the sign-in page and ask for a new one.');
+      return;
+    }
+    // Signed in for password change: the app now shows the "set new password" screen.
+    window.history.replaceState({}, '', '/');
+  }
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--bg, #f5f0e8)' }}>
+      <div style={{ background: '#fff', borderRadius: 14, padding: '40px 36px', width: '100%', maxWidth: 380, boxShadow: '0 4px 24px rgba(0,0,0,0.10)', textAlign: 'center' }}>
+        <div style={{ width: 44, height: 44, background: '#1a4a3a', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'serif', fontWeight: 700, fontSize: 20, color: '#c8902a', margin: '0 auto 14px' }}>M</div>
+        <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 20, fontWeight: 700, color: '#1a4a3a' }}>Choose a new password</div>
+        <div style={{ fontSize: 13, color: '#7a7268', margin: '8px 0 20px' }}>Tap Continue to set a new password for your MaraeHub account.</div>
+        {error && <div style={{ background: '#faeae7', border: '1px solid #f0b8b0', borderRadius: 8, padding: '10px 14px', fontSize: 13, color: '#c0392b', marginBottom: 14 }}>{error}</div>}
+        <button
+          onClick={handleContinue}
+          disabled={working}
+          style={{ width: '100%', padding: '11px', background: '#1a4a3a', color: '#fff', border: 'none', borderRadius: 8, fontSize: 15, fontWeight: 600, cursor: working ? 'not-allowed' : 'pointer', opacity: working ? 0.7 : 1 }}
+        >
+          {working ? 'One moment...' : 'Continue'}
+        </button>
+        {error && (
+          <a href="/" style={{ display: 'inline-block', marginTop: 14, fontSize: 13, color: '#7a7268' }}>Back to sign in</a>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function SetNewPasswordForm({ onDone, forced = false, onSignOut }) {
