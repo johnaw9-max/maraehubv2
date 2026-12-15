@@ -116,6 +116,12 @@ export default function App() {
 
   if (!session) return <LoginPage />;
 
+  // New trustees (and trustees an admin has reset) get a temporary password.
+  // The server marks those accounts, and they must choose their own before using the app.
+  if (!recovering && session.user?.user_metadata?.must_change_password === true) {
+    return <SetNewPasswordForm forced onSignOut={handleLogout} onDone={() => { supabase.auth.refreshSession(); }} />;
+  }
+
   if (profileError) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', flexDirection: 'column', gap: 16 }}>
@@ -151,7 +157,7 @@ export default function App() {
   return <CommunityPortal profile={profile} onLogout={handleLogout} />;
 }
 
-function SetNewPasswordForm({ onDone }) {
+function SetNewPasswordForm({ onDone, forced = false, onSignOut }) {
   const [pw, setPw]           = useState('');
   const [pw2, setPw2]         = useState('');
   const [saving, setSaving]   = useState(false);
@@ -161,10 +167,12 @@ function SetNewPasswordForm({ onDone }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-    if (pw.length < 6)    { setError('Password must be at least 6 characters.'); return; }
+    const minLen = forced ? 8 : 6;
+    if (pw.length < minLen) { setError(`Password must be at least ${minLen} characters.`); return; }
     if (pw !== pw2)        { setError('Passwords do not match.'); return; }
     setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password: pw });
+    // Clearing the flag here means the temporary-password screen never shows again.
+    const { error } = await supabase.auth.updateUser({ password: pw, data: { must_change_password: false } });
     setSaving(false);
     if (error) { setError(error.message); return; }
     setSuccess(true);
@@ -176,12 +184,12 @@ function SetNewPasswordForm({ onDone }) {
       <div style={{ background: '#fff', borderRadius: 14, padding: '40px 36px', width: '100%', maxWidth: 380, boxShadow: '0 4px 24px rgba(0,0,0,0.10)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 28 }}>
           <div style={{ width: 44, height: 44, background: '#1a4a3a', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'serif', fontWeight: 700, fontSize: 20, color: '#c8902a', marginBottom: 14 }}>M</div>
-          <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 20, fontWeight: 700, color: '#1a4a3a' }}>Set New Password</div>
-          <div style={{ fontSize: 13, color: '#7a7268', marginTop: 6, textAlign: 'center' }}>Choose a new password for your MaraeHub account.</div>
+          <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 20, fontWeight: 700, color: '#1a4a3a' }}>{forced ? 'Choose your own password' : 'Set New Password'}</div>
+          <div style={{ fontSize: 13, color: '#7a7268', marginTop: 6, textAlign: 'center' }}>{forced ? 'The password you were given is temporary. Choose your own to keep your marae\'s information private.' : 'Choose a new password for your MaraeHub account.'}</div>
         </div>
         {success ? (
           <div style={{ background: '#e8f4ef', border: '1px solid #a8d8c0', borderRadius: 8, padding: '14px 16px', fontSize: 14, color: '#1a4a3a', textAlign: 'center' }}>
-            ✓ Password updated! Redirecting you now...
+            {forced ? '✓ Password saved. Taking you in now...' : '✓ Password updated! Redirecting you now...'}
           </div>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -192,7 +200,7 @@ function SetNewPasswordForm({ onDone }) {
                 type="password"
                 value={pw}
                 onChange={e => setPw(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder={forced ? 'At least 8 characters' : 'At least 6 characters'}
                 required
                 style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #e0dbd4', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
               />
@@ -215,6 +223,11 @@ function SetNewPasswordForm({ onDone }) {
             >
               {saving ? 'Saving...' : 'Set Password'}
             </button>
+            {forced && onSignOut && (
+              <button type="button" onClick={onSignOut} style={{ background: 'none', border: 'none', color: '#7a7268', fontSize: 13, cursor: 'pointer', textDecoration: 'underline' }}>
+                Sign out for now
+              </button>
+            )}
           </form>
         )}
       </div>

@@ -56,6 +56,8 @@ serve(async (req) => {
       user_metadata: {
         full_name: fullName.trim(),
         committee_role: committeeRole || 'Trustee',
+        // The app makes this person choose their own password at first sign-in.
+        must_change_password: true,
       },
     });
 
