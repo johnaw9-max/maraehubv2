@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { formatDay } from '../lib/complianceEvidence';
 import { buildAuditList, suggestedResult } from '../lib/keyAudit';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 
 const DAY_FMT = iso => (iso ? formatDay(String(iso).slice(0, 10)) : '');
 
-// The quarterly key-equipment audit. Shows only the items marked Key, worst first, so the
+// The key items audit. Shows only the items marked Key, worst first, so the
 // auditor can see at a glance whether the important things are done on time and have proof.
 // Recording the audit keeps who checked, the result and what was checked, and completes the
 // repeating audit task.
@@ -17,6 +18,7 @@ const CHIP = {
 };
 
 export default function KeyAudit({ items, me, onClose, onRecorded }) {
+  const [howOpen, toggleHow] = usePersistedOpen('key_audit_howto', false);
   const [completions, setCompletions] = useState(null);
   const [past, setPast] = useState([]);
   const [result, setResult] = useState('');
@@ -75,9 +77,18 @@ export default function KeyAudit({ items, me, onClose, onRecorded }) {
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal" style={{ maxWidth: 760 }}>
-        <div className="modal-title">✔ Quarterly key-equipment audit</div>
-        <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 12 }}>
-          Are the important things being done when they should be? Anything overdue, with no date, or with no proof on file is at the top.
+        <div className="modal-title">✔ Key items audit</div>
+        <div data-testid="audit-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 16px', marginBottom: 12 }}>
+          <button type="button" data-testid="audit-howto-toggle" aria-expanded={howOpen} onClick={toggleHow}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
+            <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
+            <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{howOpen ? '▲ Hide' : '▼ Show'}</span>
+          </button>
+          {howOpen && (
+            <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
+              These are your most important jobs, the ones you ticked “Key item” on. Look them over. Choose All good if they are fine, or Issues found if not, then press Record audit to save who checked and when.
+            </div>
+          )}
         </div>
         {error && <div className="alert alert-error">{error}</div>}
 

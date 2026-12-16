@@ -41,7 +41,7 @@ function MaintenanceHowItWorks({ open, onToggle }) {
       <button type="button" data-testid="howto-toggle" aria-expanded={open} onClick={onToggle}
         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
         <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
-        <span aria-hidden="true" style={{ fontSize: 14 }}>{open ? '▴' : '▾'}</span>
+        <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{open ? '▲ Hide' : '▼ Show'}</span>
       </button>
       {open && (
       <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
@@ -110,6 +110,13 @@ const EP_SEED_ITEMS = [
   { name: 'Emergency communications plan — contact community if power/internet down',  renewal_months: 12, notes: 'Document the plan: phone trees, community radio channel, meeting point. Test annually.', legal_basis: 'Good practice', legal_basis_detail: 'A way to reach whanau and the community when power or internet is down.' },
   { name: 'Marae structure — roof, walls, foundations checked for storm readiness',    renewal_months: 6,  notes: 'Visual inspection after major weather events. Engage qualified builder for structural assessment annually.', legal_basis: 'Good practice', legal_basis_detail: 'Finds storm and flood damage risks early. Building work itself must meet the Building Act 2004; confirm with your council.' },
 ];
+
+// "Every year", "Every 6 months": plain words for how often an item comes round.
+function renewalWords(months) {
+  const n = Number(months);
+  if (n >= 12 && n % 12 === 0) { const y = n / 12; return y === 1 ? 'Every year' : `Every ${y} years`; }
+  return n === 1 ? 'Every month' : `Every ${n} months`;
+}
 
 // One-word reason label shown beside an item so a trustee can see at a glance
 // whether it is a legal duty or good practice. Derived from legal_basis text;
@@ -1020,7 +1027,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               {entityName && <span style={{ fontSize: 14, background: 'var(--surface2)', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 20, padding: '3px 10px', fontWeight: 600 }}>{entityName}</span>}
               {linkedReminder && (
                 <span style={{ fontSize: 14, background: 'var(--surface2)', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 20, padding: '3px 10px', fontWeight: 600 }}>
-                  🔧 Linked: {linkedReminder.assets?.name || 'Asset'} — {linkedReminder.type}
+                  🔧 Asset: {linkedReminder.assets?.name || 'linked asset'} — {linkedReminder.type}
                 </span>
               )}
               {linkedDocument && (
@@ -1049,7 +1056,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             <div style={{ fontSize: 14, color: 'var(--text3)' }}>
               {item.due_date && <span>Next due: <strong style={{ color: status === 'overdue' ? 'var(--danger)' : 'var(--text2)' }}>{fmt(item.due_date)}</strong></span>}
               {item.due_date && item.renewal_months && <span style={{ margin: '0 6px' }}>·</span>}
-              {item.renewal_months && <span>Renews every {item.renewal_months >= 12 ? `${item.renewal_months / 12}yr` : `${item.renewal_months}mo`}</span>}
+              {item.renewal_months && <span>{renewalWords(item.renewal_months)}</span>}
               {(item.due_date || item.renewal_months) && item.responsible_name && <span style={{ margin: '0 6px' }}>·</span>}
               {item.responsible_name && <span>👤 {item.responsible_name}</span>}
               {item.last_checked_date && (
@@ -1381,7 +1388,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         </div>
         {section === 'items' && (
           <div style={{ display: 'flex', gap: 8 }}>
-            {KEY_AUDIT && <button className="btn" onClick={() => setShowAudit(true)} style={{ fontSize: 14 }}>✔ Quarterly audit</button>}
+            {KEY_AUDIT && <button className="btn" onClick={() => setShowAudit(true)} style={{ fontSize: 14 }}>✔ Key items audit</button>}
             <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
               + Add Item
             </button>
@@ -1561,7 +1568,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 }}
               >
                 <span>{(showNeverAssessed || searchingItems) ? '▲' : '▼'}</span>
-                <span>📋 Not yet assessed — {neverAssessedItems.length} item{neverAssessedItems.length !== 1 ? 's' : ''}</span>
+                <span>📋 Not checked yet — {neverAssessedItems.length} item{neverAssessedItems.length !== 1 ? 's' : ''}</span>
               </button>
               {(showNeverAssessed || searchingItems) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
@@ -1891,7 +1898,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                   <label style={{ fontSize: 14 }}>
                     <input type="checkbox" checked={!!itemForm.is_key} onChange={e => setItemForm(f => ({ ...f, is_key: e.target.checked }))} />{' '}
-                    <strong>Key item</strong>: included in the quarterly audit (building warrant of fitness, extinguishers, alarms, evacuation routes)
+                    <strong>Key item</strong>: included in the key items audit (building warrant of fitness, extinguishers, alarms, evacuation routes)
                   </label>
                 </div>
               )}

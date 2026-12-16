@@ -12,6 +12,9 @@ import { isResolutionOpen } from '../lib/resolutionStatus';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import MinutesReader from './MinutesReader';
 import DropInMinutes from './DropInMinutes';
+import MinutesNote from './MinutesNote';
+import { DropInHelp } from './DropInHelp';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { headerToForm, foundSummary } from '../lib/minutesHeader';
 import { REPEAT_OPTIONS, MAX_REPEATS, clampCount, buildRepeatDates } from '../lib/repeatMeetings';
 import { holdUpdates } from '../lib/updateGuard';
@@ -1136,6 +1139,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
   // Drop in minutes: switched on per app with REACT_APP_MINUTES_READER=on (test app first).
   const dropInOn = process.env.REACT_APP_MINUTES_READER === 'on';
   const [showDropIn, setShowDropIn] = useState(false);
+  const [dropInHelpOpen, toggleDropInHelp] = usePersistedOpen('dropin_howto', false);
   const [dropInNote, setDropInNote] = useState(null); // set while a dropped-in meeting is being checked
   const [autoReadId, setAutoReadId] = useState(null); // a dropped-in meeting whose minutes are read on opening
   const [diMaraeName, setDiMaraeName] = useState('');
@@ -1422,6 +1426,8 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
         )}
       </div>
 
+      {dropInOn && mainTab === 'meetings' && <DropInHelp open={dropInHelpOpen} onToggle={toggleDropInHelp} />}
+      {mainTab === 'meetings' && <MinutesNote />}
       {dropInOn && <DropInConsent />}
       {dropInOn && showDropIn && mainTab === 'meetings' && (
         <DropInMinutes

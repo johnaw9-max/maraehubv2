@@ -115,7 +115,7 @@ export default function NavSidebar({ profile, activeTab, setActiveTab, groups, i
                 <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
                   {gsStatus.completed} of {gsStatus.total}
                   <button type="button" data-testid="gs-toggle" aria-expanded={gsOpen} aria-label={gsOpen ? 'Hide Getting Started list' : 'Show Getting Started list'} onClick={toggleGs}
-                    style={{ marginLeft: 8, background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', fontSize: 11 }}>{gsOpen ? '▲' : '▼'}</button>
+                    style={{ marginLeft: 8, background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', fontSize: 11 }}>{gsOpen ? '▲ Hide' : '▼ Show'}</button>
                 </span>
               </div>
               <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 8, height: 6, overflow: 'hidden', marginBottom: 10 }}>

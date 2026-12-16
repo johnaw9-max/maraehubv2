@@ -251,11 +251,11 @@ const HELP_TOPICS = {
           { q: 'What is “Add proof?”', a: 'After you complete a compliance or maintenance task on the Task Board, a box asks “Done. Add proof?”. A photo, contractor report or certificate is kept with that record, so it is easy to find later. You can press Skip and add proof later from the item’s History.' },
         ] : []),
         ...(KEY_AUDIT_HELP ? [
-          { q: 'What is the quarterly audit?', a: [
+          { q: 'What is the key items audit?', a: [
             { text: 'A quick check that the important things are being done on time and have proof.' },
             { header: 'How to use it:', items: [
               'Edit an item and tick “Key item” for the important things, for example the building warrant of fitness, fire extinguishers, alarms and evacuation routes.',
-              'Click “✔ Quarterly audit” at the top of the schedule.',
+              'Click “✔ Key items audit” at the top of the schedule.',
               'The list shows each Key item with its Last done, Next due and whether it has proof. Anything overdue, with no date, or with no proof on file is at the top.',
               'Choose All good or Issues found, add a note if you like, and press “Record audit”. It keeps who checked, the result and the note.',
             ]},
