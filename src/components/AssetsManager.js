@@ -12,6 +12,7 @@ import RecordSchedule from './RecordSchedule';
 import AssetDocuments from './AssetDocuments';
 import ServiceDates from './ServiceDates';
 import { lifeCycle, STAGE_LABEL } from '../lib/assetLifeCycle';
+import AssetPinNote from './AssetPinNote';
 
 // Non-assets (first aid kits, test and tag, extinguishers...) get their own board next to assets,
 // and every record shows its linked checks, history and proof. REACT_APP_NON_ASSETS=on.
@@ -449,6 +450,8 @@ export default function AssetsManager({ onStartWorkflow }) {
             <p style={{ fontSize: 14, color: 'var(--text3)', marginTop: 2 }}>{selectedAsset.category === 'Non-asset' ? 'Service' : selectedAsset.category} · {selectedAsset.location || 'No location'}</p>
           </div>
         </div>
+
+        <AssetPinNote assetId={selectedAsset.id} />
 
         {NON_ASSETS && (
           <>

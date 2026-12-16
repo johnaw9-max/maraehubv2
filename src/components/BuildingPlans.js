@@ -30,7 +30,7 @@ export const PIN_TYPES = [
   { value: 'torch_radio',       label: 'Torch / radio',       icon: '🔦' },
   { value: 'generator',         label: 'Generator',           icon: '🔋' },
   { value: 'key_box',           label: 'Key box / keys',      icon: '🔑' },
-  { value: 'other',             label: 'Other',               icon: '📌' },
+  { value: 'other',             label: 'Asset or other',      icon: '📌' },
 ];
 const pinMeta = t => PIN_TYPES.find(p => p.value === t) || PIN_TYPES[PIN_TYPES.length - 1];
 
@@ -433,6 +433,16 @@ export default function BuildingPlans({ entities = [] }) {
     setShowPinModal(true);
   }
 
+  // Choosing an asset fills in the name, unless the person typed their own.
+  function pickPinAsset(id) {
+    setPinForm(f => {
+      const prev = assets.find(a => a.id === f.asset_id);
+      const next = assets.find(a => a.id === id);
+      const untouched = !f.label.trim() || (prev && f.label === prev.name);
+      return { ...f, asset_id: id, label: untouched ? (next ? next.name : '') : f.label };
+    });
+  }
+
   async function handleSavePin() {
     if (!pinForm.label.trim()) { setPinError('Say where it is or what it is, e.g. "Kitchen, by the back door".'); return; }
     setPinSaving(true); setPinError('');
@@ -821,11 +831,21 @@ ${planHtml}
                 {PIN_TYPES.map(t => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
               </select>
             </div>
+            {pinForm.pin_type === 'other' && assets.length > 0 && (
+              <div className="form-group">
+                <label className="form-label">Which asset?</label>
+                <select className="form-input" data-testid="pin-asset-first" value={pinForm.asset_id} onChange={e => pickPinAsset(e.target.value)}>
+                  <option value="">Not an asset</option>
+                  {assets.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>For a heat pump, fridge or mower. Its next service date shows on the pin.</div>
+              </div>
+            )}
             <div className="form-group">
               <label className="form-label">Where / which one? *</label>
               <input className="form-input" value={pinForm.label} onChange={e => setPinForm(f => ({ ...f, label: e.target.value }))} placeholder="e.g. Kitchen, by the back door" />
             </div>
-            {assets.length > 0 && (
+            {assets.length > 0 && pinForm.pin_type !== 'other' && (
               <div className="form-group">
                 <label className="form-label">Linked asset (optional)</label>
                 <select className="form-input" value={pinForm.asset_id} onChange={e => setPinForm(f => ({ ...f, asset_id: e.target.value }))}>

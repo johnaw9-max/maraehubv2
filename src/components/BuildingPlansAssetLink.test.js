@@ -34,3 +34,24 @@ test('a pin linked to an overdue asset shows its service status', async () => {
   expect(info.textContent).toContain('overdue since');
   act(() => root.unmount());
 });
+
+test('an asset or other pin asks which asset first and fills in its name', async () => {
+  mockData.emergency_plan_pins = [{ id: 'pin2', plan_id: 'p1', pin_type: 'other', label: '', x_pct: 20, y_pct: 20, notes: null, asset_id: null }];
+  mockData.assets = [{ id: 'a2', name: 'Heat pump' }, { id: 'a3', name: 'Ride-on mower' }];
+  const div = document.createElement('div');
+  document.body.appendChild(div);
+  const root = createRoot(div);
+  await act(async () => { root.render(<BuildingPlans entities={[]} />); });
+  await act(async () => {});
+  await act(async () => { div.querySelector('button[title^="Asset or other"]').click(); });
+  const edit = [...div.querySelectorAll('button')].find(b => b.textContent === 'Edit');
+  await act(async () => { edit.click(); });
+  const select = document.querySelector('[data-testid="pin-asset-first"]');
+  expect(select).not.toBeNull();
+  expect(document.body.textContent).not.toContain('Linked asset (optional)');
+  const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+  await act(async () => { setValue.call(select, 'a2'); select.dispatchEvent(new Event('change', { bubbles: true })); });
+  const label = [...document.querySelectorAll('input.form-input')].find(i => i.value === 'Heat pump');
+  expect(label).toBeDefined();
+  act(() => root.unmount());
+});
