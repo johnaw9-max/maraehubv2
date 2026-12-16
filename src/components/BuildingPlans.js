@@ -4,12 +4,15 @@ import { logAudit } from '../lib/audit';
 import FormError from './FormError';
 import BuildingCompliancePanel from './BuildingCompliance';
 import { assetServiceStatus, STATUS_COLOURS, statusText } from '../lib/planAssetStatus';
+import { pinScheduleStatus, scheduleStatusText } from '../lib/pinScheduleStatus';
 
 // Building Plan: upload a picture of a floor plan, drop pins on it for the things
 // people need to find fast in an emergency. Pins are saved as a percentage of the
 // picture so they stay in place on any screen. The picture is shrunk before upload
 // so a plan costs well under 1 MB of the marae's storage allowance.
 
+// Pins for serviced equipment show the date from the Maintenance Schedule. Switched on per app with REACT_APP_PIN_SERVICE=on.
+const PIN_SERVICE = process.env.REACT_APP_PIN_SERVICE === 'on';
 const BUCKET = 'emergency-response-evidence';
 const MAX_SIDE = 2000;
 
@@ -108,6 +111,7 @@ export default function BuildingPlans({ entities = [] }) {
   const [pins, setPins] = useState([]);
   const [assets, setAssets] = useState([]);
   const [reminders, setReminders] = useState([]);
+  const [scheduleItems, setScheduleItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notReady, setNotReady] = useState(false); // tables not switched on for this marae yet
@@ -166,6 +170,12 @@ export default function BuildingPlans({ entities = [] }) {
       setAssets(aRes.error ? [] : (aRes.data || []).filter(a => a.name));
       setReminders(rRes.error ? [] : (rRes.data || []));
     } catch { setAssets([]); setReminders([]); }
+    if (PIN_SERVICE) {
+      try {
+        const cRes = await supabase.from('compliance_items').select('id, name, category, due_date, not_applicable_at');
+        setScheduleItems(cRes.error ? [] : (cRes.data || []));
+      } catch { setScheduleItems([]); }
+    }
     const missing = e => e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|schema cache/i.test(e.message || ''));
     if (missing(plansRes.error) || missing(pinsRes.error)) {
       setNotReady(true);
@@ -186,6 +196,8 @@ export default function BuildingPlans({ entities = [] }) {
   const isDrawn = !!(selectedPlan && !selectedPlan.image_path);
   const layout = (selectedPlan && Array.isArray(selectedPlan.layout)) ? selectedPlan.layout : [];
   const planPins = pins.filter(p => p.plan_id === selectedId);
+  // A pin linked to an asset keeps showing the asset. Otherwise serviced equipment shows the schedule.
+  const scheduleFor = p => (PIN_SERVICE && !p.asset_id ? pinScheduleStatus(p.pin_type, scheduleItems) : null);
 
   // Private bucket: make a fresh signed link whenever the chosen plan changes.
   useEffect(() => {
@@ -507,7 +519,7 @@ ${planHtml}
       style={{
         position: 'absolute', left: `${p.x_pct}%`, top: `${p.y_pct}%`, transform: 'translate(-50%, -50%)',
         width: 30, height: 30, borderRadius: '50%',
-        border: p.id === activePinId ? '3px solid var(--brand)' : (p.asset_id && assetServiceStatus(p.asset_id, reminders)?.status !== 'none' ? `3px solid ${STATUS_COLOURS[assetServiceStatus(p.asset_id, reminders).status]}` : '2px solid #fff'),
+        border: p.id === activePinId ? '3px solid var(--brand)' : (scheduleFor(p) && scheduleFor(p).status !== 'none' ? `3px solid ${STATUS_COLOURS[scheduleFor(p).status]}` : p.asset_id && assetServiceStatus(p.asset_id, reminders)?.status !== 'none' ? `3px solid ${STATUS_COLOURS[assetServiceStatus(p.asset_id, reminders).status]}` : '2px solid #fff'),
         background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.4)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0,
         opacity: movingPinId === p.id ? 0.4 : 1,
       }}>
@@ -672,6 +684,15 @@ ${planHtml}
                   </div>
                 );
               })()}
+              {scheduleFor(activePin) && (() => {
+                const st = scheduleFor(activePin);
+                return (
+                  <div data-testid="pin-schedule" style={{ fontSize: 13, marginTop: 6, color: STATUS_COLOURS[st.status], fontWeight: 600 }}>
+                    📅 {scheduleStatusText(st)}
+                    <button type="button" className="btn-secondary" style={{ fontSize: 12, marginLeft: 10 }} onClick={() => window.dispatchEvent(new CustomEvent('marae:navigate', { detail: 'compliance' }))}>Open schedule</button>
+                  </div>
+                );
+              })()}
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => openEditPin(activePin)}>Edit</button>
                 <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => { setMovingPinId(activePin.id); setActivePinId(null); }}>Move</button>
@@ -686,6 +707,7 @@ ${planHtml}
               {planPins.map(p => (
                 <div key={p.id} onClick={() => setActivePinId(p.id)} style={{ fontSize: 14, padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
                   {pinMeta(p.pin_type).icon} <strong>{pinMeta(p.pin_type).label}</strong> — {p.label}
+                  {scheduleFor(p) && <span style={{ color: STATUS_COLOURS[scheduleFor(p).status], fontWeight: 600 }}> · {scheduleStatusText(scheduleFor(p))}</span>}
                 </div>
               ))}
             </div>
