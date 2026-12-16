@@ -52,7 +52,7 @@ export default function AskCompliance({ items, sourcesByKey }) {
       <ConsentModal />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 700, fontSize: 15 }}>💬 Ask a question</div>
-        <button type="button" data-testid="ask-toggle" aria-expanded={shown} onClick={toggleShown} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--text2)' }}>{shown ? 'Hide ▲' : 'Show ▼'}</button>
+        <button type="button" data-testid="ask-toggle" aria-expanded={shown} onClick={toggleShown} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, color: 'var(--text3)' }}>{shown ? '▲ Hide' : '▼ Show'}</button>
       </div>
       {shown && (<>
       <div style={{ fontSize: 13, color: 'var(--text2)', margin: '4px 0 6px' }}>
