@@ -113,7 +113,7 @@ export default function BuildingPlans({ entities = [] }) {
   const [assets, setAssets] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [scheduleItems, setScheduleItems] = useState([]);
-  const [pinHowOpen, togglePinHow] = usePersistedOpen('pin_service_howto', false);
+  const [pinHowOpen, togglePinHow] = usePersistedOpen('pin_service_howto', true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notReady, setNotReady] = useState(false); // tables not switched on for this marae yet
@@ -545,7 +545,7 @@ ${planHtml}
           </button>
           {pinHowOpen && (
             <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
-              Pins for fire extinguishers, alarms, first aid kits, generators and defibrillators show their next date from the Maintenance Schedule. Green is in date, orange is due soon and red is overdue. To change a date, change it in the Maintenance Schedule.
+              Some pins show when that equipment is next due for a check or service: extinguishers, alarms, first aid kits, generators and defibrillators. Green is in date, orange is due soon and red is overdue. The date comes from the Maintenance Schedule, so change it there.
             </div>
           )}
         </div>
