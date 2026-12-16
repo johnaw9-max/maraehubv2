@@ -1423,7 +1423,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
         )}
       </div>
 
-      {mainTab === 'meetings' && <MinutesNote dropInOn={dropInOn} />}
+      {mainTab === 'meetings' && <MinutesNote />}
       {dropInOn && <DropInConsent />}
       {dropInOn && showDropIn && mainTab === 'meetings' && (
         <DropInMinutes
