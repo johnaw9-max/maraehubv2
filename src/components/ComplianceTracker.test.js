@@ -231,7 +231,7 @@ test('a not_set item is bucketed under Not yet assessed and shows its chip word 
   const container = await renderTracker({}, [NOT_SET_ITEM]);
   expect(getItemComplianceStatus(NOT_SET_ITEM)).toBe('not_set');
 
-  const neverAssessedBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Not yet assessed'));
+  const neverAssessedBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Not checked yet'));
   expect(neverAssessedBtn).toBeTruthy();
   await act(async () => { Simulate.click(neverAssessedBtn); });
 
@@ -307,7 +307,7 @@ describe('not applicable, with a reason', () => {
 
   test('a not-applicable item is out of the never-assessed list and shown, with its reason, in its own section', async () => {
     const c = await renderTracker({}, [EP_MARKER, NEW_ITEM, NA_ITEM]);
-    expect(c.textContent).toContain('Not yet assessed — 1 item');
+    expect(c.textContent).toContain('Not checked yet — 1 item');
     expect(c.textContent).toContain('Not applicable to us — 1 item');
     // the item sits only in the not-applicable section (collapsed by default, so its reason is not yet on screen)
     expect(c.textContent).not.toContain('Employer duty item');
@@ -320,7 +320,7 @@ describe('not applicable, with a reason', () => {
 
   test('marking an item not applicable needs a reason, then saves reason and time without deleting anything', async () => {
     const c = await renderTracker({}, [EP_MARKER, NEW_ITEM]);
-    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Not yet assessed'));
+    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Not checked yet'));
     await act(async () => { Simulate.click(never); });
     await act(async () => { Simulate.click(c.querySelector('[data-testid="mark-not-applicable"]')); });
     // empty reason is refused
@@ -368,7 +368,7 @@ describe('sources on an item', () => {
     return container;
   }
   const open = async (c, name) => {
-    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Not yet assessed'));
+    const never = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Not checked yet'));
     await act(async () => { Simulate.click(never); });
     const row = findRow(c, name);
     const clickable = Array.from(row.querySelectorAll('div')).find(d => d.textContent.includes(name) && d.onclick !== undefined) || row.firstChild;
