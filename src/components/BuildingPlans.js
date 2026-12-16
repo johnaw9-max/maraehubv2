@@ -5,6 +5,7 @@ import FormError from './FormError';
 import BuildingCompliancePanel from './BuildingCompliance';
 import { assetServiceStatus, STATUS_COLOURS, statusText } from '../lib/planAssetStatus';
 import { pinScheduleStatus, scheduleStatusText } from '../lib/pinScheduleStatus';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 
 // Building Plan: upload a picture of a floor plan, drop pins on it for the things
 // people need to find fast in an emergency. Pins are saved as a percentage of the
@@ -112,6 +113,7 @@ export default function BuildingPlans({ entities = [] }) {
   const [assets, setAssets] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [scheduleItems, setScheduleItems] = useState([]);
+  const [pinHowOpen, togglePinHow] = usePersistedOpen('pin_service_howto', false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notReady, setNotReady] = useState(false); // tables not switched on for this marae yet
@@ -534,6 +536,20 @@ ${planHtml}
       <div style={{ fontSize: 14, color: 'var(--text3)', maxWidth: 640, marginBottom: 16 }}>
         Draw a simple plan of your marae, or upload a picture of your floor plan, then drop pins where people need to find things fast — first aid, fire gear, shut-offs and exits. Shown as a drawing only, not to scale.
       </div>
+      {PIN_SERVICE && (
+        <div data-testid="pin-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 16px', marginBottom: 14, maxWidth: 640 }}>
+          <button type="button" data-testid="pin-howto-toggle" aria-expanded={pinHowOpen} onClick={togglePinHow}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
+            <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
+            <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{pinHowOpen ? '▲ Hide' : '▼ Show'}</span>
+          </button>
+          {pinHowOpen && (
+            <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
+              Pins for fire extinguishers, alarms, first aid kits, generators and defibrillators show their next date from the Maintenance Schedule. Green is in date, orange is due soon and red is overdue. To change a date, change it in the Maintenance Schedule.
+            </div>
+          )}
+        </div>
+      )}
       <FormError message={loadError} />
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
