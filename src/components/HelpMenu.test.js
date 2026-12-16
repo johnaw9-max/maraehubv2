@@ -39,7 +39,7 @@ const TERERE = {
 const OPEKE_LIKE = { REACT_APP_GOALS_BY_YEAR: 'on', REACT_APP_BOARD_REPORT_EXPORT: 'on', REACT_APP_MINUTES_READER: 'on' };
 
 const NEW_QUESTIONS = [
-  ['Where did the ✓ Done button go?', 'Done button go'], ['What is “Add proof?”', 'Add proof'], ['What is the quarterly audit?', 'quarterly audit'],
+  ['Where did the ✓ Done button go?', 'Done button go'], ['What is “Add proof?”', 'Add proof'], ['What is the key items audit?', 'key items audit'],
   ['What are Assets and Services?', 'Assets and Services'], ['Why can’t I type the service dates on an asset?', 'service dates on an asset'],
   ['What is “Coming up” on the Board View?', 'Coming up'], ['How do I see my goals by year?', 'goals by year'],
   ['Can I print or copy the Board Report?', 'Board Report'], ['What is “Drop in minutes”?', 'Drop in minutes'],

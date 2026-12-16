@@ -1381,7 +1381,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         </div>
         {section === 'items' && (
           <div style={{ display: 'flex', gap: 8 }}>
-            {KEY_AUDIT && <button className="btn" onClick={() => setShowAudit(true)} style={{ fontSize: 14 }}>✔ Quarterly audit</button>}
+            {KEY_AUDIT && <button className="btn" onClick={() => setShowAudit(true)} style={{ fontSize: 14 }}>✔ Key items audit</button>}
             <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
               + Add Item
             </button>
@@ -1891,7 +1891,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                   <label style={{ fontSize: 14 }}>
                     <input type="checkbox" checked={!!itemForm.is_key} onChange={e => setItemForm(f => ({ ...f, is_key: e.target.checked }))} />{' '}
-                    <strong>Key item</strong>: included in the quarterly audit (building warrant of fitness, extinguishers, alarms, evacuation routes)
+                    <strong>Key item</strong>: included in the key items audit (building warrant of fitness, extinguishers, alarms, evacuation routes)
                   </label>
                 </div>
               )}
