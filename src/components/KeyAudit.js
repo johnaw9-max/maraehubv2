@@ -86,7 +86,7 @@ export default function KeyAudit({ items, me, onClose, onRecorded }) {
           </button>
           {howOpen && (
             <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
-              Checks the items marked Key. Choose All good or Issues found, then press Record audit.
+              These are your most important jobs, the ones you ticked “Key item” on. Look them over. Choose All good if they are fine, or Issues found if not, then press Record audit to save who checked and when.
             </div>
           )}
         </div>
