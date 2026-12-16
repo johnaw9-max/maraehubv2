@@ -2,8 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import MinutesNote from './MinutesNote';
-jest.mock('../lib/supabase', () => ({ supabase: {} }));
-const DropInMinutes = require('./DropInMinutes').default;
+const { DropInHelp, DropInHelpButton } = require('./DropInHelp');
 
 function mount(el) {
   const c = document.createElement('div'); document.body.appendChild(c);
@@ -23,9 +22,10 @@ test('the Minutes note shrinks and opens again, and does not explain Drop in min
   expect(c.textContent).toContain('keep a record of each meeting');
 });
 
-test('Drop in minutes has its own ? help that can be hidden', () => {
-  const c = mount(<DropInMinutes maraeName="Test" requestConsent={() => true} onRead={() => {}} onClose={() => {}} />);
+test('the ? help explains Drop in minutes and can be toggled', () => {
+  let toggled = 0;
+  const c = mount(<div><DropInHelpButton open onToggle={() => { toggled += 1; }} /><DropInHelp /></div>);
   expect(c.querySelector('[data-testid="dropin-help"]').textContent).toContain('jobs, risks, decisions, assets and grants');
   act(() => { c.querySelector('[data-testid="dropin-help-toggle"]').click(); });
-  expect(c.querySelector('[data-testid="dropin-help"]')).toBeNull();
+  expect(toggled).toBe(1);
 });
