@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import MinutesNote from './MinutesNote';
-const { DropInHelp, DropInHelpButton } = require('./DropInHelp');
+import { DropInHelp } from './DropInHelp';
 
 function mount(el) {
   const c = document.createElement('div'); document.body.appendChild(c);
@@ -22,10 +22,11 @@ test('the Minutes note shrinks and opens again, and does not explain Drop in min
   expect(c.textContent).toContain('keep a record of each meeting');
 });
 
-test('the ? help explains Drop in minutes and can be toggled', () => {
-  let toggled = 0;
-  const c = mount(<div><DropInHelpButton open onToggle={() => { toggled += 1; }} /><DropInHelp /></div>);
-  expect(c.querySelector('[data-testid="dropin-help"]').textContent).toContain('jobs, risks, decisions, assets and grants');
+test('Drop in minutes how-it-works is a dropdown, closed to start, opens on click', () => {
+  const Probe = () => { const [o, setO] = React.useState(false); return <DropInHelp open={o} onToggle={() => setO(v => !v)} />; };
+  const c = mount(<Probe />);
+  expect(c.textContent).toContain('How Drop in minutes works');
+  expect(c.querySelector('[data-testid="dropin-help"]')).toBeNull();
   act(() => { c.querySelector('[data-testid="dropin-help-toggle"]').click(); });
-  expect(toggled).toBe(1);
+  expect(c.querySelector('[data-testid="dropin-help"]').textContent).toContain('jobs, risks, decisions, assets and grants');
 });
