@@ -12,6 +12,7 @@ import { isResolutionOpen } from '../lib/resolutionStatus';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import MinutesReader from './MinutesReader';
 import DropInMinutes from './DropInMinutes';
+import MinutesNote from './MinutesNote';
 import { headerToForm, foundSummary } from '../lib/minutesHeader';
 import { REPEAT_OPTIONS, MAX_REPEATS, clampCount, buildRepeatDates } from '../lib/repeatMeetings';
 import { holdUpdates } from '../lib/updateGuard';
@@ -1422,6 +1423,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
         )}
       </div>
 
+      {mainTab === 'meetings' && <MinutesNote dropInOn={dropInOn} />}
       {dropInOn && <DropInConsent />}
       {dropInOn && showDropIn && mainTab === 'meetings' && (
         <DropInMinutes
