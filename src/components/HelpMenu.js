@@ -209,8 +209,17 @@ const HELP_TOPICS = {
         { q: 'What is "Link to Asset Service Reminder"?', a: SCHEDULE_NO_DONE_HELP ? 'If a compliance item is really the same real-world obligation as one of your asset service reminders — for example, an annual fire extinguisher service tracked as both an Asset reminder and a Compliance item — you can link them together instead of tracking the same task twice. Once linked, marking the service done on the Assets tab (Mark as Serviced) automatically updates the other, each using its own renewal schedule.' : 'If a compliance item is really the same real-world obligation as one of your asset service reminders — for example, an annual fire extinguisher service tracked as both an Asset reminder and a Compliance item — you can link them together instead of tracking the same task twice. Once linked, marking either one done (Mark Done here, or Mark as Serviced on the Assets tab) automatically updates the other, each using its own renewal schedule.' },
         { q: 'What is "Link to Existing Document"?', a: 'Instead of uploading a fresh copy of a supporting document every time, you can link a compliance item to a document already saved in your Document Library — useful when one document (like a full Emergency Preparedness Plan) is genuinely evidence for more than one compliance item. This is separate from the regular "Document" upload field above it — you can use either, or both, depending on whether the evidence already exists in your Document Library.' },
         { q: 'What is "Link to Existing Expense"?', a: 'If a compliance renewal has a real cost behind it — a fire extinguisher servicing invoice, a BWOF inspection fee — you can link the compliance item to the actual expense already recorded in Finance, instead of the two living as separate, disconnected records. Once linked, the item shows a "💰 Cost" badge with the real amount, and the expense itself shows a matching "🆘 Linked" badge back to the compliance item in Finance — so either screen tells you the full picture, not just half of it.' },
+        { q: 'What is the "Ask a question" box?', a: [
+          { text: 'On the Compliance screen, type a question in everyday words (up to 500 characters), for example whether you need a written evacuation procedure, and press Ask.' },
+          { items: [
+            'The answer is drawn only from your own items and the sources recorded for them. If there is no source, it says so.',
+            'It is a draft for the trustees to decide. It is not legal advice.',
+            'It uses AI, so it only works where your administrator has turned AI features on, and it asks for your OK the first time.',
+            'Press Hide to fold the box away. MaraeHub remembers your choice on that device.',
+          ]},
+        ] },
         { q: 'What is the "Questions for your marae" box?', a: [
-          { text: 'Some items only apply to some marae, for example if the marae has employees, supplies drinking water, or is a registered charity. This box asks those questions in everyday words, and one answer covers every item that depends on it.' },
+          { text: 'Some items only apply to some marae, for example if the marae has employees, supplies drinking water, or is a registered charity. The box asks those questions in everyday words, and one answer covers every item that depends on it. It is on the Our Marae page. The Compliance screen only shows a link to it while any questions are still open, and the box disappears once they are all answered.' },
           { items: [
             'Each question has a "Why we ask" line and a "How to find out" line.',
             'Click the answer that fits your marae. If you answer No, give a short reason for the next trustee.',
@@ -218,7 +227,7 @@ const HELP_TOPICS = {
           ]},
           { text: 'Your answers are the marae\'s own assessment. They are not legal advice.' },
         ] },
-        { q: 'What does "Yes, this applies to us" do?', a: 'Some items show a short question with a "Yes, this applies to us" link. Clicking it records that the item applies to your marae, so it joins your to-do list. You can answer from the item or from the "Questions for your marae" box.' },
+        { q: 'What does "Yes, this applies to us" do?', a: 'Some items show a short question with a "Yes, this applies to us" link. Clicking it records that the item applies to your marae, so it joins your to-do list. You can answer from the item or from the "Questions for your marae" box on Our Marae.' },
         { q: 'What is "What to do next"?', a: SCHEDULE_NO_DONE_HELP ? 'Once you have answered the questions, a "What to do next" box lists the first items that apply to your marae and have not been checked yet. Open one and do the check. Then complete its task on the Task Board and add proof.' : 'Once you have answered the questions, a "What to do next" box lists the first items that apply to your marae and have not been checked yet. Open one, do the check, then click ✓ Done and add evidence.' },
         { q: 'How do I mark an item as not applicable?', a: [
           { text: 'Click "Mark as not applicable to us…" on the item. Write a few words on why not, then Save.' },
@@ -246,6 +255,9 @@ const HELP_TOPICS = {
               : 'When an item is coming due or overdue, a task for it appears on the Task Board. Complete that task there.' },
             { text: 'To record work that was done earlier, open the item’s History and add a past record.' },
           ] },
+        ] : []),
+        ...(TASK_CYCLE_HELP ? [
+          { q: 'Where is “How this works”?', a: 'At the top of this screen there is a grey bar called “How this works”. It is closed to start with. Click it to read a short explanation, or click the small ? beside the screen name to open and close it. MaraeHub remembers whether you left it open, on that device.' },
         ] : []),
         ...(TASK_PROOF_HELP ? [
           { q: 'What is “Add proof?”', a: 'After you complete a compliance or maintenance task on the Task Board, a box asks “Done. Add proof?”. A photo, contractor report or certificate is kept with that record, so it is easy to find later. You can press Skip and add proof later from the item’s History.' },
@@ -318,7 +330,7 @@ const HELP_TOPICS = {
             'Vercel — hosts and delivers the MaraeHub application itself',
             'Xero (optional) — if you choose to connect it, syncs your real accounting data directly into Finance',
             'Google Calendar (optional, personal) — if you choose to connect your own Google account, lets you add individual hui dates to your own calendar. This is a personal connection per trustee, not marae-wide, and nothing is shared between trustees\' calendars',
-            'Anthropic (Claude) — only if your marae\'s administrator turns AI features on. It powers Draft with AI in Minutes, Draft Application (AI) in Grants, and the four AI reports on Board View. It may process information outside New Zealand. The text or summary of your records for that feature is sent when a trustee clicks the button, and the draft is never saved to your records until a trustee reviews it',
+            'Anthropic (Claude) — only if your marae\'s administrator turns AI features on. It powers Draft with AI in Minutes, Draft Application (AI) in Grants, the four AI reports on Board View, and the "Ask a question" box on the Compliance screen. It may process information outside New Zealand. The text or summary of your records for that feature is sent when a trustee clicks the button, and the draft is never saved to your records until a trustee reviews it',
           ]},
           { text: "Your marae's records — compliance items, finance, risk register, minutes, and more — live in their own separate database, never mixed with any other marae's data, and are only accessible to trustees genuinely authorised for your marae, enforced at the database level, not just hidden on a screen." },
           { text: "Files you upload (documents, compliance evidence, receipts) are stored separately: they are kept private. Only signed-in users of your marae can open them, and each file opens through a temporary link that stops working after about an hour. Only trustees can upload, replace, or delete them. Your data is encrypted both in storage and when it's being accessed." },
@@ -908,6 +920,15 @@ const HELP_TOPICS = {
       items: [
         { q: 'Do I need to refresh the page to get the latest version of MaraeHub?', a: 'No. MaraeHub updates itself. When a new version is available it refreshes quietly while you are not typing or in the middle of something, and never during Hui Mode or voice dictation. If you are busy, a small banner appears so you can update when you are ready.' },
         { q: 'It says it could not load my account. What do I do?', a: 'MaraeHub already tries a second time on its own. If you still see the message, tap Try again. If it keeps happening, sign out, sign in again, and let your administrator know.' },
+        { q: 'I forgot my password. What do I do?', a: [
+          { items: [
+            'On the sign-in page, click "Forgot password?", type your email address and press "Send Reset Link".',
+            'Open the email called "Choose a new MaraeHub password" and tap the "Choose a new password" button. If it is not in your inbox, check your junk or spam folder.',
+            'A page with a Continue button opens. Tap Continue yourself, then type your new password (at least 6 characters) twice and press Set Password.',
+          ]},
+          { text: 'The link works once. If it says it has expired, go back and ask for a new one. Please do not forward the email to anyone.' },
+        ] },
+        { q: 'Can I fold away the Getting Started list or the Ask box?', a: 'Yes. The Getting Started list in the side menu has a small ▲ / ▼ button next to "x of y" to fold it away and bring it back. The "Ask a question" box on the Compliance screen has Hide / Show. MaraeHub remembers what you chose on that device, so on a phone and a computer you may need to choose on each.' },
         { q: 'What is the Marae Setup wizard?', a: 'When you first log in, MaraeHub guides you through a 5-step setup to configure your marae — name, location, iwi, hapū, and key details. This helps personalise your dashboard from day one.' },
         { q: 'What are the 5 setup steps?', a: [
           { items: [
@@ -1214,6 +1235,19 @@ const HELP_TOPICS = {
           ]},
           { text: 'Each category only scores if enough data exists — you are never penalised for incomplete setup.' },
           { text: 'The score is proportionally scaled to 100 based on the categories that qualify.' },
+          { text: 'For Compliance, only the items that have been assessed are scored. Items marked "Not yet assessed" are left out, not counted against you.' },
+        ] },
+        { q: 'What does "Partial score" mean, and what is "Not counted in this score"?', a: [
+          { text: 'A high score can look like everything is fine when part of the picture is missing. So when something is left out, the ring turns amber and says "Partial score", and a "Not counted in this score" list under it says what is missing.' },
+          { header: 'It can list things like:', items: [
+            'Compliance items that are not yet assessed',
+            'Finance, when there is not enough finance data yet',
+            'Goals, when none has a target date yet',
+            'Risk, when no risks are recorded yet',
+            'Tasks, when fewer than 3 tasks are recorded',
+            'Emergency Preparedness items that are overdue or not scheduled',
+          ]},
+          { text: 'The score itself is worked out the same way as before. The list only tells you what it does not cover. A full score with nothing listed means every category was counted.' },
         ] },
         { q: 'What do the colours mean?', a: [
           { items: [
@@ -1266,7 +1300,7 @@ const HELP_TOPICS = {
             'Click "Edit" on the resolution.',
             'Set the status to "Completed" (it has been done) or "Cancelled" (it will not go ahead), then save.',
           ]},
-          { text: 'Board View counts every status except Completed and Cancelled as still open, so use one of those two when you are finished with it.' },
+          { text: 'A resolution that is only marked Passed is not counted as waiting. Board View folds it away under "Show … passed resolutions not yet marked complete" so the real overdue items stand out. Nothing is hidden for good: press that line to see them. Every other status except Completed and Cancelled is still counted as open, so use Completed or Cancelled when you are finished with it.' },
         ] },
         ...(REPEAT_HELP_ON ? [
           { q: 'Can I add a meeting that repeats?', a: 'Yes. When you add a new meeting, use "Repeat" to choose every week, every 2 weeks or every month, then enter how many meetings in total (up to 12). MaraeHub creates one meeting for each date. You can then open, edit or delete each meeting on its own.' },

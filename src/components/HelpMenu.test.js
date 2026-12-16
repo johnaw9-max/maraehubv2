@@ -75,4 +75,18 @@ describe('help appears only where the feature is on', () => {
   test('the renamed screen is explained', () => {
     expect(helpFor(TERERE, 'called Maintenance Schedule')).toContain('Why is the Compliance screen called Maintenance Schedule?');
   });
+
+  test('plain help from 16 Dec shows on every marae', () => {
+    [['I forgot my password. What do I do?', 'forgot my password'],
+      ['What is the "Ask a question" box?', 'Ask a question'],
+      ['What does "Partial score" mean, and what is "Not counted in this score"?', 'Partial score'],
+      ['Can I fold away the Getting Started list or the Ask box?', 'fold away']].forEach(([q, term]) => {
+      expect(helpFor({}, term)).toContain(q);
+    });
+  });
+
+  test('How this works help shows only where the task cycle is on', () => {
+    expect(helpFor({}, 'Where is “How this works”?')).not.toContain('Where is “How this works”?');
+    expect(helpFor(TERERE, 'Where is “How this works”?')).toContain('Where is “How this works”?');
+  });
 });
