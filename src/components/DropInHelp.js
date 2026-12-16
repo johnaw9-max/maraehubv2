@@ -8,7 +8,7 @@ export function DropInHelp({ open, onToggle }) {
       <button type="button" data-testid="dropin-help-toggle" aria-expanded={open} onClick={onToggle}
         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
         <strong style={{ fontSize: 14 }}>📥 How Drop in minutes works</strong>
-        <span aria-hidden="true" style={{ fontSize: 14 }}>{open ? '▴' : '▾'}</span>
+        <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{open ? '▲ Hide' : '▼ Show'}</span>
       </button>
       {open && (
         <div data-testid="dropin-help" style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>

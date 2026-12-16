@@ -10,7 +10,7 @@ export default function MinutesNote() {
       <button type="button" data-testid="minutes-note-toggle" aria-expanded={open} onClick={toggle}
         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
         <strong style={{ fontSize: 14 }}>ℹ️ What is Minutes?</strong>
-        <span aria-hidden="true" style={{ fontSize: 14 }}>{open ? '▴' : '▾'}</span>
+        <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{open ? '▲ Hide' : '▼ Show'}</span>
       </button>
       {open && (
         <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
