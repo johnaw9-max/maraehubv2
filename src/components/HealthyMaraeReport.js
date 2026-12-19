@@ -96,7 +96,6 @@ export default function HealthyMaraeReport({ onNavigate }) {
               </div>
             </div>
             {a.open.length === 0 && a.unchecked === 0 && <div style={{ color: 'var(--text2)' }}>Nothing overdue. Nothing due soon.</div>}
-            {a.open.length === 0 && a.unchecked > 0 && <div style={{ color: 'var(--text2)' }}>Nothing overdue. Nothing due soon.</div>}
             {a.open.map(r => (
               <div key={r.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ minWidth: 0 }}>
