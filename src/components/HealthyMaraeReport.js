@@ -1,0 +1,116 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { getItemComplianceStatus, isNotApplicable } from '../lib/complianceStatus';
+
+// Healthy Marae report: one page, one light per area. Read only.
+// Sits beside Board View and changes nothing there. Switched on per app with
+// REACT_APP_HEALTHY_REPORT=on (test app first).
+export const HEALTHY_REPORT_ON = process.env.REACT_APP_HEALTHY_REPORT === 'on';
+
+const LIGHT = {
+  green:  { label: 'Green',       dot: '#1F7A4D', bg: '#DCFCE7', fg: '#14532D' },
+  orange: { label: 'Orange',      dot: '#D97706', bg: '#FFEDD5', fg: '#7C2D12' },
+  red:    { label: 'Red',         dot: '#C0261B', bg: '#FEE2E2', fg: '#7F1D1D' },
+  grey:   { label: 'Not checked', dot: '#6B7280', bg: '#F1F5F9', fg: '#334155' },
+};
+
+function areaName(cat) {
+  const s = String(cat || 'other').replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function fmt(d) {
+  if (!d) return 'no date';
+  return new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// Pure: turn compliance items into areas with a light each.
+export function buildAreas(items) {
+  const by = {};
+  (items || []).filter(i => !isNotApplicable(i)).forEach(i => {
+    const key = i.category || 'other';
+    (by[key] = by[key] || []).push(i);
+  });
+  return Object.keys(by).sort().map(key => {
+    const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i) }));
+    const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon' || r.status === 'not_set');
+    const light = rows.some(r => r.status === 'overdue') ? 'red'
+      : rows.some(r => r.status === 'due_soon') ? 'orange'
+      : rows.some(r => r.status === 'not_set') ? 'grey' : 'green';
+    return { key, name: areaName(key), light, open, total: rows.length };
+  });
+}
+
+export default function HealthyMaraeReport({ onNavigate }) {
+  const [areas, setAreas] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    supabase.from('compliance_items')
+      .select('id, name, category, due_date, last_checked_date, not_applicable_at')
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) setFailed(true); else setAreas(buildAreas(data));
+      });
+    return () => { live = false; };
+  }, []);
+
+  if (failed) return <div className="panel" style={{ padding: 20 }}>Could not load. Please try again.</div>;
+  if (!areas) return <div className="panel" style={{ padding: 20 }}>Loading…</div>;
+
+  const count = l => areas.filter(a => a.light === l).length;
+  const openTotal = areas.reduce((n, a) => n + a.open.length, 0);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div>
+        <h2 style={{ margin: 0 }}>Healthy Marae report</h2>
+        <div style={{ color: 'var(--text2)', marginTop: 4 }}>One light for each area.</div>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        {['green', 'orange', 'red'].map(l => (
+          <div key={l} style={{ flex: '1 1 160px', background: LIGHT[l].bg, color: LIGHT[l].fg, borderRadius: 14, padding: '16px 20px' }}>
+            <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1 }}>{count(l)}</div>
+            <div style={{ fontWeight: 600, marginTop: 4 }}>{LIGHT[l].label} areas</div>
+          </div>
+        ))}
+        <div style={{ flex: '1 1 160px', background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: '16px 20px' }}>
+          <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1 }}>{openTotal}</div>
+          <div style={{ fontWeight: 600, marginTop: 4 }}>Things to do</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        {areas.map(a => (
+          <div key={a.key} className="panel" style={{ flex: '1 1 380px', minWidth: 0, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <div style={{ fontSize: 17, fontWeight: 700 }}>{a.name}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderRadius: 999, padding: '4px 12px 4px 8px', fontSize: 13, fontWeight: 700, background: LIGHT[a.light].bg, color: LIGHT[a.light].fg }}>
+                <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: '50%', background: LIGHT[a.light].dot, display: 'inline-block' }} />
+                {LIGHT[a.light].label}
+              </div>
+            </div>
+            {a.open.length === 0 && <div style={{ color: 'var(--text2)' }}>Nothing overdue. Nothing due soon.</div>}
+            {a.open.map(r => (
+              <div key={r.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{r.name}</div>
+                  <div style={{ fontSize: 13, color: 'var(--text2)' }}>
+                    {r.status === 'overdue' ? 'Overdue: ' : r.status === 'due_soon' ? 'Due: ' : 'Not checked yet. '}{r.status === 'not_set' ? '' : fmt(r.due)}
+                  </div>
+                </div>
+                <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ fontSize: 13, color: 'var(--text2)', maxWidth: 800 }}>
+        Green means nothing we track is overdue. It does not mean the marae meets the law.
+      </div>
+    </div>
+  );
+}

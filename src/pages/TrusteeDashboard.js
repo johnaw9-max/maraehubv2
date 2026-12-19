@@ -6,6 +6,7 @@ import { isAssetInPoorCondition } from '../lib/assetCondition';
 import { readSavedTab, saveTab } from '../lib/tabMemory';
 import Header from '../components/Header';
 import NavSidebar from '../components/NavSidebar';
+import HealthyMaraeReport, { HEALTHY_REPORT_ON } from '../components/HealthyMaraeReport';
 import BookingsManager from '../components/BookingsManager';
 import ProjectsManager from '../components/ProjectsManager';
 import AssetsManager from '../components/AssetsManager';
@@ -42,6 +43,7 @@ const NAV_GROUPS = [
     tabs: [
       { key: 'our_marae', label: 'Our Marae' },
       { key: 'board',     label: 'Board View' },
+      ...(HEALTHY_REPORT_ON ? [{ key: 'healthy', label: 'Healthy Marae' }] : []),
       { key: 'minutes',   label: 'Minutes' },
       { key: 'goals',     label: 'Goals' },
     ],
@@ -517,6 +519,9 @@ export default function TrusteeDashboard({ profile, onLogout }) {
 
         {activeTab === 'calendar' && <CalendarView isTrustee={true} />}
         {activeTab === 'noticeboard' && <NoticeboardManager isTrustee={true} profile={profile} />}
+
+        {/* ── HEALTHY MARAE REPORT (beside Board View, off unless REACT_APP_HEALTHY_REPORT=on) ── */}
+        {activeTab === 'healthy' && HEALTHY_REPORT_ON && <HealthyMaraeReport onNavigate={goToTab} />}
 
         {/* ── MINUTES ────────────────────────────────────────────────────── */}
         {activeTab === 'minutes' && (
