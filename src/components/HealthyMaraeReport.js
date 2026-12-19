@@ -33,11 +33,12 @@ export function buildAreas(items) {
   });
   return Object.keys(by).sort().map(key => {
     const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i) }));
-    const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon' || r.status === 'not_set');
+    const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon');
+    const unchecked = rows.filter(r => r.status === 'not_set').length;
     const light = rows.some(r => r.status === 'overdue') ? 'red'
       : rows.some(r => r.status === 'due_soon') ? 'orange'
       : rows.some(r => r.status === 'not_set') ? 'grey' : 'green';
-    return { key, name: areaName(key), light, open, total: rows.length };
+    return { key, name: areaName(key), light, open, unchecked, total: rows.length };
   });
 }
 
@@ -61,6 +62,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
 
   const count = l => areas.filter(a => a.light === l).length;
   const openTotal = areas.reduce((n, a) => n + a.open.length, 0);
+  const uncheckedTotal = areas.reduce((n, a) => n + a.unchecked, 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -70,15 +72,16 @@ export default function HealthyMaraeReport({ onNavigate }) {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-        {['green', 'orange', 'red'].map(l => (
+        {['green', 'orange', 'red', 'grey'].map(l => (
           <div key={l} style={{ flex: '1 1 160px', background: LIGHT[l].bg, color: LIGHT[l].fg, borderRadius: 14, padding: '16px 20px' }}>
             <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1 }}>{count(l)}</div>
-            <div style={{ fontWeight: 600, marginTop: 4 }}>{LIGHT[l].label} areas</div>
+            <div style={{ fontWeight: 600, marginTop: 4 }}>{l === 'grey' ? 'Not checked yet' : `${LIGHT[l].label} areas`}</div>
           </div>
         ))}
         <div style={{ flex: '1 1 160px', background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: '16px 20px' }}>
           <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1 }}>{openTotal}</div>
-          <div style={{ fontWeight: 600, marginTop: 4 }}>Things to do</div>
+          <div style={{ fontWeight: 600, marginTop: 4 }}>Overdue or due soon</div>
+          <div style={{ fontSize: 13, color: 'var(--text2)' }}>{uncheckedTotal} items not checked yet</div>
         </div>
       </div>
 
@@ -92,18 +95,25 @@ export default function HealthyMaraeReport({ onNavigate }) {
                 {LIGHT[a.light].label}
               </div>
             </div>
-            {a.open.length === 0 && <div style={{ color: 'var(--text2)' }}>Nothing overdue. Nothing due soon.</div>}
+            {a.open.length === 0 && a.unchecked === 0 && <div style={{ color: 'var(--text2)' }}>Nothing overdue. Nothing due soon.</div>}
+            {a.open.length === 0 && a.unchecked > 0 && <div style={{ color: 'var(--text2)' }}>Nothing overdue. Nothing due soon.</div>}
             {a.open.map(r => (
               <div key={r.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{r.name}</div>
                   <div style={{ fontSize: 13, color: 'var(--text2)' }}>
-                    {r.status === 'overdue' ? 'Overdue: ' : r.status === 'due_soon' ? 'Due: ' : 'Not checked yet. '}{r.status === 'not_set' ? '' : fmt(r.due)}
+                    {r.status === 'overdue' ? 'Overdue: ' : 'Due: '}{fmt(r.due)}
                   </div>
                 </div>
                 <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
               </div>
             ))}
+            {a.unchecked > 0 && (
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ color: 'var(--text2)' }}>{a.unchecked} not checked yet</div>
+                <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
+              </div>
+            )}
           </div>
         ))}
       </div>

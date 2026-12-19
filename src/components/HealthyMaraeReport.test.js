@@ -20,5 +20,7 @@ test('due within 30 days is orange; not checked is grey; not applicable is hidde
   ]);
   expect(a.find(x => x.key === 'a').light).toBe('orange');
   expect(a.find(x => x.key === 'b').light).toBe('grey');
+  expect(a.find(x => x.key === 'b').unchecked).toBe(1);
+  expect(a.find(x => x.key === 'b').open).toHaveLength(0);
   expect(a.find(x => x.key === 'c')).toBeUndefined();
 });
