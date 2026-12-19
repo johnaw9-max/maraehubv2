@@ -112,7 +112,7 @@ export default function NavSidebar({ profile, activeTab, setActiveTab, groups, i
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: '#fff' }}>Getting Started</span>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
+                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)' }}>
                   {gsStatus.completed} of {gsStatus.total}
                   <button type="button" data-testid="gs-toggle" aria-expanded={gsOpen} aria-label={gsOpen ? 'Hide Getting Started list' : 'Show Getting Started list'} onClick={toggleGs}
                     style={{ marginLeft: 8, background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', fontSize: 11 }}>{gsOpen ? '▲ Hide' : '▼ Show'}</button>
@@ -133,14 +133,14 @@ export default function NavSidebar({ profile, activeTab, setActiveTab, groups, i
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       fontSize: 9, fontWeight: 700,
                       background: item.done ? 'var(--accent-light)' : 'transparent',
-                      color: item.done ? 'var(--brand)' : 'rgba(255,255,255,0.5)',
+                      color: item.done ? 'var(--brand)' : 'rgba(255,255,255,0.8)',
                       border: `1.5px solid ${item.done ? 'var(--accent-light)' : 'rgba(255,255,255,0.35)'}`,
                     }}>
                       {item.done ? '✓' : ''}
                     </span>
                     <span style={{
                       fontSize: 13,
-                      color: item.done ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.85)',
+                      color: item.done ? 'rgba(255,255,255,0.75)' : '#fff',
                       textDecoration: item.done ? 'line-through' : 'none',
                     }}>
                       {item.label}
