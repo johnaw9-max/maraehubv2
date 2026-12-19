@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { getItemComplianceStatus, isNotApplicable } from '../lib/complianceStatus';
+import { indexSources, sourcesForItem, safeUrl, isFullyChecked, NO_SOURCE_NOTE } from '../lib/itemSources';
 
 // Healthy Marae report: one page, one light per area. Read only.
 // Sits beside Board View and changes nothing there. Switched on per app with
@@ -66,7 +67,7 @@ export function buildAreas(items) {
     (by[key] = by[key] || []).push(i);
   });
   return AREA_ORDER.filter(k => by[k]).map(key => {
-    const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i) }));
+    const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i), source_keys: i.source_keys }));
     const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon');
     const unchecked = rows.filter(r => r.status === 'not_set').length;
     const light = rows.some(r => r.status === 'overdue') ? 'red'
@@ -76,18 +77,43 @@ export function buildAreas(items) {
   });
 }
 
+// Source line under each item, built from the register (never written by AI).
+function ItemSource({ item, sources }) {
+  const list = sourcesForItem(item, sources);
+  if (list.length === 0) return <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{NO_SOURCE_NOTE}</div>;
+  return (
+    <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
+      Source:{' '}
+      {list.map((src, n) => {
+        const link = safeUrl(src.url);
+        return (
+          <span key={src.key}>
+            {n > 0 && '; '}
+            {link ? <a href={link} target="_blank" rel="noopener noreferrer">{src.name}</a> : src.name}
+            {!isFullyChecked(src) && ' (partly checked)'}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function HealthyMaraeReport({ onNavigate }) {
   const [areas, setAreas] = useState(null);
+  const [sources, setSources] = useState({});
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
     supabase.from('compliance_items')
-      .select('id, name, category, due_date, last_checked_date, not_applicable_at')
+      .select('id, name, category, due_date, last_checked_date, not_applicable_at, source_keys')
       .then(({ data, error }) => {
         if (!live) return;
         if (error) setFailed(true); else setAreas(buildAreas(data));
       });
+    // Sources come from the same register the Compliance tab uses. If they cannot load, items say so.
+    supabase.from('legal_sources').select('key, name, status, url')
+      .then(({ data }) => { if (live && data) setSources(indexSources(data)); });
     return () => { live = false; };
   }, []);
 
@@ -137,6 +163,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
                   <div style={{ fontSize: 13, color: 'var(--text2)' }}>
                     {r.status === 'overdue' ? 'Overdue: ' : 'Due: '}{fmt(r.due)}
                   </div>
+                  <ItemSource item={r} sources={sources} />
                 </div>
                 <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
               </div>
