@@ -14,9 +14,43 @@ const LIGHT = {
   grey:   { label: 'Not checked', dot: '#6B7280', bg: '#F1F5F9', fg: '#334155' },
 };
 
-function areaName(cat) {
-  const s = String(cat || 'other').replace(/_/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
+// The six areas of the Marae Governance and Compliance Framework (Draft v0.4, Part 3),
+// plus Drinking water, which the Framework lists as a cross-cutting topic.
+export const AREA_ORDER = [
+  'Governance and accountability',
+  'People, health and safety',
+  'Buildings, assets and facilities',
+  'Emergency and resilience',
+  'Financial and organisational management',
+  'Information, privacy and continuity',
+  'Drinking water',
+  'Other',
+];
+
+const CATEGORY_AREA = {
+  trustee: 'Governance and accountability',
+  health_safety: 'People, health and safety',
+  building: 'Buildings, assets and facilities',
+  civil_defence: 'Emergency and resilience',
+  emergency_preparedness: 'Emergency and resilience',
+  insurance: 'Financial and organisational management',
+  water: 'Drinking water',
+};
+
+// Items filed under "other" are placed by what they are about. Anything not
+// matched stays under "Other" so nothing is hidden.
+const OTHER_RULES = [
+  [/annual return|performance report|financ|insur|budget|account/i, 'Financial and organisational management'],
+  [/backed up|back up|backup|restore|privacy/i, 'Information, privacy and continuity'],
+  [/charit|governed|trustee|minutes|conflict/i, 'Governance and accountability'],
+  [/oven|van\b|vehicle|wof|rego|service|roof|building|asset|generator/i, 'Buildings, assets and facilities'],
+];
+
+export function areaFor(item) {
+  const byCat = CATEGORY_AREA[String(item.category || '').toLowerCase()];
+  if (byCat) return byCat;
+  const hit = OTHER_RULES.find(([re]) => re.test(item.name || ''));
+  return hit ? hit[1] : 'Other';
 }
 
 function fmt(d) {
@@ -28,17 +62,17 @@ function fmt(d) {
 export function buildAreas(items) {
   const by = {};
   (items || []).filter(i => !isNotApplicable(i)).forEach(i => {
-    const key = i.category || 'other';
+    const key = areaFor(i);
     (by[key] = by[key] || []).push(i);
   });
-  return Object.keys(by).sort().map(key => {
+  return AREA_ORDER.filter(k => by[k]).map(key => {
     const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i) }));
     const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon');
     const unchecked = rows.filter(r => r.status === 'not_set').length;
     const light = rows.some(r => r.status === 'overdue') ? 'red'
       : rows.some(r => r.status === 'due_soon') ? 'orange'
       : rows.some(r => r.status === 'not_set') ? 'grey' : 'green';
-    return { key, name: areaName(key), light, open, unchecked, total: rows.length };
+    return { key, name: key, light, open, unchecked, total: rows.length };
   });
 }
 
