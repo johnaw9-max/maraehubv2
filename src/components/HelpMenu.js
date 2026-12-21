@@ -219,7 +219,7 @@ const HELP_TOPICS = {
           ]},
         ] },
         { q: 'What is the "Questions for your marae" box?', a: [
-          { text: 'Some items only apply to some marae, for example if the marae has employees, supplies drinking water, or is a registered charity. The box asks those questions in everyday words, and one answer covers every item that depends on it. It is on the Our Marae page. The Compliance screen only shows a link to it while any questions are still open, and the box disappears once they are all answered.' },
+          { text: 'Some items only apply to some marae, for example if the marae has employees, supplies drinking water, or is a registered charity. The box asks those questions in everyday words, and one answer covers every item that depends on it. It is at the bottom of the Our Marae page, folded away. Press Show to answer. The Compliance screen only shows a link to it while any questions are still open, and the box disappears once they are all answered.' },
           { items: [
             'Each question has a "Why we ask" line and a "How to find out" line.',
             'Click the answer that fits your marae. If you answer No, give a short reason for the next trustee.',

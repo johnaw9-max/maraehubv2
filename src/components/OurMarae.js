@@ -153,9 +153,6 @@ export default function OurMarae({ isAdmin, onNavigate }) {
         )}
       </div>
 
-      {/* ONE-TIME QUESTIONS ABOUT THE MARAE (which duties apply). Renders nothing once all are answered. */}
-      <ComplianceTracker questionsOnly />
-
       {/* MAINTENANCE AND COMPLIANCE AT A GLANCE */}
       {COMPLIANCE_CARD && complianceItems && complianceItems.length > 0 && (() => {
         const { counts, next } = summariseMaintenance(complianceItems);
@@ -366,6 +363,9 @@ export default function OurMarae({ isAdmin, onNavigate }) {
           )}
         </CARD>
       </SECTION>
+
+      {/* ONE-TIME (at the bottom, folded away by default) QUESTIONS ABOUT THE MARAE (which duties apply). Renders nothing once all are answered. */}
+      <ComplianceTracker questionsOnly />
 
     </div>
   );
