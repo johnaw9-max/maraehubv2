@@ -924,8 +924,7 @@ ${specialisedSection}
             { key: 'history',        label: '📜 History' },
             { key: 'hazards',        label: '⚠️ Hazards' },
             { key: 'warnings',       label: '📡 How We\'ll Be Warned' },
-            { key: 'skilled_people', label: '👷 Skilled People' },
-            { key: 'contacts',       label: '📞 Contacts' },
+            { key: 'people',         label: '👥 People' },
             { key: 'capacity',       label: '🏠 Can We Host?' },
             { key: 'welfare',        label: '🤝 Welfare Check' },
             { key: 'response_history', label: '📖 Response History' },
@@ -1041,9 +1040,11 @@ ${specialisedSection}
         </div>
       )}
 
-      {/* ── SKILLED PEOPLE ────────────────────────────────────────────────── */}
-      {section === 'skilled_people' && (
+      {/* ── PEOPLE (contacts first, then skilled people) ──────────────────── */}
+      {section === 'people' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {CONTACT_LISTS.map(renderPersonList)}
+
           {SKILL_LISTS.map(renderPersonList)}
 
           <div>
@@ -1068,13 +1069,6 @@ ${specialisedSection}
               + Add another skill
             </button>
           </div>
-        </div>
-      )}
-
-      {/* ── CONTACTS ──────────────────────────────────────────────────────── */}
-      {section === 'contacts' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {CONTACT_LISTS.map(renderPersonList)}
         </div>
       )}
 
