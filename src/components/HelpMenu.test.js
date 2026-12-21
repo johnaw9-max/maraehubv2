@@ -98,4 +98,11 @@ describe('Help: adding a trustee and resetting a password', () => {
     expect(helpFor({}, 'Reset Password')).toContain('A trustee cannot sign in. What do I do?');
     expect(helpFor({}, 'Set Password')).toContain('A trustee cannot sign in. What do I do?');
   });
+
+  test('first sign-in and sign-in problems are explained, and the Copy message button is named', () => {
+    expect(helpFor({}, 'Choose your own password')).toContain('I was given a temporary password. What happens when I sign in?');
+    expect(helpFor({}, 'Press Show on the password box')).toContain('I cannot sign in. What should I check?');
+    expect(helpFor({}, 'Copy message')).toContain('How do I add a trustee who has no account yet?');
+    expect(helpFor({}, 'Copy message')).toContain('A trustee cannot sign in. What do I do?');
+  });
 });
