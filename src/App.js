@@ -219,7 +219,7 @@ function SetNewPasswordForm({ onDone, forced = false, onSignOut }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-    const minLen = forced ? 8 : 6;
+    const minLen = 8;
     if (pw.length < minLen) { setError(`Password must be at least ${minLen} characters.`); return; }
     if (pw !== pw2)        { setError('Passwords do not match.'); return; }
     setSaving(true);
@@ -252,7 +252,7 @@ function SetNewPasswordForm({ onDone, forced = false, onSignOut }) {
                 type="password"
                 value={pw}
                 onChange={e => setPw(e.target.value)}
-                placeholder={forced ? 'At least 8 characters' : 'At least 6 characters'}
+                placeholder="At least 8 characters"
                 required
                 style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #e0dbd4', borderRadius: 8, fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
               />
@@ -279,6 +279,9 @@ function SetNewPasswordForm({ onDone, forced = false, onSignOut }) {
               <button type="button" onClick={onSignOut} style={{ background: 'none', border: 'none', color: '#7a7268', fontSize: 13, cursor: 'pointer', textDecoration: 'underline' }}>
                 Sign out for now
               </button>
+            )}
+            {forced && (
+              <div style={{ fontSize: 12, color: '#7a7268', textAlign: 'center' }}>Stuck? Ask your admin trustee.</div>
             )}
           </form>
         )}
