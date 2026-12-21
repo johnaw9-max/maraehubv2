@@ -496,10 +496,22 @@ describe('calmer top of the page', () => {
 
   test('on Our Marae the questions show alone and can be answered', async () => {
     const Q_ITEM = { ...DOCUMENT_ITEM, id: 'q1', name: 'Charity return filed', framework_class: 'conditional_legal', applies: 'not_answered', applicability_test: 'Does the marae employ anyone?', category: 'other' };
+    localStorage.setItem('mh_help_marae_questions', 'open');
     const c = await renderTracker({ questionsOnly: true }, [Q_ITEM]);
     expect(c.querySelector('[data-testid="question-panel"]')).not.toBeNull();
     expect(c.querySelector('[data-testid="group-yes"]')).not.toBeNull();
     expect(c.querySelector('[data-testid="ask-compliance"]')).toBeNull();
+    localStorage.removeItem('mh_help_marae_questions');
+  });
+
+  test('on Our Marae the questions are folded to one line until opened', async () => {
+    localStorage.removeItem('mh_help_marae_questions');
+    const Q_ITEM = { ...DOCUMENT_ITEM, id: 'q1', name: 'Charity return filed', framework_class: 'conditional_legal', applies: 'not_answered', applicability_test: 'Does the marae employ anyone?', category: 'other' };
+    const c = await renderTracker({ questionsOnly: true }, [Q_ITEM]);
+    expect(c.querySelector('[data-testid="question-panel"]')).not.toBeNull();
+    expect(c.textContent).toContain('Questions for your marae (1)');
+    expect(c.querySelector('[data-testid="questions-toggle"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="group-yes"]')).toBeNull();
   });
 
   test('on Our Marae nothing is shown once every question is answered', async () => {

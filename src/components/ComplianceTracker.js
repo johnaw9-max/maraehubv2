@@ -939,15 +939,21 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const neverAssessedItems = filteredItems.filter(i => getItemComplianceStatus(i) === 'not_set');
 
   const [howOpen, toggleHow] = useHowItWorks();
+  // The questions box is folded away by default (it is a lot to read); the trustee's choice is remembered on this device.
+  const [qOpen, toggleQ] = usePersistedOpen('marae_questions', false);
   // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
   function renderQuestionPanel() {
             const groups = groupOpenQuestions(items);
             if (groups.length === 0) return null;
             return (
               <div data-testid="question-panel" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 14 }}>
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>Questions for your marae ({groups.length})</div>
-                <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }}>One answer covers every item that depends on it. If you do not know yet, leave it. The report will say it is not yet answered.</div>
-                {groups.map(g => (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>Questions for your marae ({groups.length})</div>
+                  <button type="button" data-testid="questions-toggle" aria-expanded={qOpen} aria-label={qOpen ? 'Hide questions' : 'Show questions'} onClick={toggleQ}
+                    style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 14 }}>{qOpen ? '▲ Hide' : '▼ Show'}</button>
+                </div>
+                {qOpen && <div style={{ fontSize: 13, color: 'var(--text2)', margin: '2px 0 10px' }}>One answer covers every item that depends on it. If you do not know yet, leave it. The report will say it is not yet answered.</div>}
+                {qOpen && groups.map(g => (
                   <div key={g.question} data-testid="question-group" style={{ borderTop: '1px solid var(--border)', padding: '10px 0' }}>
                     <div style={{ fontSize: 15, fontWeight: 700 }}>{g.plainQuestion || g.question}</div>
                     {g.why && <div style={{ fontSize: 13, margin: '2px 0' }}><strong>Why we ask:</strong> {g.why}</div>}
