@@ -90,3 +90,12 @@ describe('help appears only where the feature is on', () => {
     expect(helpFor(TERERE, 'Where is “How this works”?')).toContain('Where is “How this works”?');
   });
 });
+
+describe('Help: adding a trustee and resetting a password', () => {
+  test('shows on every marae, and finds the real button names in the answers', () => {
+    expect(helpFor({}, 'Create Trustee Account')).toContain('How do I add a trustee who has no account yet?');
+    expect(helpFor({}, 'Add Trustee Directly')).toContain('How do I add a trustee who has no account yet?');
+    expect(helpFor({}, 'Reset Password')).toContain('A trustee cannot sign in. What do I do?');
+    expect(helpFor({}, 'Set Password')).toContain('A trustee cannot sign in. What do I do?');
+  });
+});

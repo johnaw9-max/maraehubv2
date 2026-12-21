@@ -1611,6 +1611,24 @@ const HELP_TOPICS = {
           ]},
           { text: 'MaraeHub will send them a magic link by email — they click the link and land directly on the Trustee Dashboard, ready to use the platform. No passwords to set, no Supabase dashboard needed.' },
         ] },
+        { q: 'How do I add a trustee who has no account yet?', a: [
+          { text: 'Admin trustees only. Go to Settings → Trustee Permissions.' },
+          { items: [
+            'Under "Add Trustee Directly", type their name and email.',
+            'Press "+ Create Trustee Account".',
+            'Give them their email and the temporary password by phone or in person. Please do not email it.',
+            'They sign in with it, and may be asked to choose their own password.',
+          ]},
+        ] },
+        { q: 'A trustee cannot sign in. What do I do?', a: [
+          { text: 'Admin trustees only. Go to Settings → Trustee Permissions.' },
+          { items: [
+            'Find their name and press "🔑 Reset Password".',
+            'Type a password for them, or leave it blank to get one made for you. Press "Set Password".',
+            'Give them the new password by phone or in person.',
+          ]},
+          { text: 'They can also press "Forgot password?" on the sign-in page. An email with a reset link is sent to them.' },
+        ] },
         { q: 'How do I change a trustee\'s permission level?', a: [
           { text: 'Go to Settings → Trustee Permissions (Admin Trustees only).' },
           { text: 'Each trustee in the list has two buttons — "Standard" and "Admin". The highlighted button shows their current level. Click the other button to change them.' },
