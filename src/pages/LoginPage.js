@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import PasswordInput from '../components/PasswordInput';
+import { plainSignInError } from '../lib/copyText';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -19,7 +21,7 @@ export default function LoginPage() {
     setError('');
     const trimmedEmail = email.trim();
     const { error } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
-    if (error) setError(error.message);
+    if (error) setError(plainSignInError(error.message));
     // Fire-and-forget: feeds the login-attempt-burst check in check-deadlines
     // (14yhc7kpfz3 Step 2). Never blocks login on this, never surfaces its
     // own errors to the user -- logging shouldn't be able to break login.
@@ -97,6 +99,7 @@ export default function LoginPage() {
                 <label className="form-label">Email</label>
                 <input
                   type="email"
+                  autoComplete="username"
                   className="form-input"
                   placeholder="you@email.com"
                   value={email}
@@ -107,9 +110,9 @@ export default function LoginPage() {
 
               <div className="form-group">
                 <label className="form-label">Password</label>
-                <input
-                  type="password"
+                <PasswordInput
                   className="form-input"
+                  autoComplete="current-password"
                   placeholder="••••••••"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
@@ -135,6 +138,9 @@ export default function LoginPage() {
               >
                 Forgot password?
               </button>
+            </div>
+            <div style={{ textAlign: 'center', marginTop: 10, fontSize: 12, color: 'var(--text3)' }}>
+              Can't sign in? Ask your admin trustee.
             </div>
           </>
         )}

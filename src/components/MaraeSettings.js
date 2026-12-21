@@ -6,6 +6,8 @@ import RoleSetupModal from './RoleSetup';
 import { fetchAssignableItems, fetchTrusteeDecisions, reassignItems } from '../lib/trusteeWorkload';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import RecordsExport from './RecordsExport';
+import PasswordInput from './PasswordInput';
+import { copyText, signInMessage } from '../lib/copyText';
 
 const EMPTY_FORM = {
   marae_name: '', location: '', iwi: '', hapu: '', phone: '', email: '', website: '',
@@ -128,6 +130,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
   const [resetPassword, setResetPassword] = useState('');
   const [resetCustomPw, setResetCustomPw] = useState('');
   const [resetConfirmTarget, setResetConfirmTarget] = useState(null);
+  const [messageCopied, setMessageCopied] = useState(false);
   const [resettingId, setResettingId] = useState(null);
 
   // Offboarding / handover (86d44q123, Steps 2-4)
@@ -580,6 +583,14 @@ export default function MaraeSettings({ profile, isAdmin }) {
   function openResetModal(trustee) {
     setResetCustomPw('');
     setResetConfirmTarget(trustee);
+  }
+
+  async function copySignInMessage({ name, email, password }) {
+    const ok = await copyText(signInMessage({ name, email, password, appUrl: window.location.origin }));
+    if (ok) {
+      setMessageCopied(true);
+      setTimeout(() => setMessageCopied(false), 2500);
+    }
   }
 
   async function confirmResetPassword() {
@@ -1346,9 +1357,9 @@ export default function MaraeSettings({ profile, isAdmin }) {
           {pwSuccess && <div className="alert alert-success">✓ Password updated successfully.</div>}
           <div className="form-group">
             <label className="form-label">New Password</label>
-            <input
+            <PasswordInput
               className="form-input"
-              type="password"
+              autoComplete="new-password"
               value={pwNew}
               onChange={e => setPwNew(e.target.value)}
               placeholder="At least 8 characters"
@@ -1356,9 +1367,9 @@ export default function MaraeSettings({ profile, isAdmin }) {
           </div>
           <div className="form-group">
             <label className="form-label">Confirm New Password</label>
-            <input
+            <PasswordInput
               className="form-input"
-              type="password"
+              autoComplete="new-password"
               value={pwConfirm}
               onChange={e => setPwConfirm(e.target.value)}
               placeholder="Repeat your new password"
@@ -1578,6 +1589,13 @@ export default function MaraeSettings({ profile, isAdmin }) {
                   <div><strong>Email:</strong> {addSuccess.email}</div>
                   <div><strong>Temporary Password:</strong> {addSuccess.tempPassword}</div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => copySignInMessage({ name: addSuccess.name, email: addSuccess.email, password: addSuccess.tempPassword })}
+                  style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #a8d8c0', background: '#fff', color: '#1a4a3a', fontSize: 13, cursor: 'pointer', marginBottom: 8 }}
+                >
+                  {messageCopied ? '✓ Copied' : '📋 Copy message'}
+                </button>
                 <div style={{ fontSize: 11, color: 'var(--text3)' }}>They will be asked to choose their own password when they first sign in.</div>
               </div>
             )}
@@ -2033,6 +2051,12 @@ export default function MaraeSettings({ profile, isAdmin }) {
                 style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text2)', fontSize: 14, cursor: 'pointer' }}
               >
                 📋 Copy Password
+              </button>
+              <button
+                onClick={() => copySignInMessage({ name: resetTarget.full_name, email: resetTarget.email, password: resetPassword })}
+                style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text2)', fontSize: 14, cursor: 'pointer' }}
+              >
+                {messageCopied ? '✓ Copied' : '📋 Copy message'}
               </button>
               <button
                 onClick={() => { setResetTarget(null); setResetPassword(''); }}
