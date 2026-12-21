@@ -925,7 +925,7 @@ const HELP_TOPICS = {
           { items: [
             'On the sign-in page, click "Forgot password?", type your email address and press "Send Reset Link".',
             'Open the email called "Choose a new MaraeHub password" and tap the "Choose a new password" button. If it is not in your inbox, check your junk or spam folder.',
-            'A page with a Continue button opens. Tap Continue yourself, then type your new password (at least 6 characters) twice and press Set Password.',
+            'A page with a Continue button opens. Tap Continue yourself, then type your new password (at least 8 characters) twice and press Set Password.',
           ]},
           { text: 'The link works once. If it says it has expired, go back and ask for a new one. Please do not forward the email to anyone.' },
         ] },

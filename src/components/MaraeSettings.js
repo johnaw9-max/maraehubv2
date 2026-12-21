@@ -617,7 +617,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
     e.preventDefault();
     setPwError('');
     setPwSuccess(false);
-    if (pwNew.length < 6)       { setPwError('Password must be at least 6 characters.'); return; }
+    if (pwNew.length < 8)       { setPwError('Password must be at least 8 characters.'); return; }
     if (pwNew !== pwConfirm)    { setPwError('Passwords do not match.'); return; }
     setPwSaving(true);
     const { error } = await supabase.auth.updateUser({ password: pwNew });
@@ -1339,7 +1339,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
           Change Password
         </div>
         <p style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 20 }}>
-          Set a new password for your account. Must be at least 6 characters.
+          Set a new password for your account. Must be at least 8 characters.
         </p>
         <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {pwError   && <div className="alert alert-error">{pwError}</div>}
@@ -1351,7 +1351,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
               type="password"
               value={pwNew}
               onChange={e => setPwNew(e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
             />
           </div>
           <div className="form-group">
@@ -1565,7 +1565,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
           <div style={{ marginBottom: 20, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
             <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Add Trustee Directly</div>
             <p style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 14 }}>
-              Create a trustee account instantly. A temporary password is generated — share it with the trustee so they can log in and change it from Settings.
+              Create a trustee account. A temporary password is made. Give it to them by phone or in person. They will choose their own password when they first sign in.
             </p>
 
             {addError && <div className="alert alert-error" style={{ marginBottom: 12 }}>{addError}</div>}
@@ -1578,7 +1578,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
                   <div><strong>Email:</strong> {addSuccess.email}</div>
                   <div><strong>Temporary Password:</strong> {addSuccess.tempPassword}</div>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text3)' }}>They can update their password any time from Settings → Change Password.</div>
+                <div style={{ fontSize: 11, color: 'var(--text3)' }}>They will be asked to choose their own password when they first sign in.</div>
               </div>
             )}
 
@@ -1999,7 +1999,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
           <div style={{ background: 'var(--surface)', borderRadius: 12, padding: 28, maxWidth: 420, width: '90%', boxShadow: '0 8px 32px rgba(0,0,0,0.18)' }}>
             <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Password Reset</div>
             <p style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 16 }}>
-              A new temporary password has been set for <strong>{resetTarget.full_name || resetTarget.email}</strong>. Share this with them so they can log in and change it from Settings.
+              A new temporary password has been set for <strong>{resetTarget.full_name || resetTarget.email}</strong>. Give it to them by phone or in person. They will choose their own password when they next sign in.
             </p>
             <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, padding: '12px 16px', fontFamily: 'monospace', fontSize: 16, fontWeight: 700, letterSpacing: 1, marginBottom: 20, textAlign: 'center', userSelect: 'all' }}>
               {resetPassword}
