@@ -7,6 +7,7 @@ import PublicBookingRequest from './pages/PublicBookingRequest';
 import CommunityAutoLogin from './pages/CommunityAutoLogin';
 import WelcomeLanding from './pages/WelcomeLanding';
 import PrivacyPolicy from './pages/PrivacyPolicy';
+import PasswordInput from './components/PasswordInput';
 
 // Lazy-loaded: pulls in supabaseMulti.js (3 extra Supabase clients), which
 // has no reason to exist for anyone except a founder on /founder. Keeping
@@ -248,8 +249,8 @@ function SetNewPasswordForm({ onDone, forced = false, onSignOut }) {
             {error && <div style={{ background: '#faeae7', border: '1px solid #f0b8b0', borderRadius: 8, padding: '10px 14px', fontSize: 13, color: '#c0392b' }}>{error}</div>}
             <div>
               <label style={{ fontSize: 13, fontWeight: 600, color: '#3a3530', display: 'block', marginBottom: 5 }}>New Password</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 value={pw}
                 onChange={e => setPw(e.target.value)}
                 placeholder="At least 8 characters"
@@ -259,8 +260,8 @@ function SetNewPasswordForm({ onDone, forced = false, onSignOut }) {
             </div>
             <div>
               <label style={{ fontSize: 13, fontWeight: 600, color: '#3a3530', display: 'block', marginBottom: 5 }}>Confirm New Password</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 value={pw2}
                 onChange={e => setPw2(e.target.value)}
                 placeholder="Repeat your new password"

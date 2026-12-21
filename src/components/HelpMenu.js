@@ -921,11 +921,27 @@ const HELP_TOPICS = {
       items: [
         { q: 'Do I need to refresh the page to get the latest version of MaraeHub?', a: 'No. MaraeHub updates itself. When a new version is available it refreshes quietly while you are not typing or in the middle of something, and never during Hui Mode or voice dictation. If you are busy, a small banner appears so you can update when you are ready.' },
         { q: 'It says it could not load my account. What do I do?', a: 'MaraeHub already tries a second time on its own. If you still see the message, tap Try again. If it keeps happening, sign out, sign in again, and let your administrator know.' },
+        { q: 'I was given a temporary password. What happens when I sign in?', a: [
+          { items: [
+            'Sign in with your email and the temporary password. Press Show if you want to check what you typed.',
+            'A page called "Choose your own password" opens. Type a new password (at least 8 characters) twice and press Set Password.',
+            'You are taken into MaraeHub. From then on, use your own password. The temporary one stops working.',
+          ]},
+          { text: 'Stuck? Ask your admin trustee.' },
+        ] },
+        { q: 'I cannot sign in. What should I check?', a: [
+          { items: [
+            'Check your email address for typing mistakes or spaces.',
+            'Press Show on the password box and check what you typed.',
+            'Press "Forgot password?" and we will email you a link to choose a new one.',
+            'Still stuck? Ask your admin trustee. They can reset your password in Settings.',
+          ]},
+        ] },
         { q: 'I forgot my password. What do I do?', a: [
           { items: [
             'On the sign-in page, click "Forgot password?", type your email address and press "Send Reset Link".',
             'Open the email called "Choose a new MaraeHub password" and tap the "Choose a new password" button. If it is not in your inbox, check your junk or spam folder.',
-            'A page with a Continue button opens. Tap Continue yourself, then type your new password (at least 8 characters) twice and press Set Password.',
+            'A page with a Continue button opens. Tap Continue yourself, then type your new password (at least 8 characters) twice and press Set Password. Press Show if you want to check what you typed.',
           ]},
           { text: 'The link works once. If it says it has expired, go back and ask for a new one. Please do not forward the email to anyone.' },
         ] },
@@ -1610,6 +1626,24 @@ const HELP_TOPICS = {
             'Enter the new trustee\'s email address and click "✉ Invite Trustee".',
           ]},
           { text: 'MaraeHub will send them a magic link by email — they click the link and land directly on the Trustee Dashboard, ready to use the platform. No passwords to set, no Supabase dashboard needed.' },
+        ] },
+        { q: 'How do I add a trustee who has no account yet?', a: [
+          { text: 'Admin trustees only. Go to Settings → Trustee Permissions.' },
+          { items: [
+            'Under "Add Trustee Directly", type their name and email.',
+            'Press "+ Create Trustee Account".',
+            'Press "📋 Copy message". It copies a short message with the app address, their email and the temporary password. Send it by text or give it in person. Please do not email it.',
+            'They sign in with it, then choose their own password.',
+          ]},
+        ] },
+        { q: 'A trustee cannot sign in. What do I do?', a: [
+          { text: 'Admin trustees only. Go to Settings → Trustee Permissions.' },
+          { items: [
+            'Find their name and press "🔑 Reset Password".',
+            'Type a password for them, or leave it blank to get one made for you. Press "Set Password".',
+            'Press "📋 Copy message" and send it to them by text, or give it in person.',
+          ]},
+          { text: 'They will choose their own password the next time they sign in. They can also press "Forgot password?" on the sign-in page. An email with a reset link is sent to them.' },
         ] },
         { q: 'How do I change a trustee\'s permission level?', a: [
           { text: 'Go to Settings → Trustee Permissions (Admin Trustees only).' },
