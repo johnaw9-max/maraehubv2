@@ -6,6 +6,7 @@ import { logAudit } from '../lib/audit';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import useProfiles from '../lib/useProfiles';
 import { matchPersonName } from '../lib/matchPersonName';
+import { MAX_NOTES_CHARS, notesTooLong } from '../lib/notesLimit';
 import useEntities from '../lib/useEntities';
 import { sendNotification, getEmailByName, meetingActionBody } from '../lib/notify';
 import { ensureTask, closeLinkedTask } from '../lib/taskSync';
@@ -839,7 +840,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
             {showDraftPanel && (
               <div className="panel" style={{ marginTop: 12 }}>
                 <p style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 10 }}>
-                  Paste or type your rough notes from the hui below. MaraeHub will draft a minutes summary and suggest any resolutions and actions it clearly finds in your notes — you review and confirm everything before it's saved. Nothing here is saved automatically.
+                  Paste or type your notes from the hui below. A full written transcript is fine. MaraeHub will draft a minutes summary and suggest any resolutions and actions it clearly finds in your notes — you review and confirm everything before it's saved. Nothing here is saved automatically.
                 </p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
                   <button
@@ -856,20 +857,25 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
                 </div>
                 <p style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 10 }}>
                   {dictationSupported
-                    ? "Voice input works best in English and may not accurately transcribe te reo Māori. Available in Chrome, Edge, and Safari. Your voice is processed by your browser's own speech-recognition service, not sent to MaraeHub's servers."
+                    ? "Voice input is English only. It will get te reo Māori wrong. If your hui was in te reo, paste a written transcript or type a short summary. Available in Chrome, Edge, and Safari. Your voice is processed by your browser, not sent to MaraeHub's servers."
                     : 'Voice input isn\'t available in this browser — try Chrome, Edge, or Safari, or type your notes directly.'}
                 </p>
                 {dictationError && <div className="alert alert-error" style={{ marginBottom: 10 }}>{dictationError}</div>}
                 <textarea
                   className="form-input"
-                  rows={5}
+                  rows={12}
                   value={roughNotes}
                   onChange={e => setRoughNotes(e.target.value)}
                   placeholder="e.g. Discussed the roof leak, agreed to get 2 quotes. Jane to follow up with the plumber by next Friday..."
                   style={{ resize: 'vertical', marginBottom: 10 }}
                 />
+                {notesTooLong(roughNotes) && (
+                  <div className="alert alert-error" style={{ marginBottom: 10 }}>
+                    That is too long for one go ({roughNotes.length.toLocaleString()} of {MAX_NOTES_CHARS.toLocaleString()} letters). Split it in two and draft each part.
+                  </div>
+                )}
                 {draftError && <div className="alert alert-error" style={{ marginBottom: 10 }}>{draftError}</div>}
-                <button className="btn-primary" onClick={generateDraft} disabled={draftLoading || !roughNotes.trim()} style={{ fontSize: 13 }}>
+                <button className="btn-primary" onClick={generateDraft} disabled={draftLoading || !roughNotes.trim() || notesTooLong(roughNotes)} style={{ fontSize: 13 }}>
                   {draftLoading ? '⏳ Drafting…' : '✨ Draft with AI'}
                 </button>
 
