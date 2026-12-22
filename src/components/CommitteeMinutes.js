@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import useProfiles from '../lib/useProfiles';
+import { matchPersonName } from '../lib/matchPersonName';
 import useEntities from '../lib/useEntities';
 import { sendNotification, getEmailByName, meetingActionBody } from '../lib/notify';
 import { ensureTask, closeLinkedTask } from '../lib/taskSync';
@@ -356,6 +357,14 @@ function ActionForm({ initial, onSave, onCancel, saving, error }) {
   );
   function setField(k, v) { setForm(f => ({ ...f, [k]: v })); }
 
+  // A name from the AI is only kept if it is exactly someone on our list.
+  const aiName = initial?.fromAi ? initial.assigned_to : '';
+  useEffect(() => {
+    if (!initial?.fromAi || !profiles.length) return;
+    setForm(f => ({ ...f, assigned_to: matchPersonName(f.assigned_to, profiles) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profiles.length]);
+
   return (
     <div style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: 16, marginBottom: 12 }}>
       {error && <div className="alert alert-error" style={{ marginBottom: 12 }}>{error}</div>}
@@ -374,6 +383,15 @@ function ActionForm({ initial, onSave, onCancel, saving, error }) {
                 </option>
               ))}
             </select>
+          {aiName && !form.assigned_to && (
+            <div style={{ fontSize: 12, marginTop: 4 }}>The notes said "{aiName}". Pick the right person.</div>
+          )}
+          {initial?.fromAi && form.assigned_to && (
+            <label style={{ fontSize: 12, marginTop: 6, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={!!form.sendEmail} onChange={e => setField('sendEmail', e.target.checked)} />
+              Email this person
+            </label>
+          )}
         </div>
         <div className="form-group">
           <label className="form-label">Due Date</label>
@@ -567,7 +585,8 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
     }
 
     // Notify the assignee — fire and forget (new actions only, not edits)
-    if (!editActId && form.assigned_to.trim()) {
+    // Actions that came from the AI draft only email the person if the trustee ticked the box.
+    if (!editActId && form.assigned_to.trim() && (!form.fromAi || form.sendEmail)) {
       const action  = { description: payload.description, assigned_to: payload.assigned_to, due_date: payload.due_date };
       getEmailByName(payload.assigned_to).then(email => {
         if (email) sendNotification(email, `Action assigned to you — ${meeting.title}`, meetingActionBody(action, meeting));
@@ -685,7 +704,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
   }
 
   function addSuggestedAction(a) {
-    setActForm({ ...EMPTY_ACTION, description: a.description, assigned_to: a.assigned_to || '', due_date: a.due_date || '' });
+    setActForm({ ...EMPTY_ACTION, description: a.description, assigned_to: a.assigned_to || '', due_date: a.due_date || '', fromAi: true, sendEmail: false });
     setEditActId(null);
     setActError('');
     setShowActForm(true);
