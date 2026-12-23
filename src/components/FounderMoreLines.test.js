@@ -1,3 +1,4 @@
+jest.mock('../lib/supabase', () => ({ supabase: {} }));
 import { moreLines } from './FounderDashboard';
 
 test('plain lines for follow-through, reminders and coming back', () => {
