@@ -941,6 +941,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const [howOpen, toggleHow] = useHowItWorks();
   // The questions box is folded away by default (it is a lot to read); the trustee's choice is remembered on this device.
   const [qOpen, toggleQ] = usePersistedOpen('marae_questions', false);
+  const [restOpen, toggleRest] = usePersistedOpen('schedule_rest', false);
   // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
   function renderQuestionPanel() {
             const groups = groupOpenQuestions(items);
@@ -1551,9 +1552,28 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
           ) : filteredItems.length === 0 ? (
             <div className="empty-state"><div className="emoji">✅</div><div>No compliance items in this category</div></div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {visibleItems.map(itemsViewMode === 'compact' ? renderCompactItemRow : renderItemRow)}
-            </div>
+            (() => {
+              const rowFn = itemsViewMode === 'compact' ? renderCompactItemRow : renderItemRow;
+              const needs = visibleItems.filter(i => { const st = getItemComplianceStatus(i); return st === 'overdue' || st === 'due_soon'; });
+              const rest = visibleItems.filter(i => !needs.includes(i));
+              const restShown = restOpen || searchingItems;
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div data-testid="needs-attention-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
+                    {needs.length > 0 ? `Needs attention (${needs.length})` : 'Nothing needs attention'}
+                  </div>
+                  {needs.map(rowFn)}
+                  {rest.length > 0 && (
+                    <button type="button" data-testid="everything-else-toggle" onClick={toggleRest} aria-expanded={restShown}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600, color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif' }}>
+                      <span>{restShown ? '▲' : '▼'}</span>
+                      <span>Everything else ({rest.length})</span>
+                    </button>
+                  )}
+                  {restShown && rest.map(rowFn)}
+                </div>
+              );
+            })()
           )}
 
           {/* Not yet assessed — collapsed by default, same pattern as Resolved Incident Archive */}
