@@ -469,9 +469,10 @@ describe('compliance filters are simple', () => {
 });
 
 describe('calmer top of the page', () => {
-  test('the Ask box stays as the open box', async () => {
+  test('the Ask box is folded away until someone presses Show', async () => {
     const c = await renderTracker({}, [EP_MARKER, WORKFLOW_ITEM]);
-    expect(c.textContent).toContain('Answers come only from your compliance items');
+    expect(c.textContent).toContain('Ask a question');
+    expect(c.textContent).not.toContain('Answers come only from your compliance items');
   });
 
   test('no red emergency banner, and the items are still all listed', async () => {

@@ -15,7 +15,7 @@ function niceDate(iso) {
 
 export default function AskCompliance({ items, sourcesByKey }) {
   const [ai, setAi] = useState({ id: null, enabled: false });
-  const [shown, toggleShown] = usePersistedOpen('ask_box', true);
+  const [shown, toggleShown] = usePersistedOpen('ask_box', false);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [sources, setSources] = useState([]);
