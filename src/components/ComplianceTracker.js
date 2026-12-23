@@ -1560,7 +1560,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div data-testid="needs-attention-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
-                    {needs.length > 0 ? `Needs attention (${needs.length})` : 'Nothing needs attention'}
+                    {needs.length > 0 ? `Overdue or due soon (${needs.length})` : 'Nothing overdue or due soon'}
                   </div>
                   {needs.map(rowFn)}
                   {rest.length > 0 && (

@@ -529,7 +529,7 @@ describe('needs attention first', () => {
   test('overdue items are listed first and the rest is folded until Show', async () => {
     localStorage.removeItem('mh_help_schedule_rest');
     const c = await renderTracker({}, [OVERDUE_ITEM, COMPLIANT_ITEM]);
-    expect(c.querySelector('[data-testid="needs-attention-heading"]').textContent).toContain('Needs attention (1)');
+    expect(c.querySelector('[data-testid="needs-attention-heading"]').textContent).toContain('Overdue or due soon (1)');
     expect(c.textContent).toContain(OVERDUE_ITEM.name);
     expect(c.textContent).not.toContain(COMPLIANT_ITEM.name);
     expect(c.querySelector('[data-testid="everything-else-toggle"]').textContent).toContain('Everything else (1)');
