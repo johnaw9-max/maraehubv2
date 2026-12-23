@@ -22,3 +22,17 @@ export async function logAreaView(area, client) {
     return false;
   }
 }
+
+// Seconds spent on an area this visit (the longest stay per day is kept). Seconds only, never content.
+// Sent when the trustee changes area or leaves the page. Never throws.
+export async function logAreaSeconds(area, seconds, client) {
+  try {
+    if (!client || !area || !/^[a-z0-9_]{1,40}$/.test(area)) return false;
+    const s = Math.round(Number(seconds));
+    if (!Number.isFinite(s) || s < 1) return false;
+    await client.rpc('log_area_seconds', { p_area: area, p_seconds: Math.min(s, 3600) });
+    return true;
+  } catch {
+    return false;
+  }
+}
