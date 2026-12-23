@@ -78,7 +78,26 @@ serve(async (req) => {
 
     // Area usage (founder/support accounts excluded inside the function). Failure here never hides the other counts.
     const areaRes = await adminClient.rpc('get_area_usage', { p_days: 30 });
-    const areaUsage = areaRes.error ? [] : (areaRes.data ?? []);
+    const areaUsageBase = areaRes.error ? [] : (areaRes.data ?? []);
+    // Time on screen (seconds, approximate) added to each area row. If this fails the rows stay as they were.
+    let areaUsage = areaUsageBase;
+    try {
+      const depthRes = await adminClient.rpc('get_area_depth', { p_days: 30 });
+      if (!depthRes.error && Array.isArray(depthRes.data)) {
+        const byArea = new Map(depthRes.data.map((d: { area: string }) => [d.area, d]));
+        areaUsage = areaUsageBase.map((r: { area: string }) => {
+          const d = byArea.get(r.area) as { avg_seconds?: number | null; quick_leaves?: number } | undefined;
+          return { ...r, avg_seconds: d?.avg_seconds ?? null, quick_leaves: d?.quick_leaves ?? null };
+        });
+      }
+    } catch (_e) { /* keep the plain rows */ }
+
+    // "Is it helping?" counts (owners, dates, overdue). Counts only. Failure here never hides the other counts.
+    let isItHelping: unknown = null;
+    try {
+      const helpRes = await adminClient.rpc('get_is_it_helping');
+      isItHelping = helpRes.error ? null : (helpRes.data ?? null);
+    } catch (_e) { isItHelping = null; }
 
     // What trustees did, AI uses and reminder emails sent (counts only). Failure here never hides the other counts.
     const actRes = await adminClient.rpc('get_trustee_activity', { p_days: 30 });
@@ -93,6 +112,7 @@ serve(async (req) => {
       aiUses,
       remindersSent:   remindersRes.count ?? 0,
       areaUsage,
+      isItHelping,
       meetings:        meetingsRes.count ?? 0,
       resolutions:     resolutionsRes.count ?? 0,
       documents:       docsRes.count ?? 0,
