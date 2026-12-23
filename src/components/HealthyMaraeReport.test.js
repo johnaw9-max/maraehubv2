@@ -52,3 +52,13 @@ describe('owner', () => {
     expect(a[0].open[0].owner).toBe('Aroha');
   });
 });
+
+describe('owner picker', () => {
+  it('only items without an owner need one', () => {
+    const a = buildAreas([
+      { id: 1, name: 'A', category: 'health_safety', due_date: '2020-01-01', last_checked_date: '2019-01-01', responsible_name: 'Aroha' },
+      { id: 2, name: 'B', category: 'health_safety', due_date: '2020-01-01', last_checked_date: '2019-01-01' },
+    ]);
+    expect(a[0].open.filter(r => !r.owner).map(r => r.id)).toEqual([2]);
+  });
+});

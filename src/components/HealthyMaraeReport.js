@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { getItemComplianceStatus, isNotApplicable } from '../lib/complianceStatus';
+import useProfiles from '../lib/useProfiles';
+import { logAudit } from '../lib/audit';
 import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { indexSources, sourcesForItem, safeUrl, isFullyChecked, NO_SOURCE_NOTE } from '../lib/itemSources';
 
@@ -80,6 +82,33 @@ export function buildAreas(items) {
   });
 }
 
+// "No owner yet" becomes a picker: choose who is responsible, saved straight to the item.
+function OwnerPicker({ item, names, onSaved }) {
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function choose(e) {
+    const name = e.target.value;
+    if (!name) return;
+    setBusy(true); setErr('');
+    const { error } = await supabase.from('compliance_items')
+      .update({ responsible_name: name, updated_at: new Date().toISOString() }).eq('id', item.id);
+    setBusy(false);
+    if (error) { setErr('Could not save. Please try again.'); return; }
+    logAudit({ action: 'update', resourceType: 'compliance_item', resourceId: item.id, resourceName: item.name, metadata: { responsible_name: name } });
+    onSaved(item.id, name);
+  }
+  return (
+    <div className="no-print" style={{ marginTop: 4 }}>
+      <select aria-label={`Choose an owner for ${item.name}`} defaultValue="" onChange={choose} disabled={busy}
+        style={{ fontSize: 14, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', minHeight: 44, maxWidth: '100%' }}>
+        <option value="">Choose an owner</option>
+        {names.map(n => <option key={n} value={n}>{n}</option>)}
+      </select>
+      {err && <div style={{ fontSize: 13, color: 'var(--danger)', marginTop: 2 }}>{err}</div>}
+    </div>
+  );
+}
+
 // An item name that opens that item in Compliance (the one place items are completed).
 function ItemLink({ name, onOpen }) {
   if (!onOpen) return <span>{name}</span>;
@@ -138,6 +167,10 @@ export default function HealthyMaraeReport({ onNavigate }) {
   const [sources, setSources] = useState({});
   const [failed, setFailed] = useState(false);
   const [maraeName, setMaraeName] = useState('');
+  const profiles = useProfiles();
+  const trusteeNames = Array.from(new Set(profiles.filter(p => p.role === 'trustee').map(p => p.full_name).filter(Boolean)));
+  const ownerNames = trusteeNames.length ? trusteeNames : Array.from(new Set(profiles.map(p => p.full_name).filter(Boolean)));
+  const setOwner = (id, name) => setAreas(prev => prev.map(a => ({ ...a, open: a.open.map(r => r.id === id ? { ...r, owner: name } : r) })));
 
   useEffect(() => {
     let live = true;
@@ -219,6 +252,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
                     {r.status === 'overdue' ? 'Overdue: ' : 'Due: '}{fmt(r.due)}
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--text2)' }}>{r.owner ? `Owner: ${r.owner}` : 'No owner yet'}</div>
+                  {!r.owner && ownerNames.length > 0 && <OwnerPicker item={r} names={ownerNames} onSaved={setOwner} />}
                   <ItemSource item={r} sources={sources} />
                 </div>
               </div>
