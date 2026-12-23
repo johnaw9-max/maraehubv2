@@ -8,6 +8,8 @@ import { useSortPreference } from '../lib/useSortPreference';
 import SortSelect from './SortSelect';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
+import { logAudit } from '../lib/audit';
 
 import { groupGoalsByYear } from '../lib/goalsByYear';
 import { buildBoardReportText, buildBoardReportHtml } from '../lib/boardReportExport';
@@ -229,7 +231,7 @@ export default function GoalsReporting() {
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
-  const [itemsViewMode, setItemsViewMode] = useSortPreference('goals_view', 'detailed');
+  const [itemsViewMode, setItemsViewMode] = useSortPreference('goals_view', 'compact');
   const [boardCopied, setBoardCopied] = useState(false);
   const [byYear, setByYear] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
@@ -446,6 +448,18 @@ export default function GoalsReporting() {
   const onTrackGoals = filteredGoals.filter(g => getTrafficLight(g, getEffectiveProgress(g)) === 'green' && g.status !== 'completed').sort(inTierCompare);
   const completedGoals = filteredGoals.filter(g => g.status === 'completed').sort(inTierCompare);
   const visibleGoals = [...behindGoals, ...atRiskGoals, ...onTrackGoals];
+  const needsGoals = [...behindGoals, ...atRiskGoals];
+  const hiddenNeeds = goals.filter(g => ['red', 'orange'].includes(getTrafficLight(g, getEffectiveProgress(g)))).length - needsGoals.length;
+  const [restOpen, toggleRest] = usePersistedOpen('goals_rest', false);
+  const [ownerError, setOwnerError] = useState(null);
+  async function handleSetOwner(goal, name) {
+    if (!name) return;
+    const { error } = await supabase.from('goals').update({ responsible_name: name, updated_at: new Date().toISOString() }).eq('id', goal.id);
+    if (error) { setOwnerError(goal.id); return; }
+    setOwnerError(null);
+    setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, responsible_name: name } : g));
+    logAudit({ entityId: goal.entity_id, action: 'update', resourceType: 'goal', resourceId: goal.id, resourceName: goal.name, metadata: { responsible_name: name } });
+  }
 
   async function boardReportRows() {
     const { data } = await supabase.from('marae_settings').select('marae_name').limit(1).maybeSingle();
@@ -598,7 +612,7 @@ export default function GoalsReporting() {
     const tlCfg = TRAFFIC_LIGHT_CFG[tl];
     const focusArea = FOCUS_AREAS[goal.focus_area] || FOCUS_AREAS.General;
     return (
-      <div key={goal.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+      <div key={goal.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
         <ListRow
           chip={
             <span style={{ fontSize: 12, background: tlCfg.bg, color: tlCfg.dot, borderRadius: 20, padding: '2px 9px', fontWeight: 600, flexShrink: 0, whiteSpace: 'nowrap' }}>
@@ -610,11 +624,21 @@ export default function GoalsReporting() {
             <span key="focus" style={{ fontSize: 12, fontWeight: 600, background: focusArea.bg, color: focusArea.color, borderRadius: 20, padding: '2px 9px', whiteSpace: 'nowrap' }}>
               {focusArea.icon} {focusArea.label}
             </span>,
-            goal.target_date && (
-              <span key="target" style={{ fontSize: 13, whiteSpace: 'nowrap', color: tl === 'red' ? 'var(--danger)' : 'var(--text3)', fontWeight: tl === 'red' ? 700 : 400 }}>
-                Target: {fmt(goal.target_date)}
+            goal.responsible_name ? (
+              <span key="owner" title={goal.responsible_name} style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>👤 {goal.responsible_name}</span>
+            ) : (
+              <span key="owner" style={{ flexShrink: 0 }}>
+                <select aria-label={`Choose an owner for ${goal.name}`} data-testid="goal-owner-select" defaultValue="" onChange={e => handleSetOwner(goal, e.target.value)}
+                  style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
+                  <option value="">Choose an owner</option>
+                  {Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean))).map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+                {ownerError === goal.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
               </span>
             ),
+            <span key="target" style={{ fontSize: 13, whiteSpace: 'nowrap', color: tl === 'red' ? 'var(--danger)' : 'var(--text2)', fontWeight: tl === 'red' ? 700 : 400 }}>
+              {goal.target_date ? `Target: ${fmt(goal.target_date)}` : 'No date'}
+            </span>,
             <span key="pct" style={{ fontSize: 13, fontWeight: 700, color: tlCfg.dot, whiteSpace: 'nowrap' }}>
               {eff}%
             </span>,
@@ -876,7 +900,29 @@ export default function GoalsReporting() {
             <div className="empty-state"><div className="emoji">🎯</div><div>No goals match your filters</div></div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {visibleGoals.map(itemsViewMode === 'compact' ? renderCompactGoalRow : renderGoalRow)}
+              {itemsViewMode === 'compact' ? (
+                <>
+                  <div style={{ fontSize: 14, color: 'var(--text2)' }}>Pick an owner here. Tap Edit to change a date.</div>
+                  <div data-testid="goals-needs-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
+                    {needsGoals.length > 0 ? `Behind or at risk (${needsGoals.length})` : 'Nothing behind or at risk here'}
+                  </div>
+                  {hiddenNeeds > 0 && (
+                    <div data-testid="goals-needs-elsewhere" style={{ fontSize: 13, color: 'var(--danger)' }}>
+                      {hiddenNeeds} more {hiddenNeeds === 1 ? 'goal is' : 'goals are'} behind or at risk under another filter. Choose All to see {hiddenNeeds === 1 ? 'it' : 'them'}.
+                    </div>
+                  )}
+                  {needsGoals.map(renderCompactGoalRow)}
+                  {onTrackGoals.length > 0 && (
+                    <>
+                      <button type="button" data-testid="goals-rest-toggle" className="btn-secondary" onClick={toggleRest}
+                        style={{ alignSelf: 'flex-start', minHeight: 40 }}>
+                        {restOpen ? '▲' : '▼'} Everything else ({onTrackGoals.length})
+                      </button>
+                      {restOpen && onTrackGoals.map(renderCompactGoalRow)}
+                    </>
+                  )}
+                </>
+              ) : visibleGoals.map(renderGoalRow)}
             </div>
           )}
 
