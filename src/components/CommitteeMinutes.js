@@ -804,8 +804,8 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
             <span style={{ fontSize: 11, borderRadius: 20, padding: '2px 10px', fontWeight: 600, background: mtc.bg, color: mtc.color }}>
               {meeting.meeting_type}
             </span>
-            <span style={{ fontSize: 12, color: 'var(--text3)' }}>{fmt(meeting.meeting_date)}</span>
-            {meeting.chairperson && <span style={{ fontSize: 12, color: 'var(--text3)' }}>Chair: {meeting.chairperson}</span>}
+            <span style={{ fontSize: 12, color: 'var(--text2)' }}>{fmt(meeting.meeting_date)}</span>
+            {meeting.chairperson && <span style={{ fontSize: 12, color: 'var(--text2)' }}>Chair: {meeting.chairperson}</span>}
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
@@ -1036,7 +1036,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
                         </div>
                       )}
                       <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>{r.description}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+                      <div style={{ fontSize: 12, color: 'var(--text2)' }}>
                         {r.date_passed && <span>Passed {fmt(r.date_passed)}</span>}
                         {r.notes && <span>{r.date_passed ? ' · ' : ''}{r.notes}</span>}
                       </div>
@@ -1097,7 +1097,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
                         <div style={{ fontSize: 11, color: 'var(--success)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                           <span>📋</span> Added to Task Board
                         </div>
-                        <div style={{ fontSize: 12, color: 'var(--text3)', display: 'flex', gap: 12 }}>
+                        <div style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', gap: 12 }}>
                           {a.assigned_to && <span>👤 {a.assigned_to}</span>}
                           {a.due_date && (
                             <span style={{ color: overdue ? 'var(--danger)' : 'inherit' }}>
@@ -1616,7 +1616,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 14, fontWeight: 600 }}>{m.title}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2, display: 'flex', gap: 10 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2, display: 'flex', gap: 10 }}>
                         {m.chairperson && <span>Chair: {m.chairperson}</span>}
                         {m.created_by && <span>Recorded by: {m.created_by}</span>}
                       </div>

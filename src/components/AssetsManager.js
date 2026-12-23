@@ -1,3 +1,4 @@
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 import React, { useState, useEffect } from 'react';
 import { recordCompletion } from '../lib/complianceCompletions';
 import { supabase } from '../lib/supabase';
@@ -37,6 +38,7 @@ const EMPTY_FORM = { name: '', category: 'Building', location: '', condition: 'g
 const EMPTY_REMINDER = { type: '', due_date: '', recurring: 'annual', owner: '', notes: '' };
 
 export default function AssetsManager({ onStartWorkflow }) {
+  const [restOpen, toggleRest] = usePersistedOpen('assets_rest', false);
   const allProfiles = useProfiles();
   const trustees = allProfiles.filter(p => p.role === 'trustee');
   const [assets, setAssets] = useState([]);
@@ -591,6 +593,121 @@ export default function AssetsManager({ onStartWorkflow }) {
   const displayedAssets = viewAssets
     .filter(a => entityFilter === 'all' || a.entity_id === entityFilter || a.entity_id === null)
     .filter(a => matchesQuery([a.name, a.category, a.location, a.notes], assetSearch));
+  const assetNeedsAttention = a => {
+    const rem = getAssetReminders(a.id);
+    const isInv = a.category === 'Inventory';
+    if (isInv) return a.quantity != null && a.quantity === 0;
+    return rem.some(r => ['overdue', 'due-soon'].includes(getReminderStatus(r)));
+  };
+  const needsAssets = displayedAssets.filter(assetNeedsAttention);
+  const restAssets = displayedAssets.filter(a => !assetNeedsAttention(a));
+
+  const renderAssetRow = a => {
+              const isInv = a.category === 'Inventory';
+              const aReminders = getAssetReminders(a.id);
+              const overdue = aReminders.filter(r => getReminderStatus(r) === 'overdue').length;
+              const dueSoon = aReminders.filter(r => getReminderStatus(r) === 'due-soon').length;
+              const isZeroStock = isInv && a.quantity != null && a.quantity === 0;
+              const isExpanded = expandedIds.has(a.id);
+              const condStyle = a.condition ? (CONDITION_STYLE[a.condition] || CONDITION_STYLE.good) : { color: 'var(--text3)', bg: 'var(--surface2)' };
+              const dotColor = overdue > 0 ? 'var(--danger)' : dueSoon > 0 ? 'var(--warning)' : null;
+              const entityName = a.entity_id ? entities.find(e => e.id === a.entity_id)?.name : null;
+    return (
+                <div key={a.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
+                  <div
+                    onClick={() => toggleExpand(a.id)}
+                    style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', cursor: 'pointer' }}
+                  >
+                    <div style={{ fontSize: 18, flexShrink: 0 }}>{ICONS[a.category] || '📦'}</div>
+                    <div style={{ flex: '1 1 180px', minWidth: 0, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {a.name}
+                    </div>
+                    <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 14, color: 'var(--text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {isInv ? (a.inventory_category || 'Inventory') : (a.category === 'Non-asset' ? 'Service' : a.category)} · {a.location || 'No location'}
+                    </div>
+                    {entityName && (
+                      <span style={{ fontSize: 12, borderRadius: 20, padding: '3px 10px', fontWeight: 600, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', flexShrink: 0 }}>
+                        {entityName}
+                      </span>
+                    )}
+                    <span style={{ fontSize: 14, borderRadius: 20, padding: '3px 10px', fontWeight: 700, color: condStyle.color, background: condStyle.bg, flexShrink: 0 }}>
+                      {a.condition ? a.condition.charAt(0).toUpperCase() + a.condition.slice(1) : 'Not assessed'}
+                    </span>
+                    <div style={{ width: 130, textAlign: 'right', fontSize: 14, fontWeight: 600, flexShrink: 0, color: isZeroStock ? 'var(--danger)' : 'inherit' }}>
+                      {isInv
+                        ? (isZeroStock ? '⚠ Out of stock' : `${a.quantity != null ? a.quantity : '—'} on hand`)
+                        : (a.value ? `$${Number(a.value).toLocaleString()}` : '—')}
+                    </div>
+                    <div style={{ flexShrink: 0, fontSize: 13, fontWeight: 700, color: dotColor || 'inherit', whiteSpace: 'nowrap' }}>
+                      {!isInv && dotColor && (overdue > 0 ? 'Overdue' : 'Due soon')}
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--text2)', flexShrink: 0 }}>{isExpanded ? '▾' : '▸'}</div>
+                  </div>
+
+                  {isExpanded && (
+                    <div style={{ padding: '0 14px 14px 44px', borderTop: '1px solid var(--border)' }}>
+                      {isInv ? (
+                        <div style={{ fontSize: 14, color: 'var(--text2)', margin: '10px 0 8px' }}>
+                          <span style={{ color: 'var(--text3)' }}>Last stocktake: </span>{a.last_stocktake ? formatDate(a.last_stocktake) : '—'}
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: 10 }}>
+                          {overdue > 0 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--danger)', background: '#faeae7', borderRadius: 6, padding: '5px 10px', marginBottom: 8, display: 'inline-block' }}>⚠ {overdue} overdue reminder{overdue > 1 ? 's' : ''}</div>}
+                          {dueSoon > 0 && overdue === 0 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--warning)', background: '#fdf0dc', borderRadius: 6, padding: '5px 10px', marginBottom: 8, display: 'inline-block' }}>🔔 {dueSoon} due soon</div>}
+                          <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 8 }}>
+                            <span style={{ color: 'var(--text3)' }}>Reminders: </span>{aReminders.length}
+                          </div>
+                          {a.replacement_date && (() => {
+                            const days = lifecycleDays(a);
+                            const col  = lifecycleColor(days);
+                            const lbl  = lifecycleLabel(days);
+                            return (
+                              <div style={{ fontSize: 14, marginBottom: 8 }}>
+                                <span style={{ color: 'var(--text3)' }}>Replace by: </span>
+                                <span style={{ fontWeight: 600, color: col }}>{formatDate(a.replacement_date)} ({lbl})</span>
+                                {a.replacement_cost && <span style={{ color: 'var(--text3)', marginLeft: 6 }}>· Est. ${Number(a.replacement_cost).toLocaleString()}</span>}
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      )}
+                      {a.notes && <div style={{ fontSize: 14, color: 'var(--text2)', fontStyle: 'italic', marginBottom: 12 }}>{a.notes}</div>}
+                      {a.source_meeting_id && <div style={{ marginBottom: 12 }}><SourceHuiLink meetingId={a.source_meeting_id} /></div>}
+                      {a.linked_document_id && (() => {
+                        const linkedDoc = documents.find(d => d.id === a.linked_document_id);
+                        return linkedDoc ? (
+                          <div style={{ marginBottom: 12 }}>
+                            <span style={{ fontSize: 14, background: 'var(--surface2)', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 20, padding: '3px 10px', fontWeight: 600 }}>
+                              📄 Evidence: {linkedDoc.title}
+                            </span>
+                          </div>
+                        ) : null;
+                      })()}
+
+                      {NON_ASSETS && !isInv && (() => {
+                        const sch = TASK_CYCLE ? scheduleByAsset[a.id] : null;
+                        const nextDue = sch ? sch.next : ([a.next_service, ...aReminders.map(r => r.due_date)].filter(Boolean).sort()[0] || null);
+                        const lc = lifeCycle(a);
+                        return (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, fontSize: 14, margin: '4px 0 12px' }}>
+                            <span><span style={{ color: 'var(--text3)' }}>Last serviced </span><strong>{(sch ? sch.last : a.last_service) ? formatDate(sch ? sch.last : a.last_service) : '—'}</strong></span>
+                            <span><span style={{ color: 'var(--text3)' }}>Next due </span><strong>{nextDue ? formatDate(nextDue) : '—'}</strong></span>
+                            {lc.usedPct != null && <span><span style={{ color: 'var(--text3)' }}>Life </span><strong>{Math.min(lc.usedPct, 100)}% used · {STAGE_LABEL[lc.stage]}</strong></span>}
+                          </div>
+                        );
+                      })()}
+
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {!isInv && <button onClick={() => openReminders(a)} style={{ fontSize: 14, color: '#fff', background: 'var(--brand)', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>{NON_ASSETS ? '📂 Open record: service, documents, life cycle' : '🔔 Reminders'}</button>}
+                        {NON_ASSETS && !isInv && <button onClick={() => { setDetailTab('documents'); setSelectedAsset(a); }} style={{ fontSize: 14, color: 'var(--brand)', background: 'none', border: '1px solid var(--brand)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontWeight: 600 }}>📎 Add proof (service record, invoice, photo)</button>}
+                        <button onClick={() => openEdit(a)} style={{ fontSize: 14, color: 'var(--brand-light)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Edit</button>
+                        <button onClick={() => handleDelete(a.id)} style={{ fontSize: 14, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Delete</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+  };
 
   return (
     <div>
@@ -742,117 +859,20 @@ export default function AssetsManager({ onStartWorkflow }) {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {displayedAssets.map(a => {
-              const isInv = a.category === 'Inventory';
-              const aReminders = getAssetReminders(a.id);
-              const overdue = aReminders.filter(r => getReminderStatus(r) === 'overdue').length;
-              const dueSoon = aReminders.filter(r => getReminderStatus(r) === 'due-soon').length;
-              const isZeroStock = isInv && a.quantity != null && a.quantity === 0;
-              const isExpanded = expandedIds.has(a.id);
-              const condStyle = a.condition ? (CONDITION_STYLE[a.condition] || CONDITION_STYLE.good) : { color: 'var(--text3)', bg: 'var(--surface2)' };
-              const dotColor = overdue > 0 ? 'var(--danger)' : dueSoon > 0 ? 'var(--warning)' : null;
-              const entityName = a.entity_id ? entities.find(e => e.id === a.entity_id)?.name : null;
-              return (
-                <div key={a.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-                  <div
-                    onClick={() => toggleExpand(a.id)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', cursor: 'pointer' }}
-                  >
-                    <div style={{ fontSize: 18, flexShrink: 0 }}>{ICONS[a.category] || '📦'}</div>
-                    <div style={{ flex: '1 1 180px', minWidth: 0, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {a.name}
-                    </div>
-                    <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 14, color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {isInv ? (a.inventory_category || 'Inventory') : (a.category === 'Non-asset' ? 'Service' : a.category)} · {a.location || 'No location'}
-                    </div>
-                    {entityName && (
-                      <span style={{ fontSize: 12, borderRadius: 20, padding: '3px 10px', fontWeight: 600, color: 'var(--text2)', background: 'var(--surface2)', border: '1px solid var(--border)', flexShrink: 0 }}>
-                        {entityName}
-                      </span>
-                    )}
-                    <span style={{ fontSize: 14, borderRadius: 20, padding: '3px 10px', fontWeight: 700, color: condStyle.color, background: condStyle.bg, flexShrink: 0 }}>
-                      {a.condition ? a.condition.charAt(0).toUpperCase() + a.condition.slice(1) : 'Not assessed'}
-                    </span>
-                    <div style={{ width: 130, textAlign: 'right', fontSize: 14, fontWeight: 600, flexShrink: 0, color: isZeroStock ? 'var(--danger)' : 'inherit' }}>
-                      {isInv
-                        ? (isZeroStock ? '⚠ Out of stock' : `${a.quantity != null ? a.quantity : '—'} on hand`)
-                        : (a.value ? `$${Number(a.value).toLocaleString()}` : '—')}
-                    </div>
-                    <div style={{ width: 10, flexShrink: 0 }}>
-                      {!isInv && dotColor && (
-                        <span
-                          title={overdue > 0 ? `${overdue} overdue reminder${overdue > 1 ? 's' : ''}` : `${dueSoon} due soon`}
-                          style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: dotColor }}
-                        />
-                      )}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text3)', flexShrink: 0 }}>{isExpanded ? '▲' : '▼'}</div>
-                  </div>
-
-                  {isExpanded && (
-                    <div style={{ padding: '0 14px 14px 44px', borderTop: '1px solid var(--border)' }}>
-                      {isInv ? (
-                        <div style={{ fontSize: 14, color: 'var(--text2)', margin: '10px 0 8px' }}>
-                          <span style={{ color: 'var(--text3)' }}>Last stocktake: </span>{a.last_stocktake ? formatDate(a.last_stocktake) : '—'}
-                        </div>
-                      ) : (
-                        <div style={{ marginTop: 10 }}>
-                          {overdue > 0 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--danger)', background: '#faeae7', borderRadius: 6, padding: '5px 10px', marginBottom: 8, display: 'inline-block' }}>⚠ {overdue} overdue reminder{overdue > 1 ? 's' : ''}</div>}
-                          {dueSoon > 0 && overdue === 0 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--warning)', background: '#fdf0dc', borderRadius: 6, padding: '5px 10px', marginBottom: 8, display: 'inline-block' }}>🔔 {dueSoon} due soon</div>}
-                          <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 8 }}>
-                            <span style={{ color: 'var(--text3)' }}>Reminders: </span>{aReminders.length}
-                          </div>
-                          {a.replacement_date && (() => {
-                            const days = lifecycleDays(a);
-                            const col  = lifecycleColor(days);
-                            const lbl  = lifecycleLabel(days);
-                            return (
-                              <div style={{ fontSize: 14, marginBottom: 8 }}>
-                                <span style={{ color: 'var(--text3)' }}>Replace by: </span>
-                                <span style={{ fontWeight: 600, color: col }}>{formatDate(a.replacement_date)} ({lbl})</span>
-                                {a.replacement_cost && <span style={{ color: 'var(--text3)', marginLeft: 6 }}>· Est. ${Number(a.replacement_cost).toLocaleString()}</span>}
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      )}
-                      {a.notes && <div style={{ fontSize: 14, color: 'var(--text2)', fontStyle: 'italic', marginBottom: 12 }}>{a.notes}</div>}
-                      {a.source_meeting_id && <div style={{ marginBottom: 12 }}><SourceHuiLink meetingId={a.source_meeting_id} /></div>}
-                      {a.linked_document_id && (() => {
-                        const linkedDoc = documents.find(d => d.id === a.linked_document_id);
-                        return linkedDoc ? (
-                          <div style={{ marginBottom: 12 }}>
-                            <span style={{ fontSize: 14, background: 'var(--surface2)', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 20, padding: '3px 10px', fontWeight: 600 }}>
-                              📄 Evidence: {linkedDoc.title}
-                            </span>
-                          </div>
-                        ) : null;
-                      })()}
-
-                      {NON_ASSETS && !isInv && (() => {
-                        const sch = TASK_CYCLE ? scheduleByAsset[a.id] : null;
-                        const nextDue = sch ? sch.next : ([a.next_service, ...aReminders.map(r => r.due_date)].filter(Boolean).sort()[0] || null);
-                        const lc = lifeCycle(a);
-                        return (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, fontSize: 14, margin: '4px 0 12px' }}>
-                            <span><span style={{ color: 'var(--text3)' }}>Last serviced </span><strong>{(sch ? sch.last : a.last_service) ? formatDate(sch ? sch.last : a.last_service) : '—'}</strong></span>
-                            <span><span style={{ color: 'var(--text3)' }}>Next due </span><strong>{nextDue ? formatDate(nextDue) : '—'}</strong></span>
-                            {lc.usedPct != null && <span><span style={{ color: 'var(--text3)' }}>Life </span><strong>{Math.min(lc.usedPct, 100)}% used · {STAGE_LABEL[lc.stage]}</strong></span>}
-                          </div>
-                        );
-                      })()}
-
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        {!isInv && <button onClick={() => openReminders(a)} style={{ fontSize: 14, color: '#fff', background: 'var(--brand)', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>{NON_ASSETS ? '📂 Open record: service, documents, life cycle' : '🔔 Reminders'}</button>}
-                        {NON_ASSETS && !isInv && <button onClick={() => { setDetailTab('documents'); setSelectedAsset(a); }} style={{ fontSize: 14, color: 'var(--brand)', background: 'none', border: '1px solid var(--brand)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontWeight: 600 }}>📎 Add proof (service record, invoice, photo)</button>}
-                        <button onClick={() => openEdit(a)} style={{ fontSize: 14, color: 'var(--brand-light)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Edit</button>
-                        <button onClick={() => handleDelete(a.id)} style={{ fontSize: 14, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Delete</button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            <div style={{ fontSize: 14, color: 'var(--text2)' }}>Tap an item to open it.</div>
+            <div data-testid="assets-needs-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
+              {needsAssets.length > 0 ? `Overdue, due soon or out of stock (${needsAssets.length})` : 'Nothing overdue, due soon or out of stock here'}
+            </div>
+            {needsAssets.map(renderAssetRow)}
+            {restAssets.length > 0 && (
+              <>
+                <button type="button" data-testid="assets-rest-toggle" className="btn-secondary" onClick={toggleRest}
+                  style={{ alignSelf: 'flex-start', minHeight: 40 }}>
+                  {(restOpen || searchingAssets) ? '▲' : '▼'} Everything else ({restAssets.length})
+                </button>
+                {(restOpen || searchingAssets) && restAssets.map(renderAssetRow)}
+              </>
+            )}
           </div>
         )}
 

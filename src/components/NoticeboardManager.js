@@ -80,7 +80,7 @@ export default function NoticeboardManager({ isTrustee, profile }) {
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
-  const [itemsViewMode, setItemsViewMode] = useSortPreference('notices_view', 'detailed');
+  const [itemsViewMode, setItemsViewMode] = useSortPreference('notices_view', 'compact');
 
   return (
     <div>
@@ -151,12 +151,12 @@ export default function NoticeboardManager({ isTrustee, profile }) {
           {filtered.map(n => {
             const style = CAT_COLORS[n.category] || CAT_COLORS.General;
             return (
-              <div key={n.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+              <div key={n.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                 <ListRow
                   chip={<span style={{ fontSize: 11, borderRadius: 20, padding: '2px 8px', fontWeight: 600, background: style.bg, color: style.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{n.category}</span>}
                   title={n.title}
                   meta={[
-                    <span key="author" style={{ fontSize: 13, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
+                    <span key="author" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
                       {n.author} · {formatDate(n.created_at)}
                     </span>,
                   ]}

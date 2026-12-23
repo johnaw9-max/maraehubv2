@@ -265,7 +265,7 @@ export default function DocumentsManager() {
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
-  const [itemsViewMode, setItemsViewMode] = useSortPreference('documents_view', 'detailed');
+  const [itemsViewMode, setItemsViewMode] = useSortPreference('documents_view', 'compact');
 
   return (
     <div>
@@ -343,7 +343,7 @@ export default function DocumentsManager() {
             const catStyle = CAT_COLORS[doc.category] || CAT_COLORS['Other'];
             const entityName = doc.entity_id ? entities.find(e => e.id === doc.entity_id)?.name : null;
             return (
-              <div key={doc.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+              <div key={doc.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                 <ListRow
                   leading={<span style={{ fontSize: 16, flexShrink: 0 }}>{EXT_ICONS[ext] || '📄'}</span>}
                   chip={<span style={{ fontSize: 11, borderRadius: 20, padding: '2px 8px', fontWeight: 600, background: catStyle.bg, color: catStyle.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{doc.category}</span>}
@@ -354,7 +354,7 @@ export default function DocumentsManager() {
                         {entityName}
                       </span>
                     ),
-                    <span key="date" style={{ fontSize: 13, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
+                    <span key="date" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
                       {formatDate(doc.created_at)}
                     </span>,
                   ]}
