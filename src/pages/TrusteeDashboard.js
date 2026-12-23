@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { logAreaView } from '../lib/areaViews';
+import { logAreaView, logAreaSeconds } from '../lib/areaViews';
 import { supabase } from '../lib/supabase';
 import { isResolutionOpen } from '../lib/resolutionStatus';
 import { isAssetInPoorCondition } from '../lib/assetCondition';
@@ -157,6 +157,16 @@ export default function TrusteeDashboard({ profile, onLogout }) {
   useEffect(() => { saveTab(profile?.id, activeTab); }, [profile?.id, activeTab]);
   // Count which area is opened (area name, person and day only; never content).
   useEffect(() => { if (profile?.id) logAreaView(activeTab, supabase); }, [profile?.id, activeTab]);
+  // Count how long that area stays open (seconds only), sent when they change area or leave the page.
+  useEffect(() => {
+    if (!profile?.id) return undefined;
+    const started = Date.now();
+    let sent = false;
+    const send = () => { if (sent) return; sent = true; logAreaSeconds(activeTab, (Date.now() - started) / 1000, supabase); };
+    const onHide = () => { if (document.visibilityState === 'hidden') send(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => { document.removeEventListener('visibilitychange', onHide); send(); };
+  }, [profile?.id, activeTab]);
   const [pendingWorkflow, setPendingWorkflow] = useState(null);
   const [pendingRisk, setPendingRisk] = useState(null);
   const [boardKey, setBoardKey] = useState(0);
