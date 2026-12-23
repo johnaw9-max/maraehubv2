@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { logAreaView, logAreaSeconds, logAreaDevice, deviceLabel, logAppError } from '../lib/areaViews';
+import { logAreaView, logAreaSeconds, logAreaDevice, deviceLabel, logAppError, logFormEvent, watchForms } from '../lib/areaViews';
 import { supabase } from '../lib/supabase';
 import { isResolutionOpen } from '../lib/resolutionStatus';
 import { isAssetInPoorCondition } from '../lib/assetCondition';
@@ -166,6 +166,11 @@ export default function TrusteeDashboard({ profile, onLogout }) {
     window.addEventListener('error', onErr);
     window.addEventListener('unhandledrejection', onErr);
     return () => { window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr); };
+  }, [profile?.id, activeTab]);
+  // Count forms opened, saved, and closed after typing without saving (numbers only; never what was typed).
+  useEffect(() => {
+    if (!profile?.id) return undefined;
+    return watchForms(document, kind => { logFormEvent(activeTab, kind, supabase); });
   }, [profile?.id, activeTab]);
   // Count how long that area stays open (seconds only), sent when they change area or leave the page.
   useEffect(() => {

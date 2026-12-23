@@ -131,6 +131,17 @@ function deviceLine(de) {
   return total === 0 ? `Phone or computer: not measured yet. ${errText}.` : `Phone ${part('phone')} · Computer ${part('computer')} of opens. ${errText}.`;
 }
 
+// Forms opened, saved, and closed after typing without saving, as one plain line. Counts only.
+function formsLine(de) {
+  const f = de && Array.isArray(de.forms) ? de.forms : null;
+  if (!f) return 'Forms: not available yet.';
+  const opened = f.reduce((t, x) => t + (Number(x.opened) || 0), 0);
+  const lost = f.reduce((t, x) => t + (Number(x.lost) || 0), 0);
+  if (opened === 0) return 'Forms: not measured yet.';
+  const worst = f.filter(x => Number(x.lost) > 0).slice(0, 3).map(x => `${AREA_LABELS[x.area] || x.area} ${x.lost}`).join(', ');
+  return `Forms opened ${opened}, closed after typing without saving ${lost}${worst ? ' (' + worst + ')' : ''}.`;
+}
+
 // Says how many accounts are left out. If none, your own visits would be counted, so it says so in red.
 function leftOutLine(de) {
   const n = de && typeof de.excluded_accounts === 'number' ? de.excluded_accounts : null;
@@ -181,6 +192,8 @@ function IsItHelpingCard({ data, deviceErrors }) {
             {stale ? ' This is late.' : ''}
             <br />
             {deviceLine(deviceErrors)}
+            <br />
+            {formsLine(deviceErrors)}
             <br />
             {leftOutLine(deviceErrors)}
             {' '}Counts only, no names.
