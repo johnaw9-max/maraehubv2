@@ -5,6 +5,9 @@ import StatusPill from './StatusPill';
 import { ensureTask, ensureUpcomingTask } from '../lib/taskSync';
 import { getUrgencyStatus, compareByUrgency } from '../lib/urgencyStatus';
 import { useSortPreference } from '../lib/useSortPreference';
+import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
+import { logAudit } from '../lib/audit';
 import SortSelect from './SortSelect';
 
 const PROJECT_URGENCY_OPTS = { dueSoonDays: 7, doneStatuses: ['completed'] };
@@ -125,7 +128,7 @@ export default function ProjectsManager() {
   const [projects, setProjects]         = useState([]);
   const [subtaskCounts, setSubtaskCounts] = useState({});
   const [loading, setLoading]           = useState(true);
-  const [view, setView]                 = useState('kanban');
+  const [view, setView]                 = useState('list');
   const [showModal, setShowModal]       = useState(false);
   const [form, setForm]                 = useState(EMPTY_FORM);
   const [saving, setSaving]             = useState(false);
@@ -139,6 +142,8 @@ export default function ProjectsManager() {
   const [savingSubtask, setSavingSubtask]       = useState(false);
   const [subtaskError, setSubtaskError]         = useState('');
   const [sortMode, setSortMode] = useSortPreference('projects', 'urgency');
+  const [restOpen, toggleRest] = usePersistedOpen('projects_rest', false);
+  const [ownerError, setOwnerError] = useState(null);
 
   useEffect(() => { fetchProjects(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setProjects(prev => [...prev].sort(compareProjectsByMode(sortMode))); }, [sortMode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -317,6 +322,57 @@ export default function ProjectsManager() {
 
   // ── LIST VIEW ──────────────────────────────────────────────────────────────
 
+  async function handleSetLead(p, name) {
+    if (!name) return;
+    const { error: err } = await supabase.from('projects').update({ lead: name }).eq('id', p.id);
+    if (err) { setOwnerError(p.id); return; }
+    setOwnerError(null);
+    setProjects(prev => prev.map(x => x.id === p.id ? { ...x, lead: name } : x));
+    logAudit({ entityId: p.entity_id, action: 'update', resourceType: 'project', resourceId: p.id, resourceName: p.name, metadata: { lead: name } });
+  }
+
+  const isNeedsProject = p => ['overdue', 'due_soon'].includes(getUrgencyStatus(p, PROJECT_URGENCY_OPTS));
+  const needsProjects = projects.filter(isNeedsProject);
+  const restProjects = projects.filter(p => !isNeedsProject(p));
+  const leadNames = Array.from(new Set(profiles.filter(x => x.role === 'trustee').map(x => x.full_name).filter(Boolean)));
+
+  function renderProjectRow(p) {
+    const overdue = isOverdue(p);
+    return (
+      <div key={p.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
+        <ListRow
+          onClick={() => openProject(p)}
+          chip={<span onClick={e => e.stopPropagation()}><StatusPill status={p.status} options={STATUS_OPTIONS} onStatusChange={s => moveProject(p.id, s)} /></span>}
+          title={p.name}
+          meta={[
+            p.lead ? (
+              <span key="lead" title={p.lead} style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>👤 {p.lead}</span>
+            ) : (
+              <span key="lead" onClick={e => e.stopPropagation()} style={{ flexShrink: 0 }}>
+                <select aria-label={`Choose an owner for ${p.name}`} data-testid="project-owner-select" defaultValue="" onChange={e => handleSetLead(p, e.target.value)}
+                  style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
+                  <option value="">Choose an owner</option>
+                  {leadNames.map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+                {ownerError === p.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
+              </span>
+            ),
+            <span key="due" style={{ fontSize: 13, whiteSpace: 'nowrap', color: overdue ? 'var(--danger)' : 'var(--text2)', fontWeight: overdue ? 700 : 400 }}>
+              {p.due_date ? `Due ${fmt(p.due_date)}` : 'No date'}
+            </span>,
+            <span key="pct" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{p.progress || 0}%</span>,
+          ]}
+          menu={
+            <span style={{ display: 'flex', gap: 6, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
+              <button onClick={() => openEdit(p)} style={{ fontSize: 13, color: 'var(--brand-light)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Edit</button>
+              <button onClick={() => handleDelete(p.id)} style={{ fontSize: 13, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Delete</button>
+            </span>
+          }
+        />
+      </div>
+    );
+  }
+
   const listView = projects.length === 0 ? (
     <div className="empty-state">
       <div className="emoji">📋</div>
@@ -324,41 +380,22 @@ export default function ProjectsManager() {
       <button className="btn-primary" style={{ marginTop: 16 }} onClick={openAdd}>+ Add Project</button>
     </div>
   ) : (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {projects.map(p => {
-        const overdue = isOverdue(p);
-        return (
-          <div key={p.id} className="panel" style={{ borderLeft: overdue ? '3px solid var(--danger)' : undefined, cursor: 'pointer' }} onClick={() => openProject(p)}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>
-                  {p.name}
-                  {overdue && <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--danger)', background: '#faeae7', borderRadius: 4, padding: '2px 8px', marginLeft: 8 }}>OVERDUE</span>}
-                </div>
-                <div style={{ display: 'flex', gap: 12, fontSize: 14, color: 'var(--text3)' }}>
-                  {p.lead && <span>👤 {p.lead}</span>}
-                  <span style={{ color: overdue ? 'var(--danger)' : 'var(--text3)' }}>📅 Due {fmt(p.due_date)}</span>
-                  {subtaskCounts[p.id] > 0 && <span>☑ {subtaskCounts[p.id]} subtasks</span>}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
-                <StatusPill
-                  status={p.status}
-                  options={STATUS_OPTIONS}
-                  onStatusChange={s => moveProject(p.id, s)}
-                />
-                <button onClick={() => openEdit(p)} style={{ fontSize: 14, color: 'var(--brand-light)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Edit</button>
-                <button onClick={() => handleDelete(p.id)} style={{ fontSize: 14, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>Delete</button>
-              </div>
-            </div>
-            <div style={{ height: 6, background: 'var(--cream2)', borderRadius: 3, overflow: 'hidden', marginBottom: 6 }}>
-              <div style={{ height: '100%', width: `${p.progress}%`, background: 'var(--brand-light)', borderRadius: 3 }} />
-            </div>
-            <div style={{ fontSize: 14, color: 'var(--text3)' }}>{p.progress}% complete</div>
-            {p.notes && <div style={{ fontSize: 14, color: 'var(--text2)', marginTop: 8, fontStyle: 'italic' }}>{p.notes}</div>}
-          </div>
-        );
-      })}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <style>{LIST_ROW_RESPONSIVE_CSS}</style>
+      <div style={{ fontSize: 14, color: 'var(--text2)' }}>Pick an owner here. Tap a project to open it.</div>
+      <div data-testid="projects-needs-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
+        {needsProjects.length > 0 ? `Overdue or due soon (${needsProjects.length})` : 'Nothing overdue or due soon here'}
+      </div>
+      {needsProjects.map(renderProjectRow)}
+      {restProjects.length > 0 && (
+        <>
+          <button type="button" data-testid="projects-rest-toggle" className="btn-secondary" onClick={toggleRest}
+            style={{ alignSelf: 'flex-start', minHeight: 40 }}>
+            {restOpen ? '▲' : '▼'} Everything else ({restProjects.length})
+          </button>
+          {restOpen && restProjects.map(renderProjectRow)}
+        </>
+      )}
     </div>
   );
 
