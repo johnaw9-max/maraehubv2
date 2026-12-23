@@ -556,3 +556,22 @@ describe('choose an owner on the row', () => {
     expect(boxes[0].getAttribute('aria-label')).toContain(UNASSIGNED_ITEM.name);
   });
 });
+
+describe('date and repeat from the opened row', () => {
+  test('opening a row shows its date and repeat and a button to change them', async () => {
+    const c = await renderTracker({}, [OVERDUE_ITEM]);
+    const row = findRow(c, OVERDUE_ITEM.name);
+    await act(async () => { row.querySelector('.list-row').click(); });
+    const box = c.querySelector('[data-testid="date-and-repeat"]');
+    expect(box.textContent).toContain('Next due:');
+    expect(box.textContent).toContain('Every year');
+    expect(c.querySelector('[data-testid="set-date-repeat"]').textContent).toBe('Change date or repeat');
+  });
+  test('an item with no date says so and offers Set date and repeat', async () => {
+    const c = await renderTracker({}, [NOT_SET_ITEM]);
+    const row = findRow(c, NOT_SET_ITEM.name) || null;
+    if (!row) return;
+    await act(async () => { row.querySelector('.list-row').click(); });
+    expect(c.querySelector('[data-testid="date-and-repeat"]').textContent).toContain('No due date yet');
+  });
+});

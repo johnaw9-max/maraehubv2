@@ -1231,12 +1231,13 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
           )}
           chip={<span style={{ flexShrink: 0 }}><StatusPill status={status} /></span>}
           title={<span title={item.name}>{item.name}</span>}
+          titleStyle={isExpanded ? { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' } : undefined}
           meta={[
             reasonKind(item) ? (
-              <span key="reason" data-testid="reason-kind" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span>
+              <span key="reason" data-testid="reason-kind" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span>
             ) : null,
             sourceTag(item, sourcesByKey) ? (
-              <span key="source" data-testid="item-source-tag" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{sourceTag(item, sourcesByKey)}</span>
+              <span key="source" data-testid="item-source-tag" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{sourceTag(item, sourcesByKey)}</span>
             ) : null,
             item.responsible_name ? (
               <span key="owner" title={item.responsible_name} style={{
@@ -1249,7 +1250,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             ) : (
               <span key="owner" onClick={e => e.stopPropagation()} style={{ flexShrink: 0 }}>
                 <select aria-label={`Choose an owner for ${item.name}`} defaultValue="" onChange={e => handleSetOwner(item, e.target.value)}
-                  style={{ fontSize: 12, padding: '3px 6px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text3)', fontFamily: 'DM Sans, sans-serif', maxWidth: 130 }}>
+                  style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
                   <option value="">Choose an owner</option>
                   {Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean))).map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
@@ -1259,7 +1260,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             item.due_date && (
               <span key="due" style={{
                 fontSize: 13, whiteSpace: 'nowrap',
-                color: status === 'overdue' ? 'var(--danger)' : 'var(--text3)',
+                color: status === 'overdue' ? 'var(--danger)' : 'var(--text2)',
                 fontWeight: status === 'overdue' ? 700 : 400,
               }}>
                 {fmt(item.due_date)}
@@ -1270,7 +1271,15 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         />
         {isExpanded && (
           <div style={{ padding: '10px 14px 14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {item.name && item.name.length > 50 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)' }}>{item.name}</div>}
+            <div data-testid="date-and-repeat" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14, color: 'var(--text2)' }}>
+              <span>{item.due_date ? `Next due: ${fmt(item.due_date)}` : 'No due date yet'}</span>
+              <span>·</span>
+              <span>{item.renewal_months ? renewalWords(item.renewal_months) : 'Does not repeat'}</span>
+              <button type="button" className="btn" data-testid="set-date-repeat" style={{ minHeight: 40 }}
+                onClick={e => { e.stopPropagation(); openEditItem(item); }}>
+                {item.due_date && item.renewal_months ? 'Change date or repeat' : 'Set date and repeat'}
+              </button>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 13, fontWeight: 600, background: cat.bg, color: cat.color, borderRadius: 20, padding: '3px 10px' }}>
                 {cat.icon} {cat.label}
