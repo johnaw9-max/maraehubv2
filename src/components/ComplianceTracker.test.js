@@ -547,3 +547,12 @@ describe('needs attention across tabs', () => {
     expect(c.querySelector('[data-testid="needs-elsewhere"]').textContent).toContain('1 more overdue or due soon item is in other tabs or filters');
   });
 });
+
+describe('choose an owner on the row', () => {
+  test('an item with no owner shows a Choose an owner box; an owned item shows initials', async () => {
+    const c = await renderTracker({}, [UNASSIGNED_ITEM, COMPLIANT_ITEM]);
+    const boxes = c.querySelectorAll('select[aria-label^="Choose an owner for"]');
+    expect(boxes.length).toBe(1);
+    expect(boxes[0].getAttribute('aria-label')).toContain(UNASSIGNED_ITEM.name);
+  });
+});

@@ -941,6 +941,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const [howOpen, toggleHow] = useHowItWorks();
   // The questions box is folded away by default (it is a lot to read); the trustee's choice is remembered on this device.
   const [qOpen, toggleQ] = usePersistedOpen('marae_questions', false);
+  const [ownerError, setOwnerError] = useState(null);
   const [restOpen, toggleRest] = usePersistedOpen('schedule_rest', false);
   // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
   function renderQuestionPanel() {
@@ -1190,6 +1191,17 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
     });
   }
 
+  // Pick who is responsible straight from the list row (same box as the Healthy Marae report).
+  async function handleSetOwner(item, name) {
+    if (!name) return;
+    const { error } = await supabase.from('compliance_items')
+      .update({ responsible_name: name, updated_at: new Date().toISOString() }).eq('id', item.id);
+    if (error) { setOwnerError(item.id); return; }
+    setOwnerError(null);
+    setItems(prev => prev.map(i => i.id === item.id ? { ...i, responsible_name: name } : i));
+    logAudit({ entityId: item.entity_id, action: 'update', resourceType: 'compliance_item', resourceId: item.id, resourceName: item.name, metadata: { responsible_name: name } });
+  }
+
   function renderCompactItemRow(item) {
     const status = getItemComplianceStatus(item);
     const cat = CATEGORIES[item.category] || CATEGORIES.other;
@@ -1235,8 +1247,13 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 {getInitials(item.responsible_name)}
               </span>
             ) : (
-              <span key="owner" style={{ fontSize: 12, color: 'var(--text3)', fontStyle: 'italic', whiteSpace: 'nowrap' }}>
-                Unassigned
+              <span key="owner" onClick={e => e.stopPropagation()} style={{ flexShrink: 0 }}>
+                <select aria-label={`Choose an owner for ${item.name}`} defaultValue="" onChange={e => handleSetOwner(item, e.target.value)}
+                  style={{ fontSize: 12, padding: '3px 6px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text3)', fontFamily: 'DM Sans, sans-serif', maxWidth: 130 }}>
+                  <option value="">Choose an owner</option>
+                  {Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean))).map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+                {ownerError === item.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
               </span>
             ),
             item.due_date && (
