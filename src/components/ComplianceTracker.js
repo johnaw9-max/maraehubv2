@@ -1217,8 +1217,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             </button>
           )}
           chip={<span style={{ flexShrink: 0 }}><StatusPill status={status} /></span>}
-          title={item.name}
-          titleStyle={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' }}
+          title={<span title={item.name}>{item.name}</span>}
           meta={[
             reasonKind(item) ? (
               <span key="reason" data-testid="reason-kind" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span>
@@ -1239,12 +1238,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 Unassigned
               </span>
             ),
-            <span key="cat" style={{
-              fontSize: 12, fontWeight: 600, background: cat.bg, color: cat.color,
-              borderRadius: 20, padding: '2px 9px', whiteSpace: 'nowrap',
-            }}>
-              {cat.icon} {cat.label}
-            </span>,
             item.due_date && (
               <span key="due" style={{
                 fontSize: 13, whiteSpace: 'nowrap',
@@ -1259,7 +1252,11 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         />
         {isExpanded && (
           <div style={{ padding: '10px 14px 14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {item.name && item.name.length > 50 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)' }}>{item.name}</div>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13, fontWeight: 600, background: cat.bg, color: cat.color, borderRadius: 20, padding: '3px 10px' }}>
+                {cat.icon} {cat.label}
+              </span>
               <span style={{ fontSize: 14, fontWeight: 600, background: cls.bg, color: cls.color, borderRadius: 20, padding: '3px 10px' }}>
                 {cls.icon} {cls.label}
               </span>
