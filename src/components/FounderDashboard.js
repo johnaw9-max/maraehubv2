@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { summarise } from '../lib/isItHelping';
 import { supabase } from '../lib/supabase';
 import { supabaseTineka, supabaseTerere } from '../lib/supabaseMulti';
 
@@ -104,9 +105,66 @@ function AreaUsagePanel({ usage }) {
         <div key={r.area} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: 12, padding: '4px 0', fontSize: 12 }}>
           <span style={{ color: TEXT1, fontWeight: 500 }}>{AREA_LABELS[r.area] || r.area}</span>
           <span style={{ color: GREEN, fontWeight: 600 }}>{r.opens} opens</span>
-          <span style={{ color: TEXT3 }}>{r.people} {Number(r.people) === 1 ? 'person' : 'people'}</span>
+          <span style={{ color: TEXT3 }}>
+            {r.people} {Number(r.people) === 1 ? 'person' : 'people'}
+            {r.avg_seconds != null ? ` · about ${r.avg_seconds}s` : ''}
+            {r.quick_leaves != null && r.quick_leaves > 0 ? ` · ${r.quick_leaves} left fast` : ''}
+          </span>
         </div>
       ))}
+      <div style={{ fontSize: 10, color: TEXT3, marginTop: 6 }}>
+        Time on screen is approximate. Use it to compare screens, not people.
+      </div>
+    </div>
+  );
+}
+
+// "Is it helping?": one folded card per marae. Counts only, no names. Founder-only page.
+function IsItHelpingCard({ data }) {
+  const [open, setOpen] = useState(false);
+  const sum = summarise(data);
+  if (!sum) {
+    return (
+      <div style={{ marginBottom: 16, paddingBottom: 12, borderBottom: `1px solid ${BORDER}`, fontSize: 12, color: TEXT3 }}>
+        Is it helping? Counts not available for this marae yet.
+      </div>
+    );
+  }
+  const { n, ownerPct, datePct, overdueChange, base, worst, stale, holiday } = sum;
+  const row = (label, value, bad) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '3px 0' }}>
+      <span style={{ color: TEXT1 }}>{label}</span>
+      <span style={{ color: bad ? RED : GREEN, fontWeight: 600 }}>{value}</span>
+    </div>
+  );
+  return (
+    <div style={{ marginBottom: 16, paddingBottom: 12, borderBottom: `1px solid ${BORDER}` }}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        data-testid="is-it-helping-toggle"
+        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', width: '100%', display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, color: TEXT3, textTransform: 'uppercase', letterSpacing: 0.5 }}
+      >
+        <span>{open ? '▾' : '▸'} Is it helping?</span>
+        <span style={{ color: stale || n.overdue > 0 ? RED : GREEN }}>{worst}</span>
+      </button>
+      {open && (
+        <div style={{ marginTop: 8 }}>
+          {row('Items with an owner', `${ownerPct === null ? '-' : ownerPct + '%'} (${n.with_owner} of ${n.items_total})`, ownerPct !== null && ownerPct < 50)}
+          {row('Items with a date', `${datePct === null ? '-' : datePct + '%'} (${n.with_date} of ${n.items_total})`, datePct !== null && datePct < 50)}
+          {row('Overdue now', n.overdue, n.overdue > 0)}
+          {row('Overdue change since last week', overdueChange === null ? 'no earlier week yet' : (overdueChange > 0 ? `+${overdueChange}` : String(overdueChange)), overdueChange !== null && overdueChange > 0)}
+          {row('Most items one person owns', n.max_owned, false)}
+          <div style={{ fontSize: 10, color: TEXT3, marginTop: 6, lineHeight: 1.5 }}>
+            {base ? `Baseline (first count): week of ${base.week_start}, ${base.with_owner} of ${base.items_total} with an owner, ${base.overdue} overdue. Judge the change, not the start.` : 'No baseline yet.'}
+            <br />
+            {sum.age === null ? 'Weekly count has not run yet.' : `Last counted ${sum.age === 0 ? 'today' : sum.age + ' day' + (sum.age === 1 ? '' : 's') + ' ago'}.`}
+            {stale ? ' This is late.' : ''}
+            <br />
+            Left out: John's visits and the support account. Counts only, no names.
+            {holiday ? <><br />Christmas and New Year weeks are quiet. The first fair read is February.</> : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -259,6 +317,7 @@ async function fetchEnvKPIs(client, label = '') {
     complianceDone:  kpis.complianceDone || 0,
     logins30d:       kpis.logins30d      || 0,
     areaUsage:       kpis.areaUsage      || [],
+    isItHelping:     kpis.isItHelping    || null,
     activity:        kpis.activity       || null,
     aiUses:          kpis.aiUses         ?? null,
     remindersSent:   kpis.remindersSent  ?? null,
@@ -298,6 +357,7 @@ async function fetchSecretKPIs({ label, url, secret, secretName }) {
       complianceDone: data.complianceDone || 0,
       logins30d:      data.logins30d     || 0,
       areaUsage:      data.areaUsage     || [],
+      isItHelping:    data.isItHelping   || null,
       activity:       data.activity      || null,
       aiUses:         data.aiUses        ?? null,
       remindersSent:  data.remindersSent ?? null,
@@ -961,6 +1021,7 @@ export default function FounderDashboard({ profile }) {
                     AI used by trustees (30d): {kpi.aiUses === null ? 'not tracked yet' : kpi.aiUses}
                     {' · '}Booking reminder emails sent (30d): {kpi.remindersSent === null ? 'not tracked yet' : kpi.remindersSent}
                   </div>
+                  <IsItHelpingCard data={kpi.isItHelping} />
                   <AreaUsagePanel usage={kpi.areaUsage} />
                   {kpi.trusteesError ? (
                     <div style={{ fontSize: 13, color: RED, marginBottom: 16 }}>⚠️ Could not load trustee login activity: {kpi.trusteesError}</div>
