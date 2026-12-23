@@ -91,6 +91,13 @@ serve(async (req) => {
       }
     } catch (_e) { /* keep the plain rows */ }
 
+    // Phone or computer, and errors by area (counts only). Failure here never hides the other counts.
+    let deviceErrors: unknown = null;
+    try {
+      const deRes = await adminClient.rpc('get_device_and_errors', { p_days: 30 });
+      deviceErrors = deRes.error ? null : (deRes.data ?? null);
+    } catch (_e) { deviceErrors = null; }
+
     // "Is it helping?" counts (owners, dates, overdue). Counts only. Failure here never hides the other counts.
     let isItHelping: unknown = null;
     try {
@@ -112,6 +119,7 @@ serve(async (req) => {
       remindersSent:   remindersRes.count ?? 0,
       areaUsage,
       isItHelping,
+      deviceErrors,
       meetings:        meetingsRes.count ?? 0,
       resolutions:     resolutionsRes.count ?? 0,
       documents:       docsRes.count ?? 0,
