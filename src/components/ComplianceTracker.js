@@ -1307,8 +1307,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 </span>
               )}
             </div>
-            {(item.notes || item.legal_basis || hasSources(item)) && (
-              <div style={{ fontSize: 14, color: 'var(--text2)' }}>
+            <div style={{ fontSize: 14, color: 'var(--text2)' }}>
                 {item.notes && <div style={{ fontStyle: 'italic', color: 'var(--text3)' }}>{item.notes}</div>}
                 {item.legal_basis && (
                   <div style={{ marginTop: item.notes ? 6 : 0 }}>
@@ -1317,8 +1316,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                   </div>
                 )}
                 <ItemSources item={item} sourcesByKey={sourcesByKey} />
-              </div>
-            )}
+            </div>
           </div>
         )}
       </div>
