@@ -119,8 +119,28 @@ function AreaUsagePanel({ usage }) {
   );
 }
 
+// Phone or computer split and errors by area, as one plain line. Counts only.
+function deviceLine(de) {
+  if (!de) return 'Phone or computer, and errors: not available yet.';
+  const devs = Array.isArray(de.devices) ? de.devices : [];
+  const total = devs.reduce((t, d) => t + (Number(d.opens) || 0), 0);
+  const part = k => { const d = devs.find(x => x.device === k); return d && total ? Math.round((Number(d.opens) / total) * 100) + '%' : '0%'; };
+  const errs = Array.isArray(de.errors) ? de.errors : [];
+  const errTotal = errs.reduce((t, e) => t + (Number(e.errors) || 0), 0);
+  const errText = errTotal === 0 ? 'no errors seen' : `${errTotal} errors seen (` + errs.slice(0, 3).map(e => `${AREA_LABELS[e.area] || e.area} ${e.errors}`).join(', ') + ')';
+  return total === 0 ? `Phone or computer: not measured yet. ${errText}.` : `Phone ${part('phone')} · Computer ${part('computer')} of opens. ${errText}.`;
+}
+
+// Says how many accounts are left out. If none, your own visits would be counted, so it says so in red.
+function leftOutLine(de) {
+  const n = de && typeof de.excluded_accounts === 'number' ? de.excluded_accounts : null;
+  if (n === null) return 'Accounts left out: not known yet.';
+  if (n === 0) return <span style={{ color: RED, fontWeight: 600 }}>No accounts are left out, so John's own visits are being counted.</span>;
+  return `${n} account${n === 1 ? '' : 's'} left out (John and the support login).`;
+}
+
 // "Is it helping?": one folded card per marae. Counts only, no names. Founder-only page.
-function IsItHelpingCard({ data }) {
+function IsItHelpingCard({ data, deviceErrors }) {
   const [open, setOpen] = useState(false);
   const sum = summarise(data);
   if (!sum) {
@@ -160,7 +180,10 @@ function IsItHelpingCard({ data }) {
             {sum.age === null ? 'Weekly count has not run yet.' : `Last counted ${sum.age === 0 ? 'today' : sum.age + ' day' + (sum.age === 1 ? '' : 's') + ' ago'}.`}
             {stale ? ' This is late.' : ''}
             <br />
-            Left out: John's visits and the support account. Counts only, no names.
+            {deviceLine(deviceErrors)}
+            <br />
+            {leftOutLine(deviceErrors)}
+            {' '}Counts only, no names.
             {holiday ? <><br />Christmas and New Year weeks are quiet. The first fair read is February.</> : null}
           </div>
         </div>
@@ -318,6 +341,7 @@ async function fetchEnvKPIs(client, label = '') {
     logins30d:       kpis.logins30d      || 0,
     areaUsage:       kpis.areaUsage      || [],
     isItHelping:     kpis.isItHelping    || null,
+    deviceErrors:    kpis.deviceErrors   || null,
     activity:        kpis.activity       || null,
     aiUses:          kpis.aiUses         ?? null,
     remindersSent:   kpis.remindersSent  ?? null,
@@ -358,6 +382,7 @@ async function fetchSecretKPIs({ label, url, secret, secretName }) {
       logins30d:      data.logins30d     || 0,
       areaUsage:      data.areaUsage     || [],
       isItHelping:    data.isItHelping   || null,
+      deviceErrors:   data.deviceErrors  || null,
       activity:       data.activity      || null,
       aiUses:         data.aiUses        ?? null,
       remindersSent:  data.remindersSent ?? null,
@@ -1021,7 +1046,7 @@ export default function FounderDashboard({ profile }) {
                     AI used by trustees (30d): {kpi.aiUses === null ? 'not tracked yet' : kpi.aiUses}
                     {' · '}Booking reminder emails sent (30d): {kpi.remindersSent === null ? 'not tracked yet' : kpi.remindersSent}
                   </div>
-                  <IsItHelpingCard data={kpi.isItHelping} />
+                  <IsItHelpingCard data={kpi.isItHelping} deviceErrors={kpi.deviceErrors} />
                   <AreaUsagePanel usage={kpi.areaUsage} />
                   {kpi.trusteesError ? (
                     <div style={{ fontSize: 13, color: RED, marginBottom: 16 }}>⚠️ Could not load trustee login activity: {kpi.trusteesError}</div>

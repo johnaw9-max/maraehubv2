@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { logAreaView, logAreaSeconds } from '../lib/areaViews';
+import { logAreaView, logAreaSeconds, logAreaDevice, deviceLabel, logAppError } from '../lib/areaViews';
 import { supabase } from '../lib/supabase';
 import { isResolutionOpen } from '../lib/resolutionStatus';
 import { isAssetInPoorCondition } from '../lib/assetCondition';
@@ -157,6 +157,16 @@ export default function TrusteeDashboard({ profile, onLogout }) {
   useEffect(() => { saveTab(profile?.id, activeTab); }, [profile?.id, activeTab]);
   // Count which area is opened (area name, person and day only; never content).
   useEffect(() => { if (profile?.id) logAreaView(activeTab, supabase); }, [profile?.id, activeTab]);
+  // Phone or computer, once per area per day (a coarse label only).
+  useEffect(() => { if (profile?.id) { const d = deviceLabel(); if (d) logAreaDevice(activeTab, d, supabase); } }, [profile?.id, activeTab]);
+  // Count errors on this area (a number only; never the message or anything shown).
+  useEffect(() => {
+    if (!profile?.id) return undefined;
+    const onErr = () => { logAppError(activeTab, supabase); };
+    window.addEventListener('error', onErr);
+    window.addEventListener('unhandledrejection', onErr);
+    return () => { window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr); };
+  }, [profile?.id, activeTab]);
   // Count how long that area stays open (seconds only), sent when they change area or leave the page.
   useEffect(() => {
     if (!profile?.id) return undefined;
