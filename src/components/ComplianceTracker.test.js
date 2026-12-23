@@ -575,3 +575,16 @@ describe('date and repeat from the opened row', () => {
     expect(c.querySelector('[data-testid="date-and-repeat"]').textContent).toContain('No due date yet');
   });
 });
+
+describe('repeat choices', () => {
+  test('the item form offers plain repeat choices and another time', async () => {
+    const c = await renderTracker({}, [OVERDUE_ITEM]);
+    const row = findRow(c, OVERDUE_ITEM.name);
+    await act(async () => { row.querySelector('.list-row').click(); });
+    await act(async () => { c.querySelector('[data-testid="set-date-repeat"]').click(); });
+    const sel = document.querySelector('[data-testid="repeat-select"]');
+    expect(sel).toBeTruthy();
+    const labels = Array.from(sel.options).map(o => o.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['Does not repeat', 'Every 6 months', 'Every year', 'Another time…']));
+  });
+});

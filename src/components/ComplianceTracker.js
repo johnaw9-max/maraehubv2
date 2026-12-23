@@ -181,6 +181,7 @@ function compareComplianceByMode(mode) {
   };
 }
 
+const REPEAT_CHOICES = ['1','3','6','12','24','60'];
 const EMPTY_ITEM = {
   category: 'building', name: '', due_date: '', last_checked_date: '',
   renewal_months: 12, responsible_name: '', notes: '', legal_basis: '', legal_basis_detail: '', entity_id: '',
@@ -942,6 +943,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   // The questions box is folded away by default (it is a lot to read); the trustee's choice is remembered on this device.
   const [qOpen, toggleQ] = usePersistedOpen('marae_questions', false);
   const [ownerError, setOwnerError] = useState(null);
+  const [repeatOther, setRepeatOther] = useState(false);
   const [restOpen, toggleRest] = usePersistedOpen('schedule_rest', false);
   // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
   function renderQuestionPanel() {
@@ -1930,8 +1932,32 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               </div>
 
               <div className="form-group">
-                <label className="form-label">Renewal (months)</label>
-                <input type="number" className="form-input" min="1" max="120" value={itemForm.renewal_months} onChange={e => setItemForm(f => ({ ...f, renewal_months: e.target.value }))} placeholder="12" />
+                <label className="form-label">Repeats</label>
+                <select className="form-input" data-testid="repeat-select"
+                  value={REPEAT_CHOICES.includes(String(itemForm.renewal_months || '')) ? String(itemForm.renewal_months || '') : (repeatOther ? 'other' : (itemForm.renewal_months ? 'other' : ''))}
+                  onChange={e => {
+                    const v = e.target.value;
+                    if (v === 'other') { setRepeatOther(true); return; }
+                    setRepeatOther(false);
+                    setItemForm(f => ({ ...f, renewal_months: v }));
+                  }}>
+                  <option value="">Does not repeat</option>
+                  <option value="1">Every month</option>
+                  <option value="3">Every 3 months</option>
+                  <option value="6">Every 6 months</option>
+                  <option value="12">Every year</option>
+                  <option value="24">Every 2 years</option>
+                  <option value="60">Every 5 years</option>
+                  <option value="other">Another time…</option>
+                </select>
+                {(repeatOther || (itemForm.renewal_months && !REPEAT_CHOICES.includes(String(itemForm.renewal_months)))) && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                    <span>Every</span>
+                    <input type="number" className="form-input" data-testid="repeat-other" min="1" max="120" style={{ width: 90 }}
+                      value={itemForm.renewal_months} onChange={e => setItemForm(f => ({ ...f, renewal_months: e.target.value }))} />
+                    <span>months</span>
+                  </div>
+                )}
               </div>
               <div className="form-group">
                 <label className="form-label">Stage (priority)</label>
