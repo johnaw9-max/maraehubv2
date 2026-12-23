@@ -10,6 +10,8 @@ import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import { calcRating } from '../lib/riskRating';
 import SourceHuiLink from './SourceHuiLink';
 import SearchBox from './SearchBox';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
+import { logAudit } from '../lib/audit';
 import { matchesQuery } from '../lib/listSearch';
 
 const CATEGORIES   = ['Health & Safety', 'Financial', 'Governance', 'Environmental', 'Reputational'];
@@ -139,7 +141,7 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing table is unchanged for anyone
   // who never touches the toggle.
-  const [itemsViewMode, setItemsViewMode] = useSortPreference('risk_view', 'detailed');
+  const [itemsViewMode, setItemsViewMode] = useSortPreference('risk_view', 'compact');
   const [linkedItemName, setLinkedItemName] = useState('');
   const [remediationTemplate, setRemediationTemplate] = useState(null);
   const [activeWorkflowRiskIds, setActiveWorkflowRiskIds] = useState(new Set());
@@ -352,7 +354,73 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
     matchesQuery([r.risk_description, r.category, r.controls, r.owner, r.notes], riskSearch)
   );
 
+  const [restOpen, toggleRest] = usePersistedOpen('risk_rest', false);
+  const [ownerError, setOwnerError] = useState(null);
+
+  async function handleSetOwner(r, name) {
+    if (!name) return;
+    const { error: err } = await supabase.from('risk_register').update({ owner: name }).eq('id', r.id);
+    if (err) { setOwnerError(r.id); return; }
+    setOwnerError(null);
+    setRisks(prev => prev.map(x => x.id === r.id ? { ...x, owner: name } : x));
+    logAudit({ entityId: r.entity_id, action: 'update', resourceType: 'risk', resourceId: r.id, resourceName: r.risk_description, metadata: { owner: name } });
+  }
+
+  // Needs action: open risks that are High-rated, or whose review is overdue or due soon.
+  const isNeeds = r => r.status !== 'Closed' && (r.risk_rating === 'High' ||
+    ['overdue', 'due_soon'].includes(getUrgencyStatus(r, RISK_URGENCY_OPTS)));
+  const needsRisks = filtered.filter(isNeeds);
+  const restRisks = filtered.filter(r => !isNeeds(r));
+
   const highOpen = risks.filter(r => r.risk_rating === 'High' && r.status !== 'Closed').length;
+
+  const renderRiskRow = r => {
+            const rp = RATING_PILL[r.risk_rating] || RATING_PILL.Low;
+            const sp = STATUS_PILL[r.status]      || STATUS_PILL['Open'];
+            const entityName = r.entity_id ? entities.find(e => e.id === r.entity_id)?.name : null;
+    return (
+              <div key={r.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
+                <ListRow
+                  chip={
+                    <span style={{ ...rp, padding: '2px 9px', borderRadius: 20, fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
+                      {r.risk_rating || '—'}
+                    </span>
+                  }
+                  leading={r.risk_rating === 'High' && r.status !== 'Closed' ? <span style={{ flexShrink: 0 }}>⚠️</span> : null}
+                  title={r.risk_description}
+                  meta={[
+                    <span key="cat" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
+                      {r.category}{entityName ? ` · ${entityName}` : ''}
+                    </span>,
+                    r.owner ? (
+                      <span key="owner" title={r.owner} style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>👤 {r.owner}</span>
+                    ) : (
+                      <span key="owner" style={{ flexShrink: 0 }}>
+                        <select aria-label={`Choose an owner for ${r.risk_description}`} data-testid="risk-owner-select" defaultValue="" onChange={e => handleSetOwner(r, e.target.value)}
+                          style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
+                          <option value="">Choose an owner</option>
+                          {Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean))).map(n => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                        {ownerError === r.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
+                      </span>
+                    ),
+                    <span key="review" style={{ fontSize: 13, whiteSpace: 'nowrap', color: 'var(--text2)', ...reviewDateStyle(r) }}>
+                      {r.review_date ? fmt(r.review_date) : 'No date'}
+                    </span>,
+                    <span key="status" style={{ ...sp, padding: '2px 9px', borderRadius: 20, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {r.status}
+                    </span>,
+                  ]}
+                  menu={
+                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button className="btn-secondary" style={{ fontSize: 13, padding: '4px 10px' }} onClick={() => openEdit(r)}>Edit</button>
+                      <button onClick={() => deleteRisk(r.id)} style={{ fontSize: 13, padding: '4px 10px', background: 'none', border: '1px solid var(--danger)', color: 'var(--danger)', borderRadius: 6, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 600 }}>Delete</button>
+                    </span>
+                  }
+                />
+              </div>
+            );
+  };
 
   if (loading) return <div className="loading">Loading risk register…</div>;
 
@@ -407,41 +475,20 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
         </div>
       ) : itemsViewMode === 'compact' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {filtered.map(r => {
-            const rp = RATING_PILL[r.risk_rating] || RATING_PILL.Low;
-            const sp = STATUS_PILL[r.status]      || STATUS_PILL['Open'];
-            const entityName = r.entity_id ? entities.find(e => e.id === r.entity_id)?.name : null;
-            return (
-              <div key={r.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-                <ListRow
-                  chip={
-                    <span style={{ ...rp, padding: '2px 9px', borderRadius: 20, fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
-                      {r.risk_rating || '—'}
-                    </span>
-                  }
-                  leading={r.risk_rating === 'High' && r.status !== 'Closed' ? <span style={{ flexShrink: 0 }}>⚠️</span> : null}
-                  title={r.risk_description}
-                  meta={[
-                    <span key="cat" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
-                      {r.category}{entityName ? ` · ${entityName}` : ''}
-                    </span>,
-                    <span key="review" style={{ fontSize: 13, whiteSpace: 'nowrap', ...reviewDateStyle(r) }}>
-                      {fmt(r.review_date)}
-                    </span>,
-                    <span key="status" style={{ ...sp, padding: '2px 9px', borderRadius: 20, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                      {r.status}
-                    </span>,
-                  ]}
-                  menu={
-                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                      <button className="btn-secondary" style={{ fontSize: 13, padding: '4px 10px' }} onClick={() => openEdit(r)}>Edit</button>
-                      <button onClick={() => deleteRisk(r.id)} style={{ fontSize: 13, padding: '4px 10px', background: 'none', border: '1px solid var(--danger)', color: 'var(--danger)', borderRadius: 6, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 600 }}>Delete</button>
-                    </span>
-                  }
-                />
-              </div>
-            );
-          })}
+          <div style={{ fontSize: 14, color: 'var(--text2)' }}>Pick an owner here. Tap Edit to change a date.</div>
+          <div data-testid="risk-needs-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
+            {needsRisks.length > 0 ? `High, overdue or due soon (${needsRisks.length})` : 'Nothing high, overdue or due soon here'}
+          </div>
+          {needsRisks.map(renderRiskRow)}
+          {restRisks.length > 0 && (
+            <>
+              <button type="button" data-testid="risk-rest-toggle" className="btn-secondary" onClick={toggleRest}
+                style={{ alignSelf: 'flex-start', minHeight: 40 }}>
+                {(restOpen || searchingRisks) ? '▲' : '▼'} Everything else ({restRisks.length})
+              </button>
+              {(restOpen || searchingRisks) && restRisks.map(renderRiskRow)}
+            </>
+          )}
         </div>
       ) : (
         <div className="panel" style={{ padding: 0, overflow: 'auto' }}>
