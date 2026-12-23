@@ -6,6 +6,7 @@ import { isAssetInPoorCondition } from '../lib/assetCondition';
 import { readSavedTab, saveTab } from '../lib/tabMemory';
 import Header from '../components/Header';
 import NavSidebar from '../components/NavSidebar';
+import HealthyMaraeReport, { HEALTHY_REPORT_ON } from '../components/HealthyMaraeReport';
 import BookingsManager from '../components/BookingsManager';
 import ProjectsManager from '../components/ProjectsManager';
 import AssetsManager from '../components/AssetsManager';
@@ -42,6 +43,7 @@ const NAV_GROUPS = [
     tabs: [
       { key: 'our_marae', label: 'Our Marae' },
       { key: 'board',     label: 'Board View' },
+      ...(HEALTHY_REPORT_ON ? [{ key: 'healthy', label: 'Healthy Marae' }] : []),
       { key: 'minutes',   label: 'Minutes' },
       { key: 'goals',     label: 'Goals' },
     ],
@@ -161,7 +163,8 @@ export default function TrusteeDashboard({ profile, onLogout }) {
   // Board View -> Minutes deep link: which hui to open straight away
   const [minutesFocusId, setMinutesFocusId] = useState(null);
   const [complianceOpenSection, setComplianceOpenSection] = useState(null);
-  const goToTab = (tab, opts) => { if (tab === 'minutes') setMinutesFocusId(opts?.meetingId || null); if (tab === 'compliance') setComplianceOpenSection(opts?.section || null); setActiveTab(tab); };
+  const [complianceSearch, setComplianceSearch] = useState('');
+  const goToTab = (tab, opts) => { if (tab === 'minutes') setMinutesFocusId(opts?.meetingId || null); if (tab === 'compliance') { setComplianceOpenSection(opts?.section || null); setComplianceSearch(opts?.search || ''); } setActiveTab(tab); };
   const openHui = (meetingId) => goToTab('minutes', { meetingId });
   const [huiModeMeetingId, setHuiModeMeetingId] = useState(null);
 
@@ -518,6 +521,9 @@ export default function TrusteeDashboard({ profile, onLogout }) {
         {activeTab === 'calendar' && <CalendarView isTrustee={true} />}
         {activeTab === 'noticeboard' && <NoticeboardManager isTrustee={true} profile={profile} />}
 
+        {/* ── HEALTHY MARAE REPORT (beside Board View, off unless REACT_APP_HEALTHY_REPORT=on) ── */}
+        {activeTab === 'healthy' && HEALTHY_REPORT_ON && <HealthyMaraeReport onNavigate={goToTab} />}
+
         {/* ── MINUTES ────────────────────────────────────────────────────── */}
         {activeTab === 'minutes' && (
           <>
@@ -580,7 +586,7 @@ export default function TrusteeDashboard({ profile, onLogout }) {
             <div data-testid="compliance-summary-line" style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 12, minHeight: 20 }}>
               {kpiLoading.compliance ? '' : (kpis.compliance || []).map(t => `${t.icon} ${t.value} ${String(t.label).toLowerCase()}`).join('  ·  ')}
             </div>
-            <ComplianceTracker key={complianceOpenSection || 'items'} initialSection={complianceOpenSection} onStartWorkflow={handleStartWorkflow} onCreateRisk={handleCreateRisk} onNavigate={goToTab} />
+            <ComplianceTracker key={`${complianceOpenSection || 'items'}|${complianceSearch}`} initialSection={complianceOpenSection} initialSearch={complianceSearch} onStartWorkflow={handleStartWorkflow} onCreateRisk={handleCreateRisk} onNavigate={goToTab} />
           </>
         )}
 

@@ -337,7 +337,7 @@ function ComplianceRowMenu({ item, onEdit, onDelete, onStartWorkflow, onOpenDoc,
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initialSection, questionsOnly, onNavigate }) {
+export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initialSection, initialSearch, questionsOnly, onNavigate }) {
   const profiles = useProfiles();
   const trustees = profiles.filter(p => p.role === 'trustee');
 
@@ -361,7 +361,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const [expandedWhy, setExpandedWhy] = useState(null);
   const [sourcesByKey, setSourcesByKey] = useState({});
   const [showNeverAssessed, setShowNeverAssessed] = useState(false);
-  const [itemSearch, setItemSearch] = useState('');
+  const [itemSearch, setItemSearch] = useState(initialSearch || '');
   // "Not applicable, with a reason": an item the marae records as not applying to it. Kept, never deleted.
   const [showNotApplicable, setShowNotApplicable] = useState(false);
   const [naTarget, setNaTarget] = useState(null);
