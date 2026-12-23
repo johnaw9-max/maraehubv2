@@ -13,6 +13,8 @@ import { normalizeItems, aggregateByAssignee, countUnowned } from '../lib/truste
 import { renderReportText } from '../lib/renderReportText';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { useAiDrafting } from '../lib/useAiDrafting';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
+import { isResolutionOpen } from '../lib/resolutionStatus';
 
 // Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
 const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
@@ -107,10 +109,17 @@ function SectionTitle({ icon, title, count, note, rightContent }) {
   );
 }
 
-function GroupHeading({ title }) {
+function GroupHeading({ title, open, onToggle }) {
+  const foldable = typeof onToggle === 'function';
   return (
-    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '32px 0 14px', paddingBottom: 6, borderBottom: '1px solid var(--border)' }}>
-      {title}
+    <div
+      onClick={foldable ? onToggle : undefined}
+      role={foldable ? 'button' : undefined}
+      aria-expanded={foldable ? !!open : undefined}
+      data-testid={foldable ? `group-toggle-${title}` : undefined}
+      style={{ display: 'flex', alignItems: 'center', fontSize: 14, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '32px 0 14px', paddingBottom: 6, borderBottom: '1px solid var(--border)', cursor: foldable ? 'pointer' : 'default' }}>
+      <span>{title}</span>
+      {foldable && <span style={{ marginLeft: 'auto', textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{open ? '▲ Hide' : '▼ Show'}</span>}
     </div>
   );
 }
@@ -270,6 +279,9 @@ const STATUS_STYLES = {
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
 export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, myName = '' }) {
+  const [statusOpen, toggleStatus] = usePersistedOpen('board_status', false);
+  const [comingOpen, toggleComing] = usePersistedOpen('board_coming', false);
+  const [healthOpen, toggleHealth] = usePersistedOpen('board_health', false);
   const [d, setD]             = useState(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod]   = useState('month');
@@ -2060,7 +2072,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                     {String(r.status || '').toLowerCase() === 'passed' ? 'Passed resolution' : 'Resolution awaiting action'} — {r.description}
                   </div>
                   <div style={{ fontSize: 14, color: 'var(--text3)', marginTop: 2 }}>
-                    {r.resolution_number ? `${r.resolution_number} · ` : ''}Passed {fmt(r.date_passed)} · {r.status}
+                    {r.resolution_number ? `${r.resolution_number} · ` : ''}Passed {fmt(r.date_passed)} · {isResolutionOpen(r.status) ? 'Not done yet' : r.status}
                   </div>
                 </div>
                 {onNavigate && (
@@ -2260,7 +2272,8 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
 
 
       {/* ══════════════════════════ MARAE STATUS (14yhc7kp7xg Step 3 — Compliance + Governance + Resources + Workflow Activity + Workload + Community merged) ══════════════════════════ */}
-      <GroupHeading title="Marae Status" />
+      <GroupHeading title="Marae Status" open={statusOpen} onToggle={toggleStatus} />
+      {statusOpen && (<>
 
       {/* ── TWO-COLUMN: COMPLIANCE + GOALS (14yhc7kp7xg Step 4 layout check — comparable shape: both a 5-stat grid plus up to 3 flagged items) ────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, marginBottom: 20 }}>
@@ -2899,7 +2912,10 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
       </div>
 
       {/* ══════════════════════════ WHAT'S COMING (14yhc7kp7xg Step 3 — renamed from Operations) ══════════════════════════ */}
-      <GroupHeading title="What's Coming" />
+      </>)}
+
+      <GroupHeading title="What's Coming" open={comingOpen} onToggle={toggleComing} />
+      {comingOpen && (<>
 
       {/* ── TWO-COLUMN: (BOOKINGS + PROJECTS, stacked) + AI REPORTS -- 14yhc7kp7xg
            layout check: pairing What's Coming directly against AI Reports as
@@ -3022,7 +3038,10 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
       </div>
 
       {/* ══════════════════════════ MARAE HEALTH (14yhc7kp7xg Step 3 — renamed from Trends & Score) ══════════════════════════ */}
-      <GroupHeading title="Marae Health" />
+      </>)}
+
+      <GroupHeading title="Marae Health" open={healthOpen} onToggle={toggleHealth} />
+      {healthOpen && (<>
 
       {/* ── TWO-COLUMN: PERFORMANCE HISTORY + MARAE HEALTH SCORE (14yhc7kp7xg — added on request; known caveat: Performance History grows one row per locked month, Health Score is fixed-size, so this pair will drift out of balance over time) ────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20 }}>
@@ -3242,6 +3261,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
       })()}
 
       </div>
+      </>)}
     </div>
   );
 }
