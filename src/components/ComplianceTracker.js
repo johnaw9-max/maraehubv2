@@ -1214,7 +1214,9 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       <div key={item.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         <ListRow
           onClick={() => toggleCompactExpand(item.id)}
-          marker={SCHEDULE_NO_DONE ? null : (
+          marker={SCHEDULE_NO_DONE ? (
+            <span aria-hidden="true" data-testid="row-chevron" style={{ fontSize: 14, color: 'var(--text2)', width: 14, flexShrink: 0 }}>{isExpanded ? '▾' : '▸'}</span>
+          ) : (
             <button
               onClick={e => { e.stopPropagation(); handleMarkDone(item); }}
               title={item.renewal_months
@@ -1257,7 +1259,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 {ownerError === item.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
               </span>
             ),
-            item.due_date && (
+            item.due_date ? (
               <span key="due" style={{
                 fontSize: 13, whiteSpace: 'nowrap',
                 color: status === 'overdue' ? 'var(--danger)' : 'var(--text2)',
@@ -1265,6 +1267,8 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               }}>
                 {fmt(item.due_date)}
               </span>
+            ) : (
+              <span key="due" data-testid="no-date" style={{ fontSize: 13, whiteSpace: 'nowrap', color: 'var(--text2)' }}>No date</span>
             ),
           ]}
           menu={<ComplianceRowMenu item={item} onEdit={openEditItem} onDelete={deleteItem} onStartWorkflow={onStartWorkflow} onOpenDoc={url => openSignedUrl('compliance-docs', url)} onHistory={historyAvailable ? setHistoryItem : undefined} />}
@@ -1587,6 +1591,9 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               const hiddenNeeds = activeItems.filter(i => !shownIds.has(i.id) && ['overdue', 'due_soon'].includes(getItemComplianceStatus(i))).length;
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div data-testid="tap-hint" style={{ fontSize: 14, color: 'var(--text2)' }}>
+                    Tap a job to open it. Pick an owner, set a date and repeat.
+                  </div>
                   <div data-testid="needs-attention-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
                     {needs.length > 0 ? `Overdue or due soon (${needs.length})` : 'Nothing overdue or due soon here'}
                   </div>
