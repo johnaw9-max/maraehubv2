@@ -127,7 +127,53 @@ function SummaryTile({ icon, iconBg, value, label, valueColor, sub }) {
 
 const REPEAT_ON = process.env.REACT_APP_REPEAT_MEETINGS === 'on';
 
-function MeetingForm({ initial, onSave, onCancel, saving, error, note }) {
+// Shown at the top of a NEW meeting: what is still open from before (read-only, nothing new is stored).
+export function OpenFromLastTime({ actions, resolutions }) {
+  const [open, toggle] = usePersistedOpen('open_from_last_time', true);
+  if (actions.length === 0 && resolutions.length === 0) return null;
+  const fmt = d => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' }) : 'no date');
+  const MAX = 5;
+  const more = n => (n > MAX ? <div style={{ fontSize: 12, color: 'var(--text3)' }}>and {n - MAX} more</div> : null);
+  return (
+    <div data-testid="open-from-last-time" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 16px', marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>
+          Still open from last time ({actions.length + resolutions.length})
+        </div>
+        <button type="button" data-testid="open-from-last-time-toggle" aria-expanded={open} aria-label={open ? 'Hide still open list' : 'Show still open list'} onClick={toggle}
+          style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 14 }}>{open ? '▲ Hide' : '▼ Show'}</button>
+      </div>
+      {open && (
+        <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {actions.length > 0 && (
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Actions</div>
+              {actions.slice(0, MAX).map(a => (
+                <div key={a.id} style={{ fontSize: 14 }}>
+                  {a.description} <span style={{ color: 'var(--text3)' }}>· {a.assigned_to || 'Nobody yet'} · {fmt(a.due_date)}</span>
+                </div>
+              ))}
+              {more(actions.length)}
+            </div>
+          )}
+          {resolutions.length > 0 && (
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Decisions</div>
+              {resolutions.slice(0, MAX).map(r => (
+                <div key={r.id} style={{ fontSize: 14 }}>
+                  {r.description} <span style={{ color: 'var(--text3)' }}>· Not done yet</span>
+                </div>
+              ))}
+              {more(resolutions.length)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MeetingForm({ initial, onSave, onCancel, saving, error, note, openActions = [], openResolutions = [] }) {
   const profiles = useProfiles();
   const entities = useEntities();
   const [form, setForm] = useState(() =>
@@ -153,6 +199,8 @@ function MeetingForm({ initial, onSave, onCancel, saving, error, note }) {
       <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 18, fontWeight: 600, marginBottom: 20 }}>
         {initial?.id ? 'Edit Meeting' : 'Add New Meeting'}
       </div>
+
+      {!initial?.id && <OpenFromLastTime actions={openActions} resolutions={openResolutions} />}
 
       {note && (
         <div className="alert" style={{ marginBottom: 16, fontSize: 13 }}>
@@ -1411,6 +1459,8 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
           saving={saving}
           error={error}
           note={dropInNote}
+          openActions={allActions.filter(a => a.status !== 'Completed')}
+          openResolutions={allResolutions.filter(r => isResolutionOpen(r.status))}
         />
       </div>
     );
