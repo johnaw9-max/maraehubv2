@@ -27,6 +27,8 @@ test('lists open actions and decisions with a count', () => {
   expect(container.textContent).toContain('Still open from last time (2)');
   expect(container.textContent).toContain('Book the plumber');
   expect(container.textContent).toContain('Buy a new urn');
+  expect(container.textContent).toContain('Not done yet');
+  expect(container.textContent).not.toContain('Passed');
 });
 
 test('can be folded away', () => {

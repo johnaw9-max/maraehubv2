@@ -161,7 +161,7 @@ export function OpenFromLastTime({ actions, resolutions }) {
               <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Decisions</div>
               {resolutions.slice(0, MAX).map(r => (
                 <div key={r.id} style={{ fontSize: 14 }}>
-                  {r.description} <span style={{ color: 'var(--text3)' }}>· {r.status}</span>
+                  {r.description} <span style={{ color: 'var(--text3)' }}>· Not done yet</span>
                 </div>
               ))}
               {more(resolutions.length)}
