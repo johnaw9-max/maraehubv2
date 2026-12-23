@@ -66,3 +66,46 @@ export async function logAppError(area, client) {
     return true;
   } catch { return false; }
 }
+
+// Forms: counts pop-up forms opened, saved, and closed after typing without saving.
+// Watches the page only for the form box appearing and going away. Never reads what was typed.
+let formEventsThisLoad = 0;
+export function resetFormEventsForTests() { formEventsThisLoad = 0; }
+export async function logFormEvent(area, kind, client) {
+  try {
+    if (!client || !/^[a-z0-9_]{1,40}$/.test(area || '') || formEventsThisLoad >= 40) return false;
+    if (!['opened', 'saved', 'lost'].includes(kind)) return false;
+    formEventsThisLoad += 1;
+    await client.rpc('log_form_event', { p_area: area, p_kind: kind });
+    return true;
+  } catch { return false; }
+}
+
+// Starts watching. onEvent(kind) is called with 'opened', 'saved' or 'lost'. Returns a stop function.
+export function watchForms(doc, onEvent) {
+  const seen = new Map(); // form box element -> { typed, saved }
+  const isForm = el => !!el.querySelector('input:not([type=checkbox]):not([type=radio]), textarea, select');
+  const scan = () => {
+    doc.querySelectorAll('.modal').forEach(el => {
+      if (!seen.has(el) && isForm(el)) { seen.set(el, { typed: false, saved: false }); onEvent('opened'); }
+    });
+    seen.forEach((st, el) => {
+      if (!el.isConnected) {
+        seen.delete(el);
+        if (st.saved) onEvent('saved'); else if (st.typed) onEvent('lost');
+      }
+    });
+  };
+  const mark = (e, key) => {
+    const box = e.target && e.target.closest ? e.target.closest('.modal') : null;
+    if (box && seen.has(box)) seen.get(box)[key] = true;
+  };
+  const onInput = e => mark(e, 'typed');
+  const onClick = e => { if (e.target && e.target.closest && e.target.closest('.modal .btn-primary')) mark(e, 'saved'); };
+  const obs = new MutationObserver(scan);
+  obs.observe(doc.body, { childList: true, subtree: true });
+  doc.addEventListener('input', onInput, true);
+  doc.addEventListener('click', onClick, true);
+  scan();
+  return () => { obs.disconnect(); doc.removeEventListener('input', onInput, true); doc.removeEventListener('click', onClick, true); };
+}
