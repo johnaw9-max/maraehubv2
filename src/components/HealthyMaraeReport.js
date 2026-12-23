@@ -80,8 +80,19 @@ export function buildAreas(items) {
   });
 }
 
+// An item name that opens that item in Compliance (the one place items are completed).
+function ItemLink({ name, onOpen }) {
+  if (!onOpen) return <span>{name}</span>;
+  return (
+    <button type="button" onClick={() => onOpen(name)}
+      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--brand)', textDecoration: 'underline', fontSize: 'inherit', fontFamily: 'inherit', textAlign: 'left' }}>
+      {name}
+    </button>
+  );
+}
+
 // "N not checked yet" with a Show/Hide list of the item names (folded by default).
-function UncheckedList({ area }) {
+function UncheckedList({ area, onOpen }) {
   const [open, toggle] = usePersistedOpen(`healthy_unchecked_${area.key}`, false);
   return (
     <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10 }}>
@@ -92,7 +103,9 @@ function UncheckedList({ area }) {
       </button>
       {open && (
         <ul style={{ margin: '6px 0 0', paddingLeft: 20, color: 'var(--text2)' }}>
-          {area.uncheckedNames.map((n, i) => <li key={i}>{n}</li>)}
+          {area.uncheckedNames.map((n, i) => (
+            <li key={i}><ItemLink name={n} onOpen={onOpen} /></li>
+          ))}
         </ul>
       )}
     </div>
@@ -145,6 +158,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
   if (failed) return <div className="panel" style={{ padding: 20 }}>Could not load. Please try again.</div>;
   if (!areas) return <div className="panel" style={{ padding: 20 }}>Loading…</div>;
 
+  const openItem = name => onNavigate && onNavigate('compliance', { section: null, search: name });
   const todayDisplay = new Date().toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
   const count = l => areas.filter(a => a.light === l).length;
   const openTotal = areas.reduce((n, a) => n + a.open.length, 0);
@@ -200,7 +214,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
             {a.open.map(r => (
               <div key={r.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{r.name}</div>
+                  <div style={{ fontWeight: 600 }}><ItemLink name={r.name} onOpen={openItem} /></div>
                   <div style={{ fontSize: 13, color: 'var(--text2)' }}>
                     {r.status === 'overdue' ? 'Overdue: ' : 'Due: '}{fmt(r.due)}
                   </div>
@@ -209,7 +223,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
                 </div>
               </div>
             ))}
-            {a.unchecked > 0 && <UncheckedList area={a} />}
+            {a.unchecked > 0 && <UncheckedList area={a} onOpen={openItem} />}
           </div>
         ))}
       </div>

@@ -163,7 +163,8 @@ export default function TrusteeDashboard({ profile, onLogout }) {
   // Board View -> Minutes deep link: which hui to open straight away
   const [minutesFocusId, setMinutesFocusId] = useState(null);
   const [complianceOpenSection, setComplianceOpenSection] = useState(null);
-  const goToTab = (tab, opts) => { if (tab === 'minutes') setMinutesFocusId(opts?.meetingId || null); if (tab === 'compliance') setComplianceOpenSection(opts?.section || null); setActiveTab(tab); };
+  const [complianceSearch, setComplianceSearch] = useState('');
+  const goToTab = (tab, opts) => { if (tab === 'minutes') setMinutesFocusId(opts?.meetingId || null); if (tab === 'compliance') { setComplianceOpenSection(opts?.section || null); setComplianceSearch(opts?.search || ''); } setActiveTab(tab); };
   const openHui = (meetingId) => goToTab('minutes', { meetingId });
   const [huiModeMeetingId, setHuiModeMeetingId] = useState(null);
 
@@ -585,7 +586,7 @@ export default function TrusteeDashboard({ profile, onLogout }) {
             <div data-testid="compliance-summary-line" style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 12, minHeight: 20 }}>
               {kpiLoading.compliance ? '' : (kpis.compliance || []).map(t => `${t.icon} ${t.value} ${String(t.label).toLowerCase()}`).join('  ·  ')}
             </div>
-            <ComplianceTracker key={complianceOpenSection || 'items'} initialSection={complianceOpenSection} onStartWorkflow={handleStartWorkflow} onCreateRisk={handleCreateRisk} onNavigate={goToTab} />
+            <ComplianceTracker key={`${complianceOpenSection || 'items'}|${complianceSearch}`} initialSection={complianceOpenSection} initialSearch={complianceSearch} onStartWorkflow={handleStartWorkflow} onCreateRisk={handleCreateRisk} onNavigate={goToTab} />
           </>
         )}
 
