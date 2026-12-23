@@ -1,0 +1,186 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { getItemComplianceStatus, isNotApplicable } from '../lib/complianceStatus';
+import { indexSources, sourcesForItem, safeUrl, isFullyChecked, NO_SOURCE_NOTE } from '../lib/itemSources';
+
+// Healthy Marae report: one page, one light per area. Read only.
+// Sits beside Board View and changes nothing there. Switched on per app with
+// REACT_APP_HEALTHY_REPORT=on (test app first).
+export const HEALTHY_REPORT_ON = process.env.REACT_APP_HEALTHY_REPORT === 'on';
+
+const LIGHT = {
+  green:  { label: 'Green',       dot: '#1F7A4D', bg: '#DCFCE7', fg: '#14532D' },
+  orange: { label: 'Orange',      dot: '#D97706', bg: '#FFEDD5', fg: '#7C2D12' },
+  red:    { label: 'Red',         dot: '#C0261B', bg: '#FEE2E2', fg: '#7F1D1D' },
+  grey:   { label: 'Not checked', dot: '#6B7280', bg: '#F1F5F9', fg: '#334155' },
+};
+
+// The six areas of the Marae Governance and Compliance Framework (Draft v0.4, Part 3),
+// plus Drinking water, which the Framework lists as a cross-cutting topic.
+export const AREA_ORDER = [
+  'Governance and accountability',
+  'People, health and safety',
+  'Buildings, assets and facilities',
+  'Emergency and resilience',
+  'Financial and organisational management',
+  'Information, privacy and continuity',
+  'Drinking water',
+  'Other',
+];
+
+const CATEGORY_AREA = {
+  trustee: 'Governance and accountability',
+  health_safety: 'People, health and safety',
+  building: 'Buildings, assets and facilities',
+  civil_defence: 'Emergency and resilience',
+  emergency_preparedness: 'Emergency and resilience',
+  insurance: 'Financial and organisational management',
+  water: 'Drinking water',
+};
+
+// Items filed under "other" are placed by what they are about. Anything not
+// matched stays under "Other" so nothing is hidden.
+const OTHER_RULES = [
+  [/annual return|performance report|financ|insur|budget|account/i, 'Financial and organisational management'],
+  [/backed up|back up|backup|restore|privacy/i, 'Information, privacy and continuity'],
+  [/charit|governed|trustee|minutes|conflict/i, 'Governance and accountability'],
+  [/oven|van\b|vehicle|wof|rego|service|roof|building|asset|generator/i, 'Buildings, assets and facilities'],
+];
+
+export function areaFor(item) {
+  const byCat = CATEGORY_AREA[String(item.category || '').toLowerCase()];
+  if (byCat) return byCat;
+  const hit = OTHER_RULES.find(([re]) => re.test(item.name || ''));
+  return hit ? hit[1] : 'Other';
+}
+
+function fmt(d) {
+  if (!d) return 'no date';
+  return new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// Pure: turn compliance items into areas with a light each.
+export function buildAreas(items) {
+  const by = {};
+  (items || []).filter(i => !isNotApplicable(i)).forEach(i => {
+    const key = areaFor(i);
+    (by[key] = by[key] || []).push(i);
+  });
+  return AREA_ORDER.filter(k => by[k]).map(key => {
+    const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i), source_keys: i.source_keys }));
+    const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon');
+    const unchecked = rows.filter(r => r.status === 'not_set').length;
+    const light = rows.some(r => r.status === 'overdue') ? 'red'
+      : rows.some(r => r.status === 'due_soon') ? 'orange'
+      : rows.some(r => r.status === 'not_set') ? 'grey' : 'green';
+    return { key, name: key, light, open, unchecked, total: rows.length };
+  });
+}
+
+// Source line under each item, built from the register (never written by AI).
+function ItemSource({ item, sources }) {
+  const list = sourcesForItem(item, sources);
+  if (list.length === 0) return <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{NO_SOURCE_NOTE}</div>;
+  return (
+    <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
+      Source:{' '}
+      {list.map((src, n) => {
+        const link = safeUrl(src.url);
+        return (
+          <span key={src.key}>
+            {n > 0 && '; '}
+            {link ? <a href={link} target="_blank" rel="noopener noreferrer">{src.name}</a> : src.name}
+            {!isFullyChecked(src) && ' (partly checked)'}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function HealthyMaraeReport({ onNavigate }) {
+  const [areas, setAreas] = useState(null);
+  const [sources, setSources] = useState({});
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    supabase.from('compliance_items')
+      .select('id, name, category, due_date, last_checked_date, not_applicable_at, source_keys')
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) setFailed(true); else setAreas(buildAreas(data));
+      });
+    // Sources come from the same register the Compliance tab uses. If they cannot load, items say so.
+    supabase.from('legal_sources').select('key, name, status, url')
+      .then(({ data }) => { if (live && data) setSources(indexSources(data)); });
+    return () => { live = false; };
+  }, []);
+
+  if (failed) return <div className="panel" style={{ padding: 20 }}>Could not load. Please try again.</div>;
+  if (!areas) return <div className="panel" style={{ padding: 20 }}>Loading…</div>;
+
+  const count = l => areas.filter(a => a.light === l).length;
+  const openTotal = areas.reduce((n, a) => n + a.open.length, 0);
+  const uncheckedTotal = areas.reduce((n, a) => n + a.unchecked, 0);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div>
+        <h2 style={{ margin: 0 }}>Healthy Marae report</h2>
+        <div style={{ color: 'var(--text2)', marginTop: 4 }}>One light for each area.</div>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        {['green', 'orange', 'red', 'grey'].map(l => (
+          <div key={l} style={{ flex: '1 1 160px', background: LIGHT[l].bg, color: LIGHT[l].fg, borderRadius: 14, padding: '16px 20px' }}>
+            <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1 }}>{count(l)}</div>
+            <div style={{ fontWeight: 600, marginTop: 4 }}>{l === 'grey' ? 'Not checked yet' : `${LIGHT[l].label} areas`}</div>
+          </div>
+        ))}
+        <div style={{ flex: '1 1 160px', background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: '16px 20px' }}>
+          <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1 }}>{openTotal}</div>
+          <div style={{ fontWeight: 600, marginTop: 4 }}>Overdue or due soon</div>
+          <div style={{ fontSize: 13, color: 'var(--text2)' }}>{uncheckedTotal} items not checked yet</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        {areas.map(a => (
+          <div key={a.key} className="panel" style={{ flex: '1 1 380px', minWidth: 0, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <div style={{ fontSize: 17, fontWeight: 700 }}>{a.name}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderRadius: 999, padding: '4px 12px 4px 8px', fontSize: 13, fontWeight: 700, background: LIGHT[a.light].bg, color: LIGHT[a.light].fg }}>
+                <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: '50%', background: LIGHT[a.light].dot, display: 'inline-block' }} />
+                {LIGHT[a.light].label}
+              </div>
+            </div>
+            {a.open.length === 0 && a.unchecked === 0 && <div style={{ color: 'var(--text2)' }}>Nothing overdue. Nothing due soon.</div>}
+            {a.open.map(r => (
+              <div key={r.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{r.name}</div>
+                  <div style={{ fontSize: 13, color: 'var(--text2)' }}>
+                    {r.status === 'overdue' ? 'Overdue: ' : 'Due: '}{fmt(r.due)}
+                  </div>
+                  <ItemSource item={r} sources={sources} />
+                </div>
+                <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
+              </div>
+            ))}
+            {a.unchecked > 0 && (
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ color: 'var(--text2)' }}>{a.unchecked} not checked yet</div>
+                <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ fontSize: 13, color: 'var(--text2)', maxWidth: 800 }}>
+        Green means nothing we track is overdue. It does not mean the marae meets the law.
+      </div>
+    </div>
+  );
+}
