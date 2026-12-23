@@ -126,9 +126,12 @@ export default function HealthyMaraeReport({ onNavigate }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h2 style={{ margin: 0 }}>Healthy Marae report</h2>
-        <div style={{ color: 'var(--text2)', marginTop: 4 }}>One light for each area.</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <h2 style={{ margin: 0 }}>Healthy Marae report</h2>
+          <div style={{ color: 'var(--text2)', marginTop: 4 }}>One light for each area.</div>
+        </div>
+        <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open Compliance</button>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -165,13 +168,11 @@ export default function HealthyMaraeReport({ onNavigate }) {
                   </div>
                   <ItemSource item={r} sources={sources} />
                 </div>
-                <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
               </div>
             ))}
             {a.unchecked > 0 && (
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ color: 'var(--text2)' }}>{a.unchecked} not checked yet</div>
-                <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open</button>
               </div>
             )}
           </div>
