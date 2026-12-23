@@ -13,6 +13,7 @@ import { ensureTask, closeLinkedTask } from '../lib/taskSync';
 import { isResolutionOpen } from '../lib/resolutionStatus';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import MinutesReader from './MinutesReader';
+import ActionGaps from './ActionGaps';
 import DropInMinutes from './DropInMinutes';
 import MinutesNote from './MinutesNote';
 import { DropInHelp } from './DropInHelp';
@@ -1749,6 +1750,11 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
         const todayIso = new Date().toISOString().split('T')[0];
         return (
           <>
+            <ActionGaps
+              actions={allActions}
+              meetings={meetings}
+              onSaved={u => setAllActions(list => list.map(x => (x.id === u.id ? { ...x, ...u } : x)))}
+            />
             <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
               <input
                 className="form-input"
