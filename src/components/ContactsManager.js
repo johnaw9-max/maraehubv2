@@ -326,7 +326,7 @@ export default function ContactsManager({ onStartWorkflow }) {
   // card grid is a different enough shape that it isn't touched here.
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
-  const [itemsViewMode, setItemsViewMode] = useSortPreference('contacts_view', 'detailed');
+  const [itemsViewMode, setItemsViewMode] = useSortPreference('contacts_view', 'compact');
 
   return (
     <div>
@@ -568,7 +568,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                   {filteredUsers.map(u => {
                     const isTrustee = u.role === 'trustee';
                     return (
-                      <div key={u.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+                      <div key={u.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                         <ListRow
                           chip={
                             <span style={{ fontSize: 11, borderRadius: 20, padding: '2px 9px', fontWeight: 600, background: isTrustee ? '#e8f4ef' : '#e8eef8', color: isTrustee ? '#1a4a3a' : '#1a4a8a', flexShrink: 0, whiteSpace: 'nowrap' }}>
@@ -578,7 +578,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                           leading={u.is_fire_warden ? <span style={{ fontSize: 11, flexShrink: 0 }}>🔥</span> : null}
                           title={u.full_name || '—'}
                           meta={[
-                            <span key="email" style={{ fontSize: 13, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
+                            <span key="email" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
                               {u.email}{u.created_at ? ` · Added ${fmt(u.created_at)}` : ''}
                             </span>,
                           ]}
@@ -606,7 +606,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 600 }}>{u.full_name || '—'}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 12, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {u.email}{u.created_at ? ` · Added ${fmt(u.created_at)}` : ''}
                       </div>
                     </div>

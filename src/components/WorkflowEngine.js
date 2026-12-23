@@ -378,7 +378,7 @@ export default function WorkflowEngine({ pendingWorkflow, onPendingConsumed }) {
       <div className="panel" style={{ marginBottom: 20 }}>
         <div className="panel-header" style={{ marginBottom: 16 }}>
           <div className="panel-title">Active Workflows</div>
-          <span style={{ fontSize: 14, color: 'var(--text3)' }}>{instances.length} active</span>
+          <span style={{ fontSize: 14, color: 'var(--text2)' }}>{instances.length} active</span>
         </div>
 
         {loading ? (

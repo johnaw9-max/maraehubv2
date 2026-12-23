@@ -247,7 +247,7 @@ export default function BookingsManager({ isTrustee, canApprove, userId, onStart
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing cards are unchanged for anyone
   // who never touches the toggle.
-  const [itemsViewMode, setItemsViewMode] = useSortPreference('bookings_view', 'detailed');
+  const [itemsViewMode, setItemsViewMode] = useSortPreference('bookings_view', 'compact');
 
   return (
     <div>
@@ -292,7 +292,7 @@ export default function BookingsManager({ isTrustee, canApprove, userId, onStart
           {filteredBookings.map(b => {
             const entityName = b.entity_id ? entities.find(e => e.id === b.entity_id)?.name : null;
             return (
-              <div key={b.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+              <div key={b.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                 <ListRow
                   chip={
                     <StatusPill
@@ -303,10 +303,10 @@ export default function BookingsManager({ isTrustee, canApprove, userId, onStart
                   }
                   title={b.occasion}
                   meta={[
-                    <span key="dates" style={{ fontSize: 13, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
+                    <span key="dates" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
                       {formatDate(b.start_date)} → {formatDate(b.end_date)}
                     </span>,
-                    <span key="guests" style={{ fontSize: 13, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
+                    <span key="guests" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
                       👥 {b.guests}
                     </span>,
                     entityName && (
@@ -324,7 +324,7 @@ export default function BookingsManager({ isTrustee, canApprove, userId, onStart
                         </>
                       )}
                       {canApprove && b.status !== 'pending' && (
-                        <button onClick={() => updateStatus(b, 'pending')} style={{ fontSize: 13, color: 'var(--text3)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Reset</button>
+                        <button onClick={() => updateStatus(b, 'pending')} style={{ fontSize: 13, color: 'var(--text2)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Reset</button>
                       )}
                       {canApprove && (
                         <button onClick={() => deleteBooking(b)} style={{ fontSize: 13, color: '#c0392b', background: 'none', border: '1px solid #e8b4b0', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Delete</button>
