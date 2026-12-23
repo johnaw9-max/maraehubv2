@@ -35,3 +35,13 @@ test('items are placed in the Framework areas', () => {
   expect(areaFor({ category: 'other', name: 'Are our trustee records backed up?' })).toBe('Information, privacy and continuity');
   expect(areaFor({ category: 'other', name: 'something new' })).toBe('Other');
 });
+
+describe('not checked list', () => {
+  it('lists the not-checked item names, sorted', () => {
+    const a = buildAreas([
+      { id: 1, name: 'Zebra check', category: 'trustee' },
+      { id: 2, name: 'Alpha check', category: 'trustee' },
+    ]);
+    expect(a[0].uncheckedNames).toEqual(['Alpha check', 'Zebra check']);
+  });
+});

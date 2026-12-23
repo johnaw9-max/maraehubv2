@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { getItemComplianceStatus, isNotApplicable } from '../lib/complianceStatus';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { indexSources, sourcesForItem, safeUrl, isFullyChecked, NO_SOURCE_NOTE } from '../lib/itemSources';
 
 // Healthy Marae report: one page, one light per area. Read only.
@@ -69,12 +70,33 @@ export function buildAreas(items) {
   return AREA_ORDER.filter(k => by[k]).map(key => {
     const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i), source_keys: i.source_keys }));
     const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon');
-    const unchecked = rows.filter(r => r.status === 'not_set').length;
+    const uncheckedRows = rows.filter(r => r.status === 'not_set');
+    const unchecked = uncheckedRows.length;
+    const uncheckedNames = uncheckedRows.map(r => r.name).sort((a, b) => String(a).localeCompare(String(b)));
     const light = rows.some(r => r.status === 'overdue') ? 'red'
       : rows.some(r => r.status === 'due_soon') ? 'orange'
       : rows.some(r => r.status === 'not_set') ? 'grey' : 'green';
-    return { key, name: key, light, open, unchecked, total: rows.length };
+    return { key, name: key, light, open, unchecked, uncheckedNames, total: rows.length };
   });
+}
+
+// "N not checked yet" with a Show/Hide list of the item names (folded by default).
+function UncheckedList({ area }) {
+  const [open, toggle] = usePersistedOpen(`healthy_unchecked_${area.key}`, false);
+  return (
+    <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+      <button type="button" onClick={toggle} aria-expanded={open} data-testid={`unchecked-toggle-${area.key}`}
+        style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text2)', fontSize: 'inherit', fontFamily: 'inherit', textAlign: 'left' }}>
+        <span>{area.unchecked} not checked yet</span>
+        <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{open ? '▲ Hide' : '▼ Show'}</span>
+      </button>
+      {open && (
+        <ul style={{ margin: '6px 0 0', paddingLeft: 20, color: 'var(--text2)' }}>
+          {area.uncheckedNames.map((n, i) => <li key={i}>{n}</li>)}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 // Source line under each item, built from the register (never written by AI).
@@ -170,11 +192,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
                 </div>
               </div>
             ))}
-            {a.unchecked > 0 && (
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ color: 'var(--text2)' }}>{a.unchecked} not checked yet</div>
-              </div>
-            )}
+            {a.unchecked > 0 && <UncheckedList area={a} />}
           </div>
         ))}
       </div>
