@@ -45,3 +45,10 @@ describe('not checked list', () => {
     expect(a[0].uncheckedNames).toEqual(['Alpha check', 'Zebra check']);
   });
 });
+
+describe('owner', () => {
+  it('carries the owner name onto overdue rows', () => {
+    const a = buildAreas([{ id: 1, name: 'Fire warden', category: 'health_safety', due_date: '2020-01-01', last_checked_date: '2019-01-01', responsible_name: 'Aroha' }]);
+    expect(a[0].open[0].owner).toBe('Aroha');
+  });
+});

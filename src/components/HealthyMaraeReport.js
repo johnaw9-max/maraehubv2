@@ -68,7 +68,7 @@ export function buildAreas(items) {
     (by[key] = by[key] || []).push(i);
   });
   return AREA_ORDER.filter(k => by[k]).map(key => {
-    const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i), source_keys: i.source_keys }));
+    const rows = by[key].map(i => ({ id: i.id, name: i.name, due: i.due_date, status: getItemComplianceStatus(i), source_keys: i.source_keys, owner: i.responsible_name }));
     const open = rows.filter(r => r.status === 'overdue' || r.status === 'due_soon');
     const uncheckedRows = rows.filter(r => r.status === 'not_set');
     const unchecked = uncheckedRows.length;
@@ -124,15 +124,18 @@ export default function HealthyMaraeReport({ onNavigate }) {
   const [areas, setAreas] = useState(null);
   const [sources, setSources] = useState({});
   const [failed, setFailed] = useState(false);
+  const [maraeName, setMaraeName] = useState('');
 
   useEffect(() => {
     let live = true;
     supabase.from('compliance_items')
-      .select('id, name, category, due_date, last_checked_date, not_applicable_at, source_keys')
+      .select('id, name, category, due_date, last_checked_date, not_applicable_at, source_keys, responsible_name')
       .then(({ data, error }) => {
         if (!live) return;
         if (error) setFailed(true); else setAreas(buildAreas(data));
       });
+    supabase.from('marae_settings').select('marae_name').maybeSingle()
+      .then(({ data }) => { if (live && data && data.marae_name) setMaraeName(data.marae_name); });
     // Sources come from the same register the Compliance tab uses. If they cannot load, items say so.
     supabase.from('legal_sources').select('key, name, status, url')
       .then(({ data }) => { if (live && data) setSources(indexSources(data)); });
@@ -142,18 +145,31 @@ export default function HealthyMaraeReport({ onNavigate }) {
   if (failed) return <div className="panel" style={{ padding: 20 }}>Could not load. Please try again.</div>;
   if (!areas) return <div className="panel" style={{ padding: 20 }}>Loading…</div>;
 
+  const todayDisplay = new Date().toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
   const count = l => areas.filter(a => a.light === l).length;
   const openTotal = areas.reduce((n, a) => n + a.open.length, 0);
   const uncheckedTotal = areas.reduce((n, a) => n + a.unchecked, 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <style>{`
+        @media print {
+          .sidebar, .mobile-nav-bar, .sidebar-backdrop, .no-print { display: none !important; }
+          .main { padding: 0 !important; }
+          .panel { box-shadow: none !important; border: 1px solid #ddd !important; break-inside: avoid; }
+        }
+      `}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h2 style={{ margin: 0 }}>Healthy Marae report</h2>
-          <div style={{ color: 'var(--text2)', marginTop: 4 }}>One light for each area.</div>
+          <div style={{ color: 'var(--text2)', marginTop: 4 }}>
+            {maraeName ? `${maraeName} · ` : ''}As at {todayDisplay}
+          </div>
         </div>
-        <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open Compliance</button>
+        <div className="no-print" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => window.print()}>Print or save as PDF</button>
+          <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open Compliance</button>
+        </div>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -188,6 +204,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
                   <div style={{ fontSize: 13, color: 'var(--text2)' }}>
                     {r.status === 'overdue' ? 'Overdue: ' : 'Due: '}{fmt(r.due)}
                   </div>
+                  <div style={{ fontSize: 13, color: 'var(--text2)' }}>{r.owner ? `Owner: ${r.owner}` : 'No owner yet'}</div>
                   <ItemSource item={r} sources={sources} />
                 </div>
               </div>
