@@ -941,6 +941,8 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const [howOpen, toggleHow] = useHowItWorks();
   // The questions box is folded away by default (it is a lot to read); the trustee's choice is remembered on this device.
   const [qOpen, toggleQ] = usePersistedOpen('marae_questions', false);
+  const [ownerError, setOwnerError] = useState(null);
+  const [restOpen, toggleRest] = usePersistedOpen('schedule_rest', false);
   // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
   function renderQuestionPanel() {
             const groups = groupOpenQuestions(items);
@@ -1189,6 +1191,17 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
     });
   }
 
+  // Pick who is responsible straight from the list row (same box as the Healthy Marae report).
+  async function handleSetOwner(item, name) {
+    if (!name) return;
+    const { error } = await supabase.from('compliance_items')
+      .update({ responsible_name: name, updated_at: new Date().toISOString() }).eq('id', item.id);
+    if (error) { setOwnerError(item.id); return; }
+    setOwnerError(null);
+    setItems(prev => prev.map(i => i.id === item.id ? { ...i, responsible_name: name } : i));
+    logAudit({ entityId: item.entity_id, action: 'update', resourceType: 'compliance_item', resourceId: item.id, resourceName: item.name, metadata: { responsible_name: name } });
+  }
+
   function renderCompactItemRow(item) {
     const status = getItemComplianceStatus(item);
     const cat = CATEGORIES[item.category] || CATEGORIES.other;
@@ -1217,8 +1230,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             </button>
           )}
           chip={<span style={{ flexShrink: 0 }}><StatusPill status={status} /></span>}
-          title={item.name}
-          titleStyle={{ whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' }}
+          title={<span title={item.name}>{item.name}</span>}
           meta={[
             reasonKind(item) ? (
               <span key="reason" data-testid="reason-kind" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span>
@@ -1235,16 +1247,15 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 {getInitials(item.responsible_name)}
               </span>
             ) : (
-              <span key="owner" style={{ fontSize: 12, color: 'var(--text3)', fontStyle: 'italic', whiteSpace: 'nowrap' }}>
-                Unassigned
+              <span key="owner" onClick={e => e.stopPropagation()} style={{ flexShrink: 0 }}>
+                <select aria-label={`Choose an owner for ${item.name}`} defaultValue="" onChange={e => handleSetOwner(item, e.target.value)}
+                  style={{ fontSize: 12, padding: '3px 6px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text3)', fontFamily: 'DM Sans, sans-serif', maxWidth: 130 }}>
+                  <option value="">Choose an owner</option>
+                  {Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean))).map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+                {ownerError === item.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
               </span>
             ),
-            <span key="cat" style={{
-              fontSize: 12, fontWeight: 600, background: cat.bg, color: cat.color,
-              borderRadius: 20, padding: '2px 9px', whiteSpace: 'nowrap',
-            }}>
-              {cat.icon} {cat.label}
-            </span>,
             item.due_date && (
               <span key="due" style={{
                 fontSize: 13, whiteSpace: 'nowrap',
@@ -1259,7 +1270,11 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         />
         {isExpanded && (
           <div style={{ padding: '10px 14px 14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {item.name && item.name.length > 50 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)' }}>{item.name}</div>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13, fontWeight: 600, background: cat.bg, color: cat.color, borderRadius: 20, padding: '3px 10px' }}>
+                {cat.icon} {cat.label}
+              </span>
               <span style={{ fontSize: 14, fontWeight: 600, background: cls.bg, color: cls.color, borderRadius: 20, padding: '3px 10px' }}>
                 {cls.icon} {cls.label}
               </span>
@@ -1554,9 +1569,35 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
           ) : filteredItems.length === 0 ? (
             <div className="empty-state"><div className="emoji">✅</div><div>No compliance items in this category</div></div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {visibleItems.map(itemsViewMode === 'compact' ? renderCompactItemRow : renderItemRow)}
-            </div>
+            (() => {
+              const rowFn = itemsViewMode === 'compact' ? renderCompactItemRow : renderItemRow;
+              const needs = visibleItems.filter(i => { const st = getItemComplianceStatus(i); return st === 'overdue' || st === 'due_soon'; });
+              const rest = visibleItems.filter(i => !needs.includes(i));
+              const restShown = restOpen || searchingItems;
+              const shownIds = new Set(filteredItems.map(i => i.id));
+              const hiddenNeeds = activeItems.filter(i => !shownIds.has(i.id) && ['overdue', 'due_soon'].includes(getItemComplianceStatus(i))).length;
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div data-testid="needs-attention-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
+                    {needs.length > 0 ? `Overdue or due soon (${needs.length})` : 'Nothing overdue or due soon here'}
+                  </div>
+                  {hiddenNeeds > 0 && (
+                    <div data-testid="needs-elsewhere" style={{ fontSize: 13, color: 'var(--danger)' }}>
+                      {hiddenNeeds} more overdue or due soon {hiddenNeeds === 1 ? 'item is' : 'items are'} in other tabs or filters. Choose All to see {hiddenNeeds === 1 ? 'it' : 'them'}.
+                    </div>
+                  )}
+                  {needs.map(rowFn)}
+                  {rest.length > 0 && (
+                    <button type="button" data-testid="everything-else-toggle" onClick={toggleRest} aria-expanded={restShown}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600, color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif' }}>
+                      <span>{restShown ? '▲' : '▼'}</span>
+                      <span>Everything else ({rest.length})</span>
+                    </button>
+                  )}
+                  {restShown && rest.map(rowFn)}
+                </div>
+              );
+            })()
           )}
 
           {/* Not yet assessed — collapsed by default, same pattern as Resolved Incident Archive */}

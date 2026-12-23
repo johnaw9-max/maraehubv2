@@ -89,7 +89,7 @@ const UNASSIGNED_ITEM = { ...STATUS_BASE, id: 's5', name: 'Unassigned Owner Item
 
 let containers = [];
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem('mh_help_schedule_rest', 'open'); });
 
 afterEach(() => {
   containers.forEach(({ root, container }) => {
@@ -469,9 +469,10 @@ describe('compliance filters are simple', () => {
 });
 
 describe('calmer top of the page', () => {
-  test('the Ask box stays as the open box', async () => {
+  test('the Ask box is folded away until someone presses Show', async () => {
     const c = await renderTracker({}, [EP_MARKER, WORKFLOW_ITEM]);
-    expect(c.textContent).toContain('Answers come only from your compliance items');
+    expect(c.textContent).toContain('Ask a question');
+    expect(c.textContent).not.toContain('Answers come only from your compliance items');
   });
 
   test('no red emergency banner, and the items are still all listed', async () => {
@@ -522,3 +523,36 @@ describe('calmer top of the page', () => {
   });
 });
 
+
+
+describe('needs attention first', () => {
+  test('overdue items are listed first and the rest is folded until Show', async () => {
+    localStorage.removeItem('mh_help_schedule_rest');
+    const c = await renderTracker({}, [OVERDUE_ITEM, COMPLIANT_ITEM]);
+    expect(c.querySelector('[data-testid="needs-attention-heading"]').textContent).toContain('Overdue or due soon (1)');
+    expect(c.textContent).toContain(OVERDUE_ITEM.name);
+    expect(c.textContent).not.toContain(COMPLIANT_ITEM.name);
+    expect(c.querySelector('[data-testid="everything-else-toggle"]').textContent).toContain('Everything else (1)');
+  });
+});
+
+
+describe('needs attention across tabs', () => {
+  test('says so when overdue items are hidden behind another stage tab', async () => {
+    localStorage.removeItem('mh_help_schedule_rest');
+    const A = { ...COMPLIANT_ITEM, id: 'a1', name: 'Stage one fine item', stage: 1 };
+    const B = { ...OVERDUE_ITEM, id: 'b1', name: 'Stage two overdue item', stage: 2 };
+    const c = await renderTracker({}, [A, B]);
+    expect(c.querySelector('[data-testid="needs-attention-heading"]').textContent).toBe('Nothing overdue or due soon here');
+    expect(c.querySelector('[data-testid="needs-elsewhere"]').textContent).toContain('1 more overdue or due soon item is in other tabs or filters');
+  });
+});
+
+describe('choose an owner on the row', () => {
+  test('an item with no owner shows a Choose an owner box; an owned item shows initials', async () => {
+    const c = await renderTracker({}, [UNASSIGNED_ITEM, COMPLIANT_ITEM]);
+    const boxes = c.querySelectorAll('select[aria-label^="Choose an owner for"]');
+    expect(boxes.length).toBe(1);
+    expect(boxes[0].getAttribute('aria-label')).toContain(UNASSIGNED_ITEM.name);
+  });
+});
