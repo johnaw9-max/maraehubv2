@@ -107,8 +107,8 @@ function AreaUsagePanel({ usage }) {
           <span style={{ color: GREEN, fontWeight: 600 }}>{r.opens} opens</span>
           <span style={{ color: TEXT3 }}>
             {r.people} {Number(r.people) === 1 ? 'person' : 'people'}
-            {r.avg_seconds != null ? ` · about ${r.avg_seconds}s` : ''}
-            {r.quick_leaves != null && r.quick_leaves > 0 ? ` · ${r.quick_leaves} left fast` : ''}
+            {r.avg_seconds != null ? ` · about ${r.avg_seconds}s` : ' · time not measured yet'}
+            {r.avg_seconds != null && r.quick_leaves != null && r.quick_leaves > 0 ? ` · ${r.quick_leaves} left fast` : ''}
           </span>
         </div>
       ))}
