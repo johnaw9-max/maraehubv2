@@ -152,7 +152,7 @@ export default function TrusteeDashboard({ profile, onLogout }) {
   // update or a trip to another tab). Only pages they can actually see count, so
   // a standard trustee can never be restored onto Finance.
   const [activeTab, setActiveTab] = useState(
-    () => readSavedTab(profile?.id, visibleNavGroups.flatMap(g => g.tabs.map(t => t.key))) || 'our_marae'
+    () => readSavedTab(profile?.id, visibleNavGroups.flatMap(g => g.tabs.map(t => t.key))) || 'board'
   );
   useEffect(() => { saveTab(profile?.id, activeTab); }, [profile?.id, activeTab]);
   // Count which area is opened (area name, person and day only; never content).
