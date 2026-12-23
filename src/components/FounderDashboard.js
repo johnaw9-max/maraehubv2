@@ -142,6 +142,18 @@ function formsLine(de) {
   return `Forms opened ${opened}, closed after typing without saving ${lost}${worst ? ' (' + worst + ')' : ''}.`;
 }
 
+// Follow-through, reminder results and coming back, as plain lines. Counts only.
+export function moreLines(de) {
+  const m = de && de.more;
+  if (!m) return ['Follow-through, reminders and coming back: not available yet.'];
+  const a = m.actions || {}; const t = m.tasks || {}; const r = m.reminders || {}; const c = m.coming_back || {};
+  const out = [];
+  out.push(`Follow-through: ${a.open_now ?? 0} meeting actions open (${a.overdue_now ?? 0} overdue, ${a.no_date ?? 0} with no date). Tasks done in 30 days: ${t.done_in_window ?? 0}${t.avg_days != null ? `, about ${t.avg_days} days each` : ''}.`);
+  out.push(Number(r.sent) > 0 ? `Reminders: ${r.sent} overdue reminders on ${r.actions} actions; ${r.done_now} done now.` : 'Reminders: none sent in 30 days.');
+  out.push(Number(c.newcomers) > 0 ? `Coming back: ${c.came_back} of ${c.newcomers} trustees came back within a week of their first visit.` : 'Coming back: not enough first visits to tell yet.');
+  return out;
+}
+
 // Says how many accounts are left out. If none, your own visits would be counted, so it says so in red.
 function leftOutLine(de) {
   const n = de && typeof de.excluded_accounts === 'number' ? de.excluded_accounts : null;
@@ -195,6 +207,7 @@ function IsItHelpingCard({ data, deviceErrors }) {
             <br />
             {formsLine(deviceErrors)}
             <br />
+            {moreLines(deviceErrors).map((l, i) => <React.Fragment key={i}>{l}<br /></React.Fragment>)}
             {leftOutLine(deviceErrors)}
             {' '}Counts only, no names.
             {holiday ? <><br />Christmas and New Year weeks are quiet. The first fair read is February.</> : null}
