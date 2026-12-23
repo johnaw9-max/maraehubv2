@@ -181,6 +181,7 @@ function compareComplianceByMode(mode) {
   };
 }
 
+const REPEAT_CHOICES = ['1','3','6','12','24','60'];
 const EMPTY_ITEM = {
   category: 'building', name: '', due_date: '', last_checked_date: '',
   renewal_months: 12, responsible_name: '', notes: '', legal_basis: '', legal_basis_detail: '', entity_id: '',
@@ -942,6 +943,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   // The questions box is folded away by default (it is a lot to read); the trustee's choice is remembered on this device.
   const [qOpen, toggleQ] = usePersistedOpen('marae_questions', false);
   const [ownerError, setOwnerError] = useState(null);
+  const [repeatOther, setRepeatOther] = useState(false);
   const [restOpen, toggleRest] = usePersistedOpen('schedule_rest', false);
   // The marae's one-time applicability questions. Shown on Our Marae (questionsOnly); the schedule just links to them.
   function renderQuestionPanel() {
@@ -1211,10 +1213,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
     const linkedExpense = item.linked_expense_id ? expenses.find(e => e.id === item.linked_expense_id) : null;
 
     return (
-      <div key={item.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+      <div key={item.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
         <ListRow
           onClick={() => toggleCompactExpand(item.id)}
-          marker={SCHEDULE_NO_DONE ? null : (
+          marker={SCHEDULE_NO_DONE ? (
+            <span aria-hidden="true" data-testid="row-chevron" style={{ fontSize: 14, color: 'var(--text2)', width: 14, flexShrink: 0 }}>{isExpanded ? '▾' : '▸'}</span>
+          ) : (
             <button
               onClick={e => { e.stopPropagation(); handleMarkDone(item); }}
               title={item.renewal_months
@@ -1231,12 +1235,13 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
           )}
           chip={<span style={{ flexShrink: 0 }}><StatusPill status={status} /></span>}
           title={<span title={item.name}>{item.name}</span>}
+          titleStyle={isExpanded ? { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' } : undefined}
           meta={[
             reasonKind(item) ? (
-              <span key="reason" data-testid="reason-kind" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span>
+              <span key="reason" data-testid="reason-kind" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span>
             ) : null,
             sourceTag(item, sourcesByKey) ? (
-              <span key="source" data-testid="item-source-tag" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{sourceTag(item, sourcesByKey)}</span>
+              <span key="source" data-testid="item-source-tag" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{sourceTag(item, sourcesByKey)}</span>
             ) : null,
             item.responsible_name ? (
               <span key="owner" title={item.responsible_name} style={{
@@ -1249,28 +1254,38 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
             ) : (
               <span key="owner" onClick={e => e.stopPropagation()} style={{ flexShrink: 0 }}>
                 <select aria-label={`Choose an owner for ${item.name}`} defaultValue="" onChange={e => handleSetOwner(item, e.target.value)}
-                  style={{ fontSize: 12, padding: '3px 6px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text3)', fontFamily: 'DM Sans, sans-serif', maxWidth: 130 }}>
+                  style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
                   <option value="">Choose an owner</option>
                   {Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean))).map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
                 {ownerError === item.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
               </span>
             ),
-            item.due_date && (
+            item.due_date ? (
               <span key="due" style={{
                 fontSize: 13, whiteSpace: 'nowrap',
-                color: status === 'overdue' ? 'var(--danger)' : 'var(--text3)',
+                color: status === 'overdue' ? 'var(--danger)' : 'var(--text2)',
                 fontWeight: status === 'overdue' ? 700 : 400,
               }}>
                 {fmt(item.due_date)}
               </span>
+            ) : (
+              <span key="due" data-testid="no-date" style={{ fontSize: 13, whiteSpace: 'nowrap', color: 'var(--text2)' }}>No date</span>
             ),
           ]}
           menu={<ComplianceRowMenu item={item} onEdit={openEditItem} onDelete={deleteItem} onStartWorkflow={onStartWorkflow} onOpenDoc={url => openSignedUrl('compliance-docs', url)} onHistory={historyAvailable ? setHistoryItem : undefined} />}
         />
         {isExpanded && (
           <div style={{ padding: '10px 14px 14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {item.name && item.name.length > 50 && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)' }}>{item.name}</div>}
+            <div data-testid="date-and-repeat" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14, color: 'var(--text2)' }}>
+              <span>{item.due_date ? `Next due: ${fmt(item.due_date)}` : 'No due date yet'}</span>
+              <span>·</span>
+              <span>{item.renewal_months ? renewalWords(item.renewal_months) : 'Does not repeat'}</span>
+              <button type="button" className="btn" data-testid="set-date-repeat" style={{ minHeight: 40 }}
+                onClick={e => { e.stopPropagation(); openEditItem(item); }}>
+                {item.due_date && item.renewal_months ? 'Change date or repeat' : 'Set date and repeat'}
+              </button>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 13, fontWeight: 600, background: cat.bg, color: cat.color, borderRadius: 20, padding: '3px 10px' }}>
                 {cat.icon} {cat.label}
@@ -1292,8 +1307,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 </span>
               )}
             </div>
-            {(item.notes || item.legal_basis || hasSources(item)) && (
-              <div style={{ fontSize: 14, color: 'var(--text2)' }}>
+            <div style={{ fontSize: 14, color: 'var(--text2)' }}>
                 {item.notes && <div style={{ fontStyle: 'italic', color: 'var(--text3)' }}>{item.notes}</div>}
                 {item.legal_basis && (
                   <div style={{ marginTop: item.notes ? 6 : 0 }}>
@@ -1302,8 +1316,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                   </div>
                 )}
                 <ItemSources item={item} sourcesByKey={sourcesByKey} />
-              </div>
-            )}
+            </div>
           </div>
         )}
       </div>
@@ -1578,6 +1591,9 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               const hiddenNeeds = activeItems.filter(i => !shownIds.has(i.id) && ['overdue', 'due_soon'].includes(getItemComplianceStatus(i))).length;
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div data-testid="tap-hint" style={{ fontSize: 14, color: 'var(--text2)' }}>
+                    Tap a job to open it. Pick an owner, set a date and repeat.
+                  </div>
                   <div data-testid="needs-attention-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
                     {needs.length > 0 ? `Overdue or due soon (${needs.length})` : 'Nothing overdue or due soon here'}
                   </div>
@@ -1914,8 +1930,32 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               </div>
 
               <div className="form-group">
-                <label className="form-label">Renewal (months)</label>
-                <input type="number" className="form-input" min="1" max="120" value={itemForm.renewal_months} onChange={e => setItemForm(f => ({ ...f, renewal_months: e.target.value }))} placeholder="12" />
+                <label className="form-label">Repeats</label>
+                <select className="form-input" data-testid="repeat-select"
+                  value={REPEAT_CHOICES.includes(String(itemForm.renewal_months || '')) ? String(itemForm.renewal_months || '') : (repeatOther ? 'other' : (itemForm.renewal_months ? 'other' : ''))}
+                  onChange={e => {
+                    const v = e.target.value;
+                    if (v === 'other') { setRepeatOther(true); return; }
+                    setRepeatOther(false);
+                    setItemForm(f => ({ ...f, renewal_months: v }));
+                  }}>
+                  <option value="">Does not repeat</option>
+                  <option value="1">Every month</option>
+                  <option value="3">Every 3 months</option>
+                  <option value="6">Every 6 months</option>
+                  <option value="12">Every year</option>
+                  <option value="24">Every 2 years</option>
+                  <option value="60">Every 5 years</option>
+                  <option value="other">Another time…</option>
+                </select>
+                {(repeatOther || (itemForm.renewal_months && !REPEAT_CHOICES.includes(String(itemForm.renewal_months)))) && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                    <span>Every</span>
+                    <input type="number" className="form-input" data-testid="repeat-other" min="1" max="120" style={{ width: 90 }}
+                      value={itemForm.renewal_months} onChange={e => setItemForm(f => ({ ...f, renewal_months: e.target.value }))} />
+                    <span>months</span>
+                  </div>
+                )}
               </div>
               <div className="form-group">
                 <label className="form-label">Stage (priority)</label>
