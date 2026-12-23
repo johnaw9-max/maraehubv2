@@ -15,6 +15,8 @@ import SortSelect from './SortSelect';
 import SourceHuiLink from './SourceHuiLink';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
+import { logAudit } from '../lib/audit';
 import { GrantChecklist, FundingLinks, GRANT_CHECKLIST } from './GrantChecklist';
 
 const GRANT_URGENCY_OPTS = { dateField: 'deadline', dueSoonDays: 14, doneStatuses: ['approved', 'declined'] };
@@ -86,7 +88,7 @@ export default function GrantsTracker() {
   // Compact/Detailed view, same shared ViewToggle Compliance uses.
   // Default 'detailed' -- the existing collapsed-header/click-to-expand
   // cards are unchanged for anyone who never touches the toggle.
-  const [itemsViewMode, setItemsViewMode] = useSortPreference('grants_view', 'detailed');
+  const [itemsViewMode, setItemsViewMode] = useSortPreference('grants_view', 'compact');
 
   // AI Grant Drafting (14yhc7kpjbd, Step 7). draftGoalId is the trustee's
   // explicit confirmation of which goal an application is for -- per the
@@ -322,6 +324,66 @@ export default function GrantsTracker() {
 
   const filtered = filterStatus === 'all' ? grants : grants.filter(g => g.status === filterStatus);
 
+  const [restOpen, toggleRest] = usePersistedOpen('grants_rest', false);
+  const [ownerError, setOwnerError] = useState(null);
+  async function handleSetOwner(g, name) {
+    if (!name) return;
+    const { error: err } = await supabase.from('grants').update({ owner: name }).eq('id', g.id);
+    if (err) { setOwnerError(g.id); return; }
+    setOwnerError(null);
+    setGrants(prev => prev.map(x => x.id === g.id ? { ...x, owner: name } : x));
+    logAudit({ entityId: g.entity_id, action: 'update', resourceType: 'grant', resourceId: g.id, resourceName: g.name, metadata: { owner: name } });
+  }
+  // Needs action: overdue or due within 14 days, and not yet decided.
+  const isNeeds = g => ['overdue', 'due_soon'].includes(getUrgencyStatus(g, GRANT_URGENCY_OPTS));
+  const needsGrants = filtered.filter(isNeeds);
+  const restGrants = filtered.filter(g => !isNeeds(g));
+  const hiddenNeeds = grants.filter(isNeeds).length - needsGrants.length;
+
+  const renderGrantRow = g => {
+            const days = daysUntil(g.deadline);
+            const isUrgent = days !== null && days >= 0 && days <= 14 && !['approved', 'declined'].includes(g.status);
+    return (
+              <div key={g.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
+                <ListRow
+                  chip={<StatusPill status={g.status} options={STATUSES} onStatusChange={s => handleStatusChange(g.id, s)} />}
+                  title={g.name}
+                  meta={[
+                    <span key="funder" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
+                      {g.funder}{g.category ? ` · ${g.category}` : ''}
+                    </span>,
+                    g.owner ? (
+                      <span key="owner" title={g.owner} style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>👤 {g.owner}</span>
+                    ) : (
+                      <span key="owner" style={{ flexShrink: 0 }}>
+                        <select aria-label={`Choose an owner for ${g.name}`} data-testid="grant-owner-select" defaultValue="" onChange={e => handleSetOwner(g, e.target.value)}
+                          style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
+                          <option value="">Choose an owner</option>
+                          {Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean))).map(n => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                        {ownerError === g.id && <span style={{ fontSize: 12, color: 'var(--danger)', marginLeft: 6 }}>Could not save</span>}
+                      </span>
+                    ),
+                    <span key="deadline" style={{ fontSize: 13, whiteSpace: 'nowrap', color: isUrgent ? 'var(--warning)' : 'var(--text2)', fontWeight: isUrgent ? 700 : 400 }}>
+                      {g.deadline ? <>{fmt(g.deadline)}{isUrgent && ` (${days === 0 ? 'today!' : days + 'd'})`}</> : 'No date'}
+                    </span>,
+                    g.amount && (
+                      <span key="amount" style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', color: g.status === 'approved' ? 'var(--brand)' : 'var(--text2)' }}>
+                        {fmtMoney(g.amount)}
+                      </span>
+                    ),
+                  ]}
+                  menu={
+                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button onClick={() => openEdit(g)} style={{ fontSize: 13, color: 'var(--brand)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Edit</button>
+                      <button onClick={() => handleDelete(g.id, g.name)} style={{ fontSize: 13, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Remove</button>
+                    </span>
+                  }
+                />
+              </div>
+            );
+  };
+
   return (
     <div>
       <ConsentModal />
@@ -522,39 +584,25 @@ export default function GrantsTracker() {
         </div>
       ) : itemsViewMode === 'compact' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {filtered.map(g => {
-            const days = daysUntil(g.deadline);
-            const isUrgent = days !== null && days >= 0 && days <= 14 && !['approved', 'declined'].includes(g.status);
-            return (
-              <div key={g.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-                <ListRow
-                  chip={<StatusPill status={g.status} options={STATUSES} onStatusChange={s => handleStatusChange(g.id, s)} />}
-                  title={g.name}
-                  meta={[
-                    <span key="funder" style={{ fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>
-                      {g.funder}{g.category ? ` · ${g.category}` : ''}
-                    </span>,
-                    g.deadline && (
-                      <span key="deadline" style={{ fontSize: 13, whiteSpace: 'nowrap', color: isUrgent ? 'var(--warning)' : 'var(--text3)', fontWeight: isUrgent ? 700 : 400 }}>
-                        {fmt(g.deadline)}{isUrgent && ` (${days === 0 ? 'today!' : days + 'd'})`}
-                      </span>
-                    ),
-                    g.amount && (
-                      <span key="amount" style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', color: g.status === 'approved' ? 'var(--brand)' : 'var(--text2)' }}>
-                        {fmtMoney(g.amount)}
-                      </span>
-                    ),
-                  ]}
-                  menu={
-                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                      <button onClick={() => openEdit(g)} style={{ fontSize: 13, color: 'var(--brand)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Edit</button>
-                      <button onClick={() => handleDelete(g.id, g.name)} style={{ fontSize: 13, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Remove</button>
-                    </span>
-                  }
-                />
-              </div>
-            );
-          })}
+          <div style={{ fontSize: 14, color: 'var(--text2)' }}>Pick an owner here. Tap Edit to change a date.</div>
+          <div data-testid="grants-needs-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
+            {needsGrants.length > 0 ? `Overdue or due soon (${needsGrants.length})` : 'Nothing overdue or due soon here'}
+          </div>
+          {hiddenNeeds > 0 && (
+            <div data-testid="grants-needs-elsewhere" style={{ fontSize: 13, color: 'var(--danger)' }}>
+              {hiddenNeeds} more {hiddenNeeds === 1 ? 'grant is' : 'grants are'} overdue or due soon under another status. Choose All to see {hiddenNeeds === 1 ? 'it' : 'them'}.
+            </div>
+          )}
+          {needsGrants.map(renderGrantRow)}
+          {restGrants.length > 0 && (
+            <>
+              <button type="button" data-testid="grants-rest-toggle" className="btn-secondary" onClick={toggleRest}
+                style={{ alignSelf: 'flex-start', minHeight: 40 }}>
+                {restOpen ? '▲' : '▼'} Everything else ({restGrants.length})
+              </button>
+              {restOpen && restGrants.map(renderGrantRow)}
+            </>
+          )}
         </div>
       ) : (
         filtered.map(g => {
