@@ -1213,7 +1213,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
     const linkedExpense = item.linked_expense_id ? expenses.find(e => e.id === item.linked_expense_id) : null;
 
     return (
-      <div key={item.id} className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+      <div key={item.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
         <ListRow
           onClick={() => toggleCompactExpand(item.id)}
           marker={SCHEDULE_NO_DONE ? (
