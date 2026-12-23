@@ -535,3 +535,15 @@ describe('needs attention first', () => {
     expect(c.querySelector('[data-testid="everything-else-toggle"]').textContent).toContain('Everything else (1)');
   });
 });
+
+
+describe('needs attention across tabs', () => {
+  test('says so when overdue items are hidden behind another stage tab', async () => {
+    localStorage.removeItem('mh_help_schedule_rest');
+    const A = { ...COMPLIANT_ITEM, id: 'a1', name: 'Stage one fine item', stage: 1 };
+    const B = { ...OVERDUE_ITEM, id: 'b1', name: 'Stage two overdue item', stage: 2 };
+    const c = await renderTracker({}, [A, B]);
+    expect(c.querySelector('[data-testid="needs-attention-heading"]').textContent).toBe('Nothing overdue or due soon here');
+    expect(c.querySelector('[data-testid="needs-elsewhere"]').textContent).toContain('1 more overdue or due soon item is in other tabs or filters');
+  });
+});

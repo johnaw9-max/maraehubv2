@@ -1557,11 +1557,18 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               const needs = visibleItems.filter(i => { const st = getItemComplianceStatus(i); return st === 'overdue' || st === 'due_soon'; });
               const rest = visibleItems.filter(i => !needs.includes(i));
               const restShown = restOpen || searchingItems;
+              const shownIds = new Set(filteredItems.map(i => i.id));
+              const hiddenNeeds = activeItems.filter(i => !shownIds.has(i.id) && ['overdue', 'due_soon'].includes(getItemComplianceStatus(i))).length;
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div data-testid="needs-attention-heading" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text2)' }}>
-                    {needs.length > 0 ? `Overdue or due soon (${needs.length})` : 'Nothing overdue or due soon'}
+                    {needs.length > 0 ? `Overdue or due soon (${needs.length})` : 'Nothing overdue or due soon here'}
                   </div>
+                  {hiddenNeeds > 0 && (
+                    <div data-testid="needs-elsewhere" style={{ fontSize: 13, color: 'var(--danger)' }}>
+                      {hiddenNeeds} more overdue or due soon {hiddenNeeds === 1 ? 'item is' : 'items are'} in other tabs or filters. Choose All to see {hiddenNeeds === 1 ? 'it' : 'them'}.
+                    </div>
+                  )}
                   {needs.map(rowFn)}
                   {rest.length > 0 && (
                     <button type="button" data-testid="everything-else-toggle" onClick={toggleRest} aria-expanded={restShown}
