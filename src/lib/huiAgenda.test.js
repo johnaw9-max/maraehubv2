@@ -78,3 +78,11 @@ test('the maintenance heading says overdue as well as due soon', () => {
   const a = buildAgenda({ ...base });
   expect(a.sections.some(s => s.heading === 'Maintenance jobs overdue or due in the next 30 days')).toBe(true);
 });
+
+test('the "more" line points to the right place for each list', () => {
+  const resolutions = Array.from({ length: 12 }, (_, i) => ({ description: `D${i}`, status: 'Active' }));
+  const jobs = Array.from({ length: 12 }, (_, i) => ({ name: `M${i}`, due_date: '2027-01-01' }));
+  const a = buildAgenda({ ...base, resolutions, jobs });
+  expect(a.sections.find(s => s.heading === 'Decisions to follow up').lines[10]).toBe('…and 2 more (see the Decision Register)');
+  expect(a.sections.find(s => s.heading.startsWith('Maintenance jobs')).lines[10]).toBe('…and 2 more (see the Maintenance Schedule)');
+});
