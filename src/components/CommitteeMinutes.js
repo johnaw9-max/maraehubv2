@@ -15,6 +15,7 @@ import { functionErrorMessage } from '../lib/functionErrorMessage';
 import MinutesReader from './MinutesReader';
 import DropInMinutes from './DropInMinutes';
 import MinutesNote from './MinutesNote';
+import HuiAgenda from './HuiAgenda';
 import { DropInHelp } from './DropInHelp';
 import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { headerToForm, foundSummary } from '../lib/minutesHeader';
@@ -1212,6 +1213,9 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
   // Drop in minutes: switched on per app with REACT_APP_MINUTES_READER=on (test app first).
   const dropInOn = process.env.REACT_APP_MINUTES_READER === 'on';
   const [showDropIn, setShowDropIn] = useState(false);
+  // Draft agenda: switched on per app with REACT_APP_HUI_AGENDA=on (test app first).
+  const agendaOn = process.env.REACT_APP_HUI_AGENDA === 'on';
+  const [showAgenda, setShowAgenda] = useState(false);
   const [dropInHelpOpen, toggleDropInHelp] = usePersistedOpen('dropin_howto', false);
   const [dropInNote, setDropInNote] = useState(null); // set while a dropped-in meeting is being checked
   const [autoReadId, setAutoReadId] = useState(null); // a dropped-in meeting whose minutes are read on opening
@@ -1493,6 +1497,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
             {dropInOn && (
               <button className="btn-secondary" onClick={() => setShowDropIn(v => !v)}>📥 Drop in minutes</button>
             )}
+            {agendaOn && <button className="btn-secondary" onClick={() => setShowAgenda(v => !v)}>📝 Draft agenda</button>}
             <button className="btn-primary" onClick={() => { setEditMeeting(null); setDropInNote(null); setError(''); setView('form'); }}>+ Add Meeting</button>
           </div>
         )}
@@ -1504,6 +1509,9 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
       {dropInOn && mainTab === 'meetings' && <DropInHelp open={dropInHelpOpen} onToggle={toggleDropInHelp} />}
       {mainTab === 'meetings' && <MinutesNote />}
       {dropInOn && <DropInConsent />}
+      {agendaOn && showAgenda && mainTab === 'meetings' && (
+        <HuiAgenda meetings={meetings} actions={allActions} resolutions={allResolutions} onClose={() => setShowAgenda(false)} />
+      )}
       {dropInOn && showDropIn && mainTab === 'meetings' && (
         <DropInMinutes
           maraeName={diMaraeName}
