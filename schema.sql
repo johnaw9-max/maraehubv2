@@ -336,7 +336,10 @@ create table if not exists compliance_items (
   not_applicable_reason text,
   not_applicable_by text,
   not_applicable_at timestamp with time zone,
-  source_keys text[] not null default '{}'
+  source_keys text[] not null default '{}',
+  asset_id uuid,
+  is_audit boolean not null default false,
+  is_key boolean not null default false
 );
 
 alter table compliance_items add constraint compliance_items_pkey PRIMARY KEY (id);
@@ -1332,7 +1335,15 @@ create table if not exists marae_settings (
   marae_address text,
   marae_phone text,
   sub_committees jsonb default '[]'::jsonb,
-  custom_tools jsonb default '[]'::jsonb
+  custom_tools jsonb default '[]'::jsonb,
+  ai_monthly_limit integer not null default 30,
+  capacity_confirmed_on date,
+  capacity_generator_hours integer,
+  capacity_notes text,
+  capacity_seated_meal_people integer,
+  capacity_sleep_people integer,
+  capacity_toilets integer,
+  capacity_water_litres integer
 );
 
 alter table marae_settings add constraint marae_settings_pkey PRIMARY KEY (id);
@@ -2076,6 +2087,88 @@ alter table legal_sources enable row level security;
 -- ──────────────────────────────────────────────────────────────────────────────
 -- FUNCTIONS
 -- ──────────────────────────────────────────────────────────────────────────────
+
+-- Added 24 Dec 2026: catch-up so schema.sql lists the tables and columns that exist on every
+-- live database. Names and types read from the live databases. Primary keys, indexes and
+-- row-level-security policies for these tables are in supabase/migrations.
+create table if not exists ai_usage_log (
+  id uuid not null default gen_random_uuid(),
+  created_at timestamp with time zone not null default now(),
+  user_id uuid,
+  feature text not null default 'draft-minutes'::text,
+  input_chars integer,
+  input_tokens integer,
+  output_tokens integer,
+  status text not null
+);
+
+create table if not exists app_errors (
+  user_id uuid not null,
+  area text not null,
+  day date not null default ((now() AT TIME ZONE 'Pacific/Auckland'::text))::date,
+  n integer not null default 1
+);
+
+create table if not exists area_views (
+  id uuid not null default gen_random_uuid(),
+  user_id uuid not null,
+  area text not null,
+  viewed_on date not null default ((now() AT TIME ZONE 'Pacific/Auckland'::text))::date,
+  created_at timestamp with time zone not null default now(),
+  seconds integer not null default 0,
+  device text
+);
+
+create table if not exists asset_documents (
+  id uuid not null default gen_random_uuid(),
+  asset_id uuid not null,
+  title text not null,
+  doc_type text,
+  service_date date,
+  note text,
+  document_url text,
+  document_name text,
+  uploaded_by text,
+  created_at timestamp with time zone default now(),
+  edited_by text,
+  edited_at timestamp with time zone
+);
+
+create table if not exists audits (
+  id uuid not null default gen_random_uuid(),
+  audited_on date not null,
+  auditor_name text,
+  result text not null,
+  note text,
+  checked jsonb not null default '[]'::jsonb,
+  created_at timestamp with time zone default now(),
+  edited_by text,
+  edited_at timestamp with time zone
+);
+
+create table if not exists form_events (
+  user_id uuid not null,
+  area text not null,
+  day date not null default ((now() AT TIME ZONE 'Pacific/Auckland'::text))::date,
+  opened integer not null default 0,
+  saved integer not null default 0,
+  lost integer not null default 0
+);
+
+create table if not exists founder_excluded_accounts (
+  user_id uuid not null,
+  note text
+);
+
+create table if not exists weekly_counts (
+  week_start date not null,
+  taken_at timestamp with time zone not null default now(),
+  items_total integer not null,
+  with_owner integer not null,
+  with_date integer not null,
+  overdue integer not null,
+  max_owned integer not null
+);
 
 CREATE OR REPLACE FUNCTION public.check_cron_job_last_success(job_name_pattern text)
  RETURNS timestamp with time zone

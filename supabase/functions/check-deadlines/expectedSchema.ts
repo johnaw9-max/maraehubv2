@@ -150,7 +150,10 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "not_applicable_reason",
     "not_applicable_by",
     "not_applicable_at",
-    "source_keys"
+    "source_keys",
+    "asset_id",
+    "is_audit",
+    "is_key"
   ],
   "contacts": [
     "id",
@@ -508,7 +511,15 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "marae_address",
     "marae_phone",
     "sub_committees",
-    "custom_tools"
+    "custom_tools",
+    "ai_monthly_limit",
+    "capacity_confirmed_on",
+    "capacity_generator_hours",
+    "capacity_notes",
+    "capacity_seated_meal_people",
+    "capacity_sleep_people",
+    "capacity_toilets",
+    "capacity_water_litres"
   ],
   "meeting_actions": [
     "id",
@@ -798,5 +809,76 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "url",
     "notes",
     "checked_on"
+  ],
+  "ai_usage_log": [
+    "id",
+    "created_at",
+    "user_id",
+    "feature",
+    "input_chars",
+    "input_tokens",
+    "output_tokens",
+    "status"
+  ],
+  "app_errors": [
+    "user_id",
+    "area",
+    "day",
+    "n"
+  ],
+  "area_views": [
+    "id",
+    "user_id",
+    "area",
+    "viewed_on",
+    "created_at",
+    "seconds",
+    "device"
+  ],
+  "asset_documents": [
+    "id",
+    "asset_id",
+    "title",
+    "doc_type",
+    "service_date",
+    "note",
+    "document_url",
+    "document_name",
+    "uploaded_by",
+    "created_at",
+    "edited_by",
+    "edited_at"
+  ],
+  "audits": [
+    "id",
+    "audited_on",
+    "auditor_name",
+    "result",
+    "note",
+    "checked",
+    "created_at",
+    "edited_by",
+    "edited_at"
+  ],
+  "form_events": [
+    "user_id",
+    "area",
+    "day",
+    "opened",
+    "saved",
+    "lost"
+  ],
+  "founder_excluded_accounts": [
+    "user_id",
+    "note"
+  ],
+  "weekly_counts": [
+    "week_start",
+    "taken_at",
+    "items_total",
+    "with_owner",
+    "with_date",
+    "overdue",
+    "max_owned"
   ]
 };
