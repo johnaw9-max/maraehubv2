@@ -27,6 +27,8 @@ test('only the last 12 months are counted', () => {
   const lines = sec(p, 'The year in brief').lines;
   expect(lines[0]).toContain('2 hui held');
   expect(lines[0]).toContain('1 trustee meeting');
+  expect(lines[0]).toContain('1 committee meeting');
+  expect(lines[0]).not.toContain('meetings');
 });
 
 test('decisions and finished jobs in the year are counted, open ones listed', () => {
@@ -78,4 +80,17 @@ test('lists are capped at 10', () => {
   const resolutions = Array.from({ length: 14 }, (_, i) => ({ meeting_id: 'x', description: `D${i}`, date_passed: '2026-07-01', status: 'Active' }));
   const p = buildAgmPack({ ...base, resolutions });
   expect(sec(p, 'Decisions made this year').lines).toHaveLength(11);
+});
+
+test('two of one type is plural, and a full stop does not sit before the date', () => {
+  const p = buildAgmPack({
+    ...base,
+    meetings: [
+      { id: 'a', meeting_type: 'Trustee Meeting', meeting_date: '2026-06-01' },
+      { id: 'b', meeting_type: 'Trustee Meeting', meeting_date: '2026-07-01' },
+    ],
+    resolutions: [{ meeting_id: 'a', description: 'Buy tables.', date_passed: '2026-06-01', status: 'Active' }],
+  });
+  expect(sec(p, 'The year in brief').lines[0]).toContain('2 trustee meetings');
+  expect(sec(p, 'Decisions made this year').lines[0]).toBe('Buy tables (1 June 2026), still open');
 });

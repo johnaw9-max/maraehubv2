@@ -40,7 +40,7 @@ export function buildAgmPack({ maraeName, agmDate, today, meetings = [], actions
     .sort((a, b) => String(a.date_passed || dateOfMeeting[a.meeting_id]).localeCompare(String(b.date_passed || dateOfMeeting[b.meeting_id])))
     .map(r => {
       const d = r.date_passed || dateOfMeeting[r.meeting_id];
-      return `${r.description || 'Decision'} (${nz(d)})${isResolutionOpen(r.status) ? ', still open' : ''}`;
+      return `${String(r.description || 'Decision').trim().replace(/[.]+$/, '')} (${nz(d)})${isResolutionOpen(r.status) ? ', still open' : ''}`;
     });
 
   const yearActions = actions.filter(a => inYear(dateOfMeeting[a.meeting_id]));
@@ -58,7 +58,7 @@ export function buildAgmPack({ maraeName, agmDate, today, meetings = [], actions
 
   const byType = {};
   yearMeetings.forEach(m => { const t = m.meeting_type || 'Meeting'; byType[t] = (byType[t] || 0) + 1; });
-  const typeText = Object.keys(byType).map(t => `${byType[t]} ${t.toLowerCase()}`).join(', ');
+  const typeText = Object.keys(byType).map(t => `${byType[t]} ${t.toLowerCase()}${byType[t] === 1 ? '' : 's'}`).join(', ');
 
   const sections = [
     { heading: 'Karakia and mihi', lines: [] },
