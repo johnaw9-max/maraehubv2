@@ -33,7 +33,7 @@ test('only open decisions are listed', () => {
     { title: 'Fix the roof', status: 'Active' },
     { title: 'Old thing', status: 'Superseded' },
   ] });
-  const lines = a.sections.find(s => s.heading === 'Decisions still open').lines;
+  const lines = a.sections.find(s => s.heading === 'Decisions to follow up').lines;
   expect(lines).toEqual(['Fix the roof']);
 });
 
