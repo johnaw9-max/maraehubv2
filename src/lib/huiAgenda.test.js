@@ -1,0 +1,66 @@
+import { buildAgenda, agendaToText } from './huiAgenda';
+
+const base = { maraeName: 'Test Marae', meetingDate: '2027-02-10', today: '2027-01-20' };
+
+test('an empty marae still gets the standard order of business', () => {
+  const a = buildAgenda({ ...base });
+  const names = a.sections.map(s => s.heading);
+  expect(names[0]).toBe('Karakia and mihi');
+  expect(names).toContain('Declarations of interest');
+  expect(names[names.length - 1]).toBe('Karakia to close');
+  expect(agendaToText(a)).toContain('No open jobs.');
+});
+
+test('open jobs come in due order, completed ones are left out, overdue is flagged', () => {
+  const a = buildAgenda({
+    ...base,
+    actions: [
+      { description: 'Later job', assigned_to: 'Ana', due_date: '2027-03-01', status: 'Open' },
+      { description: 'Done job', assigned_to: 'Ben', due_date: '2027-01-01', status: 'Completed' },
+      { description: 'Late job', assigned_to: null, due_date: '2027-01-05', status: 'In Progress' },
+    ],
+  });
+  const lines = a.sections.find(s => s.heading === 'Jobs from last time').lines;
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toContain('Late job');
+  expect(lines[0]).toContain('overdue');
+  expect(lines[1]).toContain('(Ana)');
+  expect(lines.join(' ')).not.toContain('Done job');
+});
+
+test('only open decisions are listed', () => {
+  const a = buildAgenda({ ...base, resolutions: [
+    { title: 'Fix the roof', status: 'Active' },
+    { title: 'Old thing', status: 'Superseded' },
+  ] });
+  const lines = a.sections.find(s => s.heading === 'Decisions still open').lines;
+  expect(lines).toEqual(['Fix the roof']);
+});
+
+test('maintenance jobs show only if overdue or due within 30 days', () => {
+  const a = buildAgenda({ ...base, jobs: [
+    { name: 'Fire extinguishers', due_date: '2027-01-30' },
+    { name: 'Generator', due_date: '2027-06-01' },
+    { name: 'Exits', due_date: '2026-12-01' },
+  ] });
+  const lines = a.sections.find(s => s.heading.startsWith('Maintenance jobs')).lines;
+  expect(lines).toHaveLength(2);
+  expect(lines.join(' ')).not.toContain('Generator');
+  expect(lines[0]).toContain('Exits');
+});
+
+test('long lists are cut to 10 with a pointer to the full list', () => {
+  const actions = Array.from({ length: 14 }, (_, i) => ({ description: `Job ${i}`, due_date: '2027-03-01', status: 'Open' }));
+  const lines = buildAgenda({ ...base, actions }).sections.find(s => s.heading === 'Jobs from last time').lines;
+  expect(lines).toHaveLength(11);
+  expect(lines[10]).toContain('4 more');
+});
+
+test('the last hui is the most recent one on or before today', () => {
+  const a = buildAgenda({ ...base, meetings: [
+    { title: 'Old', meeting_date: '2026-10-01' },
+    { title: 'Last', meeting_date: '2026-12-10' },
+    { title: 'Future', meeting_date: '2027-03-01' },
+  ] });
+  expect(a.sections.find(s => s.heading === 'Minutes of the last hui').lines[0]).toContain('Last');
+});
