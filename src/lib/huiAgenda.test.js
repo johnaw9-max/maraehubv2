@@ -64,3 +64,17 @@ test('the last hui is the most recent one on or before today', () => {
   ] });
   expect(a.sections.find(s => s.heading === 'Minutes of the last hui').lines[0]).toContain('Last');
 });
+
+test('jobs with no owner or no date say so, so trustees can sort it out at the hui', () => {
+  const a = buildAgenda({ ...base, actions: [
+    { description: 'No one has this', assigned_to: null, due_date: null, status: 'Open' },
+  ] });
+  const line = a.sections.find(s => s.heading === 'Jobs from last time').lines[0];
+  expect(line).toContain('no owner yet');
+  expect(line).toContain('no date yet');
+});
+
+test('the maintenance heading says overdue as well as due soon', () => {
+  const a = buildAgenda({ ...base });
+  expect(a.sections.some(s => s.heading === 'Maintenance jobs overdue or due in the next 30 days')).toBe(true);
+});

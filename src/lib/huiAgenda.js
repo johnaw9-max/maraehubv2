@@ -26,8 +26,8 @@ export function buildAgenda({ maraeName, meetingDate, today, meetings = [], acti
     .filter(a => a.status !== 'Completed')
     .sort((a, b) => String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')))
     .map(a => {
-      const who = a.assigned_to ? ` (${a.assigned_to})` : '';
-      const due = a.due_date ? `, due ${nz(a.due_date)}${a.due_date < today ? ' – overdue' : ''}` : '';
+      const who = a.assigned_to ? ` (${a.assigned_to})` : ' (no owner yet)';
+      const due = a.due_date ? `, due ${nz(a.due_date)}${a.due_date < today ? ' – overdue' : ''}` : ', no date yet';
       return `${a.description || 'Job'}${who}${due}`;
     });
 
@@ -50,7 +50,7 @@ export function buildAgenda({ maraeName, meetingDate, today, meetings = [], acti
     { heading: 'Minutes of the last hui', lines: past ? [`${past.title || 'Last hui'} – ${nz(past.meeting_date)}`] : [] },
     { heading: 'Jobs from last time', lines: cap(openActions), empty: 'No open jobs.' },
     { heading: 'Decisions still open', lines: cap(openDecisions), empty: 'None open.' },
-    { heading: `Maintenance jobs due in the next ${soonDays} days`, lines: cap(dueJobs), empty: 'Nothing overdue or due soon.' },
+    { heading: `Maintenance jobs overdue or due in the next ${soonDays} days`, lines: cap(dueJobs), empty: 'Nothing overdue or due soon.' },
     { heading: 'General business', lines: [] },
     { heading: 'Date of the next hui', lines: [] },
     { heading: 'Karakia to close', lines: [] },
