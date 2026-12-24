@@ -11,9 +11,9 @@ function nz(dateStr) {
   return d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function cap(lines) {
+function cap(lines, where) {
   if (lines.length <= MAX_LINES) return lines;
-  return [...lines.slice(0, MAX_LINES), `…and ${lines.length - MAX_LINES} more (see the Decision Register)`];
+  return [...lines.slice(0, MAX_LINES), `…and ${lines.length - MAX_LINES} more (see ${where})`];
 }
 
 function plural(n, one, many) {
@@ -75,9 +75,9 @@ export function buildAgmPack({ maraeName, agmDate, today, meetings = [], actions
         `${plural(doneRecords, 'maintenance record', 'maintenance records')} added`,
       ],
     },
-    { heading: 'Decisions made this year', lines: cap(yearDecisions), empty: 'No decisions recorded this year.' },
-    { heading: 'Jobs still open', lines: cap(openJobs), empty: 'No open jobs.' },
-    { heading: 'Maintenance jobs overdue now', lines: cap(overdueJobs), empty: 'Nothing overdue.' },
+    { heading: 'Decisions made this year', lines: cap(yearDecisions, 'the Decision Register'), empty: 'No decisions recorded this year.' },
+    { heading: 'Jobs still open', lines: cap(openJobs, 'the Actions tab'), empty: 'No open jobs.' },
+    { heading: 'Maintenance jobs overdue now', lines: cap(overdueJobs, 'the Maintenance Schedule'), empty: 'Nothing overdue.' },
     { heading: 'Treasurer’s report', lines: [] },
     { heading: 'Election of trustees and officers', lines: [] },
     { heading: 'General business', lines: [] },

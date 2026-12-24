@@ -11,9 +11,9 @@ function nz(dateStr) {
   return d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function cap(lines) {
+function cap(lines, where) {
   if (lines.length <= MAX_LINES) return lines;
-  return [...lines.slice(0, MAX_LINES), `…and ${lines.length - MAX_LINES} more (see the Actions tab)`];
+  return [...lines.slice(0, MAX_LINES), `…and ${lines.length - MAX_LINES} more (see ${where})`];
 }
 
 // today: 'YYYY-MM-DD'. soonDays: how far ahead counts as "coming due".
@@ -48,9 +48,9 @@ export function buildAgenda({ maraeName, meetingDate, today, meetings = [], acti
     { heading: 'Apologies', lines: [] },
     { heading: 'Declarations of interest', lines: [] },
     { heading: 'Minutes of the last hui', lines: past ? [`${past.title || 'Last hui'} – ${nz(past.meeting_date)}`] : [] },
-    { heading: 'Jobs from last time', lines: cap(openActions), empty: 'No open jobs.' },
-    { heading: 'Decisions to follow up', lines: cap(openDecisions), empty: 'None open.' },
-    { heading: `Maintenance jobs overdue or due in the next ${soonDays} days`, lines: cap(dueJobs), empty: 'Nothing overdue or due soon.' },
+    { heading: 'Jobs from last time', lines: cap(openActions, 'the Actions tab'), empty: 'No open jobs.' },
+    { heading: 'Decisions to follow up', lines: cap(openDecisions, 'the Decision Register'), empty: 'None open.' },
+    { heading: `Maintenance jobs overdue or due in the next ${soonDays} days`, lines: cap(dueJobs, 'the Maintenance Schedule'), empty: 'Nothing overdue or due soon.' },
     { heading: 'General business', lines: [] },
     { heading: 'Date of the next hui', lines: [] },
     { heading: 'Karakia to close', lines: [] },

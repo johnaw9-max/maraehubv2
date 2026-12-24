@@ -94,3 +94,9 @@ test('two of one type is plural, and a full stop does not sit before the date', 
   expect(sec(p, 'The year in brief').lines[0]).toContain('2 trustee meetings');
   expect(sec(p, 'Decisions made this year').lines[0]).toBe('Buy tables (1 June 2026), still open');
 });
+
+test('the "more" line points to the right place for each list', () => {
+  const actions = Array.from({ length: 12 }, (_, i) => ({ meeting_id: 'x', description: `J${i}`, status: 'Open' }));
+  const p = buildAgmPack({ ...base, actions });
+  expect(sec(p, 'Jobs still open').lines[10]).toBe('…and 2 more (see the Actions tab)');
+});
