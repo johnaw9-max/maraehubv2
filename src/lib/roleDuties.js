@@ -93,3 +93,19 @@ export function moveDuty(map, from, to, text) {
   if (toList.length > MAX_DUTIES) return { map, changed: [] };
   return { map: { ...map, [from]: map[from].filter(d => !same(d, text)), [to]: toList }, changed: [from, to] };
 }
+
+// Giving a trustee a role means adding the role to their title. A title can hold more than one role, e.g. "Secretary / Treasurer".
+export function titleWithRole(title, roleKey, roleLabel) {
+  const t = String(title || '').trim();
+  const test = TITLE_MATCH[roleKey];
+  if (!test || test.test(t)) return t || roleLabel;
+  return t ? `${t} / ${roleLabel}` : roleLabel;
+}
+
+// Taking a role off a trustee removes just that part of their title. Returns '' when nothing is left.
+export function titleWithoutRole(title, roleKey) {
+  const test = TITLE_MATCH[roleKey];
+  const parts = String(title || '').split(/\s*[/,&]\s*|\s+and\s+/i).map(x => x.trim()).filter(Boolean);
+  if (!test) return parts.join(' / ');
+  return parts.filter(x => !test.test(x)).join(' / ');
+}

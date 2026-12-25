@@ -1,4 +1,4 @@
-import { buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
+import { titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
 
 test('the role list uses the Role Setup roles, then Trustee 1 and 2, then the not-given list', () => {
   const roles = buildRoleList([{ role_key: 'secretary', label: 'Secretary' }, { role_key: 'chairperson', label: 'Chairperson' }]);
@@ -73,4 +73,14 @@ test('trustees added earlier are kept, in number order, and the next one is offe
 test('there is a limit of ten trustees', () => {
   const keys = Array.from({ length: 10 }, (_, i) => `trustee_${i + 1}`);
   expect(nextTrusteeRole(buildRoleList([], keys))).toBeNull();
+});
+
+test('a role is added to a title and taken off it without losing the other roles', () => {
+  expect(titleWithRole('', 'secretary', 'Secretary')).toBe('Secretary');
+  expect(titleWithRole('Treasurer', 'secretary', 'Secretary')).toBe('Treasurer / Secretary');
+  expect(titleWithRole('Secretary', 'secretary', 'Secretary')).toBe('Secretary');
+  expect(titleWithoutRole('Secretary', 'secretary')).toBe('');
+  expect(titleWithoutRole('Treasurer / Secretary', 'secretary')).toBe('Treasurer');
+  expect(titleWithoutRole('Secretary and Treasurer', 'treasurer')).toBe('Secretary');
+  expect(titleWithoutRole('Kaumatua', 'secretary')).toBe('Kaumatua');
 });

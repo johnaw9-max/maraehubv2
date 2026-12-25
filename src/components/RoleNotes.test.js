@@ -4,6 +4,10 @@ import { act } from 'react-dom/test-utils';
 
 const mockUpserts = [];
 let mockSaved = [];
+let mockProfiles = [];
+const mockTitleWrites = [];
+let mockProfileError = null;
+const freshProfiles = () => [{ id: 'p1', full_name: 'Aroha Test', title: null }, { id: 'p2', full_name: 'Hemi Walker', title: 'Chairperson' }];
 const ROLE_CONFIGS = [{ role_key: 'secretary', label: 'Secretary', is_active: true }, { role_key: 'chairperson', label: 'Chairperson', is_active: false }, { role_key: 'treasurer', label: 'Treasurer', is_active: false }];
 let mockUpsertError = null;
 jest.mock('../lib/supabase', () => ({
@@ -23,7 +27,17 @@ jest.mock('../lib/supabase', () => ({
           },
         };
       }
-      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }), then: (res) => Promise.resolve({ data: [{ full_name: 'Aroha Test', title: null }, { full_name: 'Hemi Walker', title: 'Chairperson' }], error: null }).then(res) }) }) };
+      if (table === 'profiles') {
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }), then: (res) => Promise.resolve({ data: mockProfiles.map(p => ({ ...p })), error: null }).then(res) }) }),
+          update: (vals) => ({ eq: async (col, id) => {
+            if (mockProfileError) return { error: mockProfileError };
+            mockTitleWrites.push([id, vals.title]);
+            mockProfiles = mockProfiles.map(p => (p.id === id ? { ...p, title: vals.title } : p));
+            return { error: null };
+          } }),
+        };
+      }
       return { select: () => ({ ...read([]), limit: () => read([]), not: () => read([]), eq: () => read([]) }) };
     },
   },
@@ -35,7 +49,7 @@ let container; let root;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
-  mockUpserts.length = 0; mockSaved = []; mockUpsertError = null;
+  mockUpserts.length = 0; mockSaved = []; mockUpsertError = null; mockProfiles = freshProfiles(); mockTitleWrites.length = 0; mockProfileError = null;
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
@@ -154,18 +168,32 @@ test('the handover pack offers the marae’s trustee names to pick from', async 
   expect(options).toEqual(['Aroha Test', 'Hemi Walker']);
 });
 
-test('each role shows who holds it from the trustee title, and the pack starts with that name', async () => {
+test('Held by shows who has the title, and picking a person sets their title and takes it off the old holder', async () => {
   await render();
-  expect(card('chairperson').querySelector('[data-testid="held-by-chairperson"]').textContent).toContain('Held by Hemi Walker');
-  expect(card('secretary').querySelector('[data-testid="held-by-secretary"]').textContent).toContain('Nobody has this title yet');
+  const chair = card('chairperson').querySelector('#held-by-chairperson');
+  expect(chair.value).toBe('p2');
+  expect(card('secretary').querySelector('#held-by-secretary').value).toBe('');
   expect(card('trustee_1').querySelector('[data-testid="held-by-trustee_1"]')).toBeNull();
-  expect(mockUpserts).toHaveLength(0);
+  expect(mockTitleWrites).toHaveLength(0);
+  await act(async () => { change(chair, 'p1'); });
+  await flush();
+  expect(mockTitleWrites).toEqual([['p1', 'Chairperson'], ['p2', null]]);
+  expect(card('chairperson').querySelector('#held-by-chairperson').value).toBe('p1');
+  expect(container.textContent).toContain('Saved.');
   const open = [...card('chairperson').querySelectorAll('button')].find(b => b.textContent === 'Handover pack');
   await act(async () => { open.click(); });
   await flush();
-  expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Hemi Walker');
+  expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Aroha Test');
 });
 
+test('a failed title save says so and changes nothing on screen', async () => {
+  await render();
+  mockProfileError = { message: 'denied' };
+  await act(async () => { change(card('secretary').querySelector('#held-by-secretary'), 'p1'); });
+  await flush();
+  expect(container.textContent).toContain('Could not save. Only an admin trustee can change a title.');
+  expect(card('secretary').querySelector('#held-by-secretary').value).toBe('');
+});
 test('the Settings handover pack is the same pack, with the role from the trustee title', async () => {
   const { TrusteeHandoverModal } = require('./HandoverPackPanel');
   await act(async () => { root.render(<TrusteeHandoverModal trustee={{ full_name: 'Hemi Walker', title: 'Chairperson' }} onClose={() => {}} />); });

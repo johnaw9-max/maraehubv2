@@ -4,7 +4,7 @@ import FormError from './FormError';
 import { HandoverPackPanel } from './HandoverPackPanel';
 import RoleSetupModal from './RoleSetup';
 import { ROLE_QUESTIONS } from '../lib/handoverPack';
-import { UNASSIGNED, TITLE_MATCH, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
+import { UNASSIGNED, TITLE_MATCH, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
 function day(iso) {
   if (!iso) return '';
@@ -15,7 +15,7 @@ function day(iso) {
 
 // A handover pack for one role: what it looks after, the role note, then the open items that carry a name.
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
-function RoleCard({ role, roles, duties, row, panel, holder, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees, onAssign, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -56,8 +56,19 @@ function RoleCard({ role, roles, duties, row, panel, holder, canSetup, onSetup, 
       </div>
 
       {holder !== undefined && (
-        <div data-testid={`held-by-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 8 }}>
-          {holder ? <>Held by <strong>{holder}</strong></> : 'Nobody has this title yet. Give a trustee the title in Settings → Trustee Permissions.'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+          <label htmlFor={`held-by-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)' }}>Held by</label>
+          <select
+            id={`held-by-${role.key}`}
+            data-testid={`held-by-${role.key}`}
+            className="form-input"
+            style={{ width: 'auto', minWidth: 200 }}
+            value={holderId || ''}
+            onChange={e => onAssign(role.key, e.target.value)}
+          >
+            <option value="">Nobody picked</option>
+            {trustees.map(t => <option key={t.id} value={t.id}>{t.full_name.trim()}</option>)}
+          </select>
         </div>
       )}
       {!isPool && !panel && (
@@ -128,7 +139,7 @@ export default function RoleNotes() {
     const [setup, notes, people] = await Promise.all([
       supabase.from('role_configs').select('role_key, label, is_active'),
       supabase.from('role_notes').select('*'),
-      supabase.from('profiles').select('full_name, title').eq('role', 'trustee'),
+      supabase.from('profiles').select('id, full_name, title').eq('role', 'trustee'),
     ]);
     setTrustees((people?.data || []).filter(x => (x.full_name || '').trim()));
     setActiveRoles((setup.data || []).filter(r => r.is_active).map(r => r.role_key));
@@ -253,6 +264,32 @@ export default function RoleNotes() {
     return found ? found.full_name.trim() : null;
   }
 
+  function holderIdOf(key) {
+    const test = TITLE_MATCH[key];
+    if (!test) return '';
+    const found = trustees.find(t => test.test(t.title || ''));
+    return found ? found.id : '';
+  }
+
+  // Pick who holds a role. The trustee's title is the one record, so this updates the title: add the role to the new holder, then take it off the old one.
+  async function onAssign(key, newId) {
+    setError(''); setUndo(null); setNotice('');
+    const roleLabel = label(key);
+    const oldHolders = trustees.filter(t => TITLE_MATCH[key].test(t.title || '') && t.id !== newId);
+    const writes = [];
+    if (newId) {
+      const person = trustees.find(t => t.id === newId);
+      writes.push([newId, titleWithRole(person?.title, key, roleLabel)]);
+    }
+    oldHolders.forEach(t => writes.push([t.id, titleWithoutRole(t.title, key)]));
+    for (const [id, title] of writes) {
+      const { error: e } = await supabase.from('profiles').update({ title: title || null }).eq('id', id);
+      if (e) { setError('Could not save. Only an admin trustee can change a title.'); await load(); return; }
+    }
+    setNotice('Saved.');
+    await load();
+  }
+
   const packRole = packKey ? roles.find(r => r.key === packKey) : null;
 
   const packPanel = packRole ? (
@@ -305,6 +342,9 @@ export default function RoleNotes() {
           row={rows[r.key]}
           panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
           holder={holderOf(r.key)}
+          holderId={holderIdOf(r.key)}
+          trustees={trustees}
+          onAssign={onAssign}
           canSetup={activeRoles.includes(r.key)}
           onSetup={setSetupKey}
           onAdd={onAdd}
