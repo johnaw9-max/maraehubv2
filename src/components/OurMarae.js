@@ -8,9 +8,12 @@ import OrgChart from './OrgChart';
 import { summariseMaintenance } from '../lib/maintenanceSummary';
 import { formatDay } from '../lib/complianceEvidence';
 import ComplianceTracker from './ComplianceTracker';
+import RoleNotes from './RoleNotes';
 
 // Maintenance and compliance summary card. Switched on per app with REACT_APP_OUR_MARAE_COMPLIANCE_CARD=on.
 const COMPLIANCE_CARD = process.env.REACT_APP_OUR_MARAE_COMPLIANCE_CARD === 'on';
+// Role notes and handover pack. Switched on per app with REACT_APP_ROLE_NOTES=on.
+const ROLE_NOTES_ON = process.env.REACT_APP_ROLE_NOTES === 'on';
 
 const TEAL = 'var(--brand)';
 
@@ -261,6 +264,13 @@ export default function OurMarae({ isAdmin, onNavigate }) {
           </SECTION>
         );
       })()}
+
+      {/* ROLE NOTES — switched on per app with REACT_APP_ROLE_NOTES=on (test app first) */}
+      {ROLE_NOTES_ON && (
+        <SECTION icon="📝" title="Role notes">
+          <RoleNotes />
+        </SECTION>
+      )}
 
       {/* OUR TOOLS — hidden from non-admins until the marae has set some up */}
       {(isAdmin || toolsConfig.length > 0 || customTools.length > 0) && (
