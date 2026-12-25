@@ -120,3 +120,13 @@ test('the role note form saves the five answers along with the role’s duties',
   expect(saved.who_to_ask).toBe('The accountant');
   expect(saved.duties).toContain('Keep the accounts');
 });
+
+test('adding another trustee saves Trustee 3 with no duties and shows its card', async () => {
+  await render();
+  const add = [...container.querySelectorAll('button')].find(b => b.textContent === '+ Add another trustee');
+  await act(async () => { add.click(); });
+  await flush();
+  expect(mockUpserts).toHaveLength(1);
+  expect(mockUpserts[0]).toMatchObject({ role_key: 'trustee_3', role_name: 'Trustee 3', duties: [] });
+  expect(card('trustee_3')).not.toBeNull();
+});

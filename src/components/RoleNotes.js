@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import FormError from './FormError';
 import { ROLE_QUESTIONS, buildHandoverPack, handoverPackToText } from '../lib/handoverPack';
-import { UNASSIGNED, buildRoleList, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
+import { UNASSIGNED, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -177,7 +177,7 @@ export default function RoleNotes() {
       supabase.from('role_configs').select('role_key, label'),
       supabase.from('role_notes').select('*'),
     ]);
-    const list = buildRoleList(setup.data || []);
+    const list = buildRoleList(setup.data || [], (notes.data || []).map(r => r.role_key));
     setRoles(list);
     if (notes.error) {
       setLoadError('Could not load the roles.');
@@ -250,6 +250,18 @@ export default function RoleNotes() {
     // Put the first role back first, so a failed save leaves a repeat and never a gap.
     const ok = await persist(u.keys, u.before);
     if (!ok) { setDuties(current); setError('Could not undo that. Please try again.'); }
+    await load();
+  }
+
+  async function addTrustee() {
+    const next = nextTrusteeRole(roles);
+    if (!next) return;
+    setError('');
+    const { error: e } = await supabase.from('role_notes').upsert(
+      { role_key: next.key, role_name: next.label, duties: [], updated_by: userName || null, updated_at: new Date().toISOString() },
+      { onConflict: 'role_key' },
+    );
+    if (e) { setError('Could not add that. Please try again.'); return; }
     await load();
   }
 
@@ -329,6 +341,10 @@ export default function RoleNotes() {
           onPack={setPackKey}
         />
       ))}
+
+      {nextTrusteeRole(roles) && (
+        <button className="btn-secondary" type="button" onClick={addTrustee}>+ Add another trustee</button>
+      )}
     </div>
   );
 }

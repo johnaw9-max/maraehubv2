@@ -1,4 +1,4 @@
-import { buildRoleList, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
+import { buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
 
 test('the role list uses the Role Setup roles, then Trustee 1 and 2, then the not-given list', () => {
   const roles = buildRoleList([{ role_key: 'secretary', label: 'Secretary' }, { role_key: 'chairperson', label: 'Chairperson' }]);
@@ -61,4 +61,16 @@ test('removing takes the duty off only that role', () => {
   expect(r.map.a).toEqual(['One']);
   expect(r.map.b).toEqual(['Two']);
   expect(removeDuty(map, 'a', 'Nope').changed).toEqual([]);
+});
+
+test('trustees added earlier are kept, in number order, and the next one is offered', () => {
+  const roles = buildRoleList([], ['trustee_4', 'trustee_3', 'secretary', 'trustee_99']);
+  expect(roles.map(r => r.label)).toEqual(['Chairperson', 'Secretary', 'Treasurer', 'Trustee 1', 'Trustee 2', 'Trustee 3', 'Trustee 4', 'Not given to a role yet']);
+  expect(nextTrusteeRole(roles)).toEqual({ key: 'trustee_5', label: 'Trustee 5' });
+  expect(nextTrusteeRole(buildRoleList([]))).toEqual({ key: 'trustee_3', label: 'Trustee 3' });
+});
+
+test('there is a limit of ten trustees', () => {
+  const keys = Array.from({ length: 10 }, (_, i) => `trustee_${i + 1}`);
+  expect(nextTrusteeRole(buildRoleList([], keys))).toBeNull();
 });

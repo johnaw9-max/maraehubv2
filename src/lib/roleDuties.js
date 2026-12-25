@@ -12,10 +12,11 @@ export const DEFAULT_ROLES = [
   { key: 'treasurer', label: 'Treasurer' },
 ];
 
-export const EXTRA_ROLES = [
-  { key: 'trustee_1', label: 'Trustee 1' },
-  { key: 'trustee_2', label: 'Trustee 2' },
-];
+export const MAX_TRUSTEES = 10;
+const trusteeRole = n => ({ key: `trustee_${n}`, label: `Trustee ${n}` });
+
+// Trustee 1 and 2 are always there. More are added one at a time and kept once added.
+export const EXTRA_ROLES = [trusteeRole(1), trusteeRole(2)];
 
 export const UNASSIGNED_ROLE = { key: UNASSIGNED, label: 'Not given to a role yet' };
 
@@ -31,9 +32,9 @@ export const STARTER_DUTIES = {
 export const MAX_DUTIES = 40;
 export const MAX_DUTY_LENGTH = 120;
 
-// setupRoles: rows from role_configs ({ role_key, label }). The order is always the same:
-// the Role Setup roles, then Trustee 1 and 2, then "Not given to a role yet".
-export function buildRoleList(setupRoles) {
+// setupRoles: rows from role_configs ({ role_key, label }). savedKeys: role keys already saved in role_notes.
+// The order is always the same: the Role Setup roles, the trustees, then "Not given to a role yet".
+export function buildRoleList(setupRoles, savedKeys = []) {
   const fromSetup = (setupRoles || [])
     .filter(r => r && r.role_key && r.label)
     .map(r => ({ key: r.role_key, label: r.label }));
@@ -41,7 +42,20 @@ export function buildRoleList(setupRoles) {
   const sorted = [...fromSetup].sort((a, b) => order(a.key) - order(b.key) || a.label.localeCompare(b.label));
   const base = sorted.length ? sorted : DEFAULT_ROLES;
   const taken = new Set(base.map(r => r.key));
-  return [...base, ...EXTRA_ROLES.filter(r => !taken.has(r.key)), UNASSIGNED_ROLE];
+  const saved = (savedKeys || [])
+    .map(k => /^trustee_(\d+)$/.exec(k || ''))
+    .filter(Boolean)
+    .map(m => Number(m[1]))
+    .filter(n => n >= 3 && n <= MAX_TRUSTEES);
+  const trustees = [...new Set([1, 2, ...saved])].sort((a, b) => a - b).map(trusteeRole);
+  return [...base, ...trustees.filter(r => !taken.has(r.key)), UNASSIGNED_ROLE];
+}
+
+// The next trustee role to add, or null when there are already ten.
+export function nextTrusteeRole(roles) {
+  const nums = roles.map(r => /^trustee_(\d+)$/.exec(r.key)).filter(Boolean).map(m => Number(m[1]));
+  const n = (nums.length ? Math.max(...nums) : 0) + 1;
+  return n > MAX_TRUSTEES ? null : trusteeRole(n);
 }
 
 // savedRows: rows from role_notes ({ role_key, duties }). A saved role replaces its suggestions.
