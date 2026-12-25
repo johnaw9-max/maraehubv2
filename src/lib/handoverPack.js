@@ -83,7 +83,9 @@ export function buildHandoverPack({
     .map(r => ({ date: r.due_date, text: `${r.type || 'Service'}${dueText(r.due_date, today)}` }))
     .sort(byDate).map(x => x.text);
 
-  const noOwner = openActions.filter(a => !String(a.assigned_to || '').trim()).length;
+  const noOwnerLines = openActions.filter(a => !String(a.assigned_to || '').trim())
+    .map(a => ({ date: a.due_date, text: `${a.description || 'Job'}${dueText(a.due_date, today)}` }))
+    .sort(byDate).map(x => x.text);
 
   const noteLines = ROLE_QUESTIONS.map(q => {
     const answer = String((note && note[q.key]) || '').trim();
@@ -115,7 +117,7 @@ export function buildHandoverPack({
     ...personSections,
     ...(incidentLines.length ? [{ heading: 'Incidents to follow up', lines: cap(incidentLines, 'Incidents'), empty: '' }] : []),
     ...(reminderLines.length ? [{ heading: 'Service reminders', lines: cap(reminderLines, 'Assets'), empty: '' }] : []),
-    { heading: 'Open jobs with no name on them', lines: noOwner ? [`${noOwner} open ${noOwner === 1 ? 'job has' : 'jobs have'} no name on ${noOwner === 1 ? 'it' : 'them'}. See the Actions tab.`] : [], empty: 'None.' },
+    { heading: 'Open jobs with no name on them', lines: cap(noOwnerLines, 'the Actions tab'), empty: 'None.' },
   ];
   return { maraeName: maraeName || '', role: role || '', person: person || '', sections };
 }

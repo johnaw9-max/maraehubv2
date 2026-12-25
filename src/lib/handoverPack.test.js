@@ -77,12 +77,12 @@ test('maintenance, projects, grants, risks and goals are matched on their own ow
   expect(sec(p, 'Goals').lines).toEqual(['Sign the charter']);
 });
 
-test('open jobs with no name on them are counted so the gap shows', () => {
+test('open jobs with no name on them are listed so the gap shows', () => {
   const p = buildHandoverPack({
     ...base,
     actions: [{ description: 'A', status: 'Open' }, { description: 'B', assigned_to: ' ', status: 'Open' }, { description: 'C', assigned_to: 'Mere', status: 'Open' }],
   });
-  expect(sec(p, 'Open jobs with no name on them').lines[0]).toContain('2 open jobs have no name on them');
+  expect(sec(p, 'Open jobs with no name on them').lines).toEqual(['A, no date yet', 'B, no date yet']);
 });
 
 test('long lists are capped and point to the right place', () => {
