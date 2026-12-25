@@ -92,7 +92,9 @@ export function buildHandoverPack({
 
   const sections = [
     { heading: 'What this role looks after', lines: duties.map(String), empty: 'Nothing listed yet.' },
-    ...noteLines.map(n => ({ heading: n.heading, lines: n.answer ? n.answer.split('\n').map(l => l.trim()).filter(Boolean) : [], empty: 'Not written yet.' })),
+    ...(noteLines.some(n => n.answer)
+      ? noteLines.map(n => ({ heading: n.heading, lines: n.answer ? n.answer.split('\n').map(l => l.trim()).filter(Boolean) : [], empty: 'Not written yet.' }))
+      : [{ heading: 'Role note', lines: [], empty: 'No role note written yet. Add one on the role card.' }]),
     { heading: 'Open jobs with this name on them', lines: cap(jobLines, 'the Actions tab'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
     { heading: 'Maintenance and compliance jobs with this name', lines: cap(maintenance, 'the Maintenance Schedule'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
     { heading: 'Projects', lines: cap(projectLines, 'Projects'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },

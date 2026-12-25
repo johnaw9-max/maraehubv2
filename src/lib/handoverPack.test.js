@@ -12,12 +12,11 @@ test('names match when equal, or first name plus the same last initial', () => {
   expect(sameName('', 'Mere Test')).toBe(false);
 });
 
-test('an empty marae still gets the five questions and says what is missing', () => {
+test('an empty marae still gets a pack and says what is missing', () => {
   const p = buildHandoverPack({ ...base });
   const text = handoverPackToText(p);
   expect(text).toContain('Test Marae – Secretary handover');
-  expect(text).toContain('What does this job involve?');
-  expect(text).toContain('Not written yet.');
+  expect(text).toContain('No role note written yet');
   expect(text).toContain('None found under this name.');
 });
 
@@ -112,4 +111,13 @@ test('incidents and service reminders with the name on them are listed, and left
   const without = handoverPackToText(buildHandoverPack(base));
   expect(without).not.toContain('Incidents to follow up');
   expect(without).not.toContain('Service reminders');
+});
+
+test('with no role note written, one line says so instead of five empty questions', () => {
+  const text = handoverPackToText(buildHandoverPack({ maraeName: 'M', role: 'Secretary', person: 'A B', today: '2026-12-25' }));
+  expect(text).toContain('No role note written yet');
+  expect(text).not.toContain('What does this job involve?');
+  const some = handoverPackToText(buildHandoverPack({ maraeName: 'M', role: 'Secretary', person: 'A B', today: '2026-12-25', note: { who_to_ask: 'The chair' } }));
+  expect(some).toContain('Who can I ask?');
+  expect(some).toContain('Not written yet.');
 });
