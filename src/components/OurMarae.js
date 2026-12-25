@@ -87,6 +87,7 @@ export default function OurMarae({ isAdmin, onNavigate }) {
   const [meetings, setMeetings] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showChart, setShowChart] = useState(!ROLE_NOTES_ON);
 
   const [maraeName, setMaraeName] = useState('Our Marae');
   const [entities, setEntities] = useState([]);
@@ -200,12 +201,20 @@ export default function OurMarae({ isAdmin, onNavigate }) {
 
       {/* ORG CHART */}
       <SECTION icon="🗂️" title="Organisational Structure">
-        <OrgChart
-          maraeName={maraeName}
-          entities={entities}
-          subCommittees={subCommittees}
-          trustees={profiles}
-        />
+        {ROLE_NOTES_ON && (
+          <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 10px' }}>
+            The same people are listed under Our Team.{' '}
+            <button type="button" className="btn-secondary" onClick={() => setShowChart(v => !v)}>{showChart ? 'Hide chart' : 'Show chart'}</button>
+          </p>
+        )}
+        {showChart && (
+          <OrgChart
+            maraeName={maraeName}
+            entities={entities}
+            subCommittees={subCommittees}
+            trustees={profiles}
+          />
+        )}
       </SECTION>
 
       {/* OUR TEAM */}
