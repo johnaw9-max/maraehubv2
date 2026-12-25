@@ -40,6 +40,7 @@ afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
 const render = async () => { act(() => root.render(<RoleNotes />)); await flush(); await flush(); };
+const openPool = async () => { const b = container.querySelector('[data-testid="pool-toggle"]'); await act(async () => { b.click(); }); };
 const card = key => container.querySelector(`[data-testid="role-${key}"]`);
 const change = (el, value) => {
   const proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
@@ -52,11 +53,15 @@ test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, th
   const order = [...container.querySelectorAll('[data-testid^="role-"]')].map(n => n.getAttribute('data-testid')).filter(id => id !== 'role-notes');
   expect(order).toEqual(['role-chairperson', 'role-secretary', 'role-treasurer', 'role-trustee_1', 'role-trustee_2', 'role-unassigned']);
   expect(card('secretary').textContent).toContain('Minutes and agendas');
+  expect(card('unassigned').textContent).toContain('Kept for later');
+  expect(card('unassigned').textContent).not.toContain('Repairs and maintenance');
+  await openPool();
   expect(card('unassigned').textContent).toContain('Repairs and maintenance');
 });
 
 test('Move puts a duty on the other role, saves the new role first, and can be undone', async () => {
   await render();
+  await openPool();
   const select = card('unassigned').querySelector('select[aria-label="Move Repairs and maintenance to another role"]');
   await act(async () => { change(select, 'trustee_1'); });
   await flush();
@@ -96,6 +101,7 @@ test('removing a duty can be undone', async () => {
 test('a failed save puts the duty back and says so', async () => {
   await render();
   mockUpsertError = { message: 'nope' };
+  await openPool();
   const select = card('unassigned').querySelector('select[aria-label="Move Marae bookings to another role"]');
   await act(async () => { change(select, 'secretary'); });
   await flush();

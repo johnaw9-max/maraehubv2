@@ -109,6 +109,7 @@ function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
 
 function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
+  const [poolOpen, setPoolOpen] = useState(false);
   const others = roles.filter(r => r.key !== role.key);
   const isPool = role.key === UNASSIGNED;
   const firstAnswer = row ? ROLE_QUESTIONS.map(q => (row[q.key] || '').trim()).find(Boolean) : '';
@@ -128,10 +129,15 @@ function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, on
           <div style={{ fontWeight: 700, fontSize: 15 }}>{role.label}</div>
           <div style={{ fontSize: 13, color: 'var(--text3)' }}>
             {isPool
-              ? 'Nobody looks after these yet. Move each one to a role.'
+              ? 'Not used right now. Move one to a role when someone takes it on.'
               : row?.updated_at ? `Updated ${day(row.updated_at)}${row.updated_by ? ` by ${row.updated_by}` : ''}` : 'Suggested duties. Change them to suit.'}
           </div>
         </div>
+        {isPool && (
+          <button className="btn-secondary" type="button" data-testid="pool-toggle" aria-expanded={poolOpen} onClick={() => setPoolOpen(o => !o)}>
+            {poolOpen ? 'Hide' : `Show (${duties.length})`}
+          </button>
+        )}
         {!isPool && (
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn-primary" type="button" onClick={() => onPack(role.key)}>Handover pack</button>
@@ -146,6 +152,7 @@ function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, on
       )}
       {panel}
 
+      {isPool && !poolOpen ? null : (<>
       {duties.length === 0 && <p style={{ fontSize: 14, color: 'var(--text2)', margin: '0 0 8px' }}>Nothing here yet.</p>}
       {duties.map(d => (
         <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #f1f1f1', flexWrap: 'wrap' }}>
@@ -168,6 +175,7 @@ function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, on
         <input className="form-input" aria-label={`Add a duty to ${role.label}`} placeholder="Add a duty" maxLength={120} value={draft} onChange={e => setDraft(e.target.value)} style={{ flex: '1 1 200px' }} />
         <button className="btn-secondary" type="submit" disabled={!draft.trim()}>Add</button>
       </form>
+      </>)}
     </div>
   );
 }
