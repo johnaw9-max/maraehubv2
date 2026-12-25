@@ -95,3 +95,21 @@ test('no name given says so instead of listing everything', () => {
   expect(sec(p, 'Open jobs with this name on them').lines).toEqual([]);
   expect(handoverPackToText(p)).toContain('No name given.');
 });
+
+test('incidents and service reminders with the name on them are listed, and left out when there are none', () => {
+  const base = { maraeName: 'M', role: 'Trustee 1', person: 'John Williams', today: '2026-12-25' };
+  const withThem = buildHandoverPack({
+    ...base,
+    incidents: [{ title: 'Slip in wharekai', responsible_name: 'John W', resolved: false, follow_up_date: '2027-01-10' }, { title: 'Old', responsible_name: 'John W', resolved: true }],
+    reminders: [{ type: 'Fire extinguisher service', owner: 'John Williams', due_date: '2027-02-01' }, { type: 'Other', owner: 'Someone Else', due_date: '2027-02-01' }],
+  });
+  const text = handoverPackToText(withThem);
+  expect(text).toContain('Incidents to follow up');
+  expect(text).toContain('Slip in wharekai');
+  expect(text).not.toContain('Old');
+  expect(text).toContain('Fire extinguisher service');
+  expect(text).not.toContain('Other,');
+  const without = handoverPackToText(buildHandoverPack(base));
+  expect(without).not.toContain('Incidents to follow up');
+  expect(without).not.toContain('Service reminders');
+});

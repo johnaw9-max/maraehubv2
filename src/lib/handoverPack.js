@@ -53,6 +53,7 @@ const byDate = (a, b) => String(a.date || '9999').localeCompare(String(b.date ||
 export function buildHandoverPack({
   maraeName, role, note, person, today, duties = [],
   actions = [], tasks = [], jobs = [], risks = [], grants = [], projects = [], goals = [],
+  incidents = [], reminders = [],
 }) {
   const mine = o => sameName(o, person);
   const hasPerson = tokens(person).length > 0;
@@ -76,6 +77,12 @@ export function buildHandoverPack({
     .map(p => `${p.name || 'Project'}${dueText(p.due_date, today)}`);
   const goalLines = goals.filter(g => g.status !== 'completed' && mine(g.responsible_name)).map(g => g.name || 'Goal');
 
+  const incidentLines = incidents.filter(i => !i.resolved && mine(i.responsible_name))
+    .map(i => `${i.title || 'Incident'}${i.follow_up_date ? `, follow up ${nz(i.follow_up_date)}` : ''}`);
+  const reminderLines = reminders.filter(r => mine(r.owner))
+    .map(r => ({ date: r.due_date, text: `${r.type || 'Service'}${dueText(r.due_date, today)}` }))
+    .sort(byDate).map(x => x.text);
+
   const noOwner = openActions.filter(a => !String(a.assigned_to || '').trim()).length;
 
   const noteLines = ROLE_QUESTIONS.map(q => {
@@ -92,6 +99,8 @@ export function buildHandoverPack({
     { heading: 'Grants', lines: cap(grantLines, 'Grants'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
     { heading: 'Risks', lines: cap(riskLines, 'the Risk Register'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
     { heading: 'Goals', lines: cap(goalLines, 'Goals'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
+    ...(incidentLines.length ? [{ heading: 'Incidents to follow up', lines: cap(incidentLines, 'Incidents'), empty: '' }] : []),
+    ...(reminderLines.length ? [{ heading: 'Service reminders', lines: cap(reminderLines, 'Assets'), empty: '' }] : []),
     { heading: 'Open jobs with no name on them', lines: noOwner ? [`${noOwner} open ${noOwner === 1 ? 'job has' : 'jobs have'} no name on ${noOwner === 1 ? 'it' : 'them'}. See the Actions tab.`] : [], empty: 'None.' },
   ];
   return { maraeName: maraeName || '', role: role || '', person: person || '', sections };

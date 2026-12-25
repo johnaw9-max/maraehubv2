@@ -37,13 +37,16 @@ function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
       supabase.from('projects').select('name, lead, status, due_date'),
       supabase.from('goals').select('name, responsible_name, status'),
       supabase.from('profiles').select('full_name').eq('role', 'trustee'),
-    ]).then(([m, a, t, c, r, g, p, go, tr]) => {
+      supabase.from('incidents').select('title, responsible_name, resolved, follow_up_date'),
+      supabase.from('service_reminders').select('type, owner, due_date'),
+    ]).then(([m, a, t, c, r, g, p, go, tr, inc, rem]) => {
       if (!live) return;
       setData({
         maraeName: m.data?.marae_name || '',
         trusteeNames: [...new Set((tr?.data || []).map(x => (x.full_name || '').trim()).filter(Boolean))].sort(),
         actions: a.data || [], tasks: t.data || [], jobs: c.data || [],
         risks: r.data || [], grants: g.data || [], projects: p.data || [], goals: go.data || [],
+        incidents: inc?.data || [], reminders: rem?.data || [],
       });
     });
     return () => { live = false; };
