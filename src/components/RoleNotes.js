@@ -103,6 +103,8 @@ function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, on
   const [draft, setDraft] = useState('');
   const others = roles.filter(r => r.key !== role.key);
   const isPool = role.key === UNASSIGNED;
+  const firstAnswer = row ? ROLE_QUESTIONS.map(q => (row[q.key] || '').trim()).find(Boolean) : '';
+  const noteSnippet = firstAnswer ? (firstAnswer.length > 60 ? firstAnswer.slice(0, 60) + '…' : firstAnswer) : '';
 
   function submit(e) {
     e.preventDefault();
@@ -124,12 +126,16 @@ function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, on
         </div>
         {!isPool && (
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-secondary" type="button" onClick={() => onEdit(role.key)}>Role note</button>
             <button className="btn-primary" type="button" onClick={() => onPack(role.key)}>Handover pack</button>
           </div>
         )}
       </div>
 
+      {!isPool && !panel && (
+        <button type="button" data-testid={`note-line-${role.key}`} onClick={() => onEdit(role.key)} style={{ display: 'block', width: '100%', textAlign: 'left', background: '#f7f8fa', border: '1px dashed #cbd5e1', borderRadius: 8, padding: '8px 12px', fontSize: 14, cursor: 'pointer', marginBottom: 8, color: 'var(--text2)' }}>
+          {noteSnippet ? `Note: ${noteSnippet} — Edit` : 'No note yet. Add one for the next person.'}
+        </button>
+      )}
       {panel}
 
       {duties.length === 0 && <p style={{ fontSize: 14, color: 'var(--text2)', margin: '0 0 8px' }}>Nothing here yet.</p>}

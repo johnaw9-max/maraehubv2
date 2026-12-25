@@ -106,7 +106,7 @@ test('a failed save puts the duty back and says so', async () => {
 
 test('the role note form saves the five answers along with the role’s duties', async () => {
   await render();
-  const open = [...card('treasurer').querySelectorAll('button')].find(b => b.textContent === 'Role note');
+  const open = card('treasurer').querySelector('[data-testid="note-line-treasurer"]');
   await act(async () => { open.click(); });
   expect(card('treasurer').querySelector('#role-note-who_to_ask')).not.toBeNull();
   const box = container.querySelector('#role-note-who_to_ask');
@@ -117,6 +117,7 @@ test('the role note form saves the five answers along with the role’s duties',
   await act(async () => { card('treasurer').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   await flush();
   expect(container.textContent).toContain('Role note saved.');
+  expect(card('treasurer').textContent).toContain('Note: The accountant — Edit');
   expect(container.querySelector('#role-note-who_to_ask')).toBeNull();
   const saved = mockUpserts[mockUpserts.length - 1];
   expect(saved.role_key).toBe('treasurer');
