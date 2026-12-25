@@ -17,7 +17,10 @@ test('an empty marae still gets a pack and says what is missing', () => {
   const text = handoverPackToText(p);
   expect(text).toContain('Test Marae – Secretary handover');
   expect(text).toContain('No role note written yet');
-  expect(text).toContain('None found under this name.');
+  expect(text).toContain('Nothing found under this name');
+  expect(text).toContain('open jobs, maintenance and compliance jobs, projects, grants, risks, goals');
+  expect(text).toContain('whatever the role');
+  expect(text).not.toContain('None found under this name.');
 });
 
 test('what the role looks after comes first, then the role note answers, one line each', () => {
@@ -91,8 +94,9 @@ test('long lists are capped and point to the right place', () => {
 
 test('no name given says so instead of listing everything', () => {
   const p = buildHandoverPack({ ...base, person: '', actions: [{ description: 'A', assigned_to: 'Mere', status: 'Open' }] });
-  expect(sec(p, 'Open jobs with this name on them').lines).toEqual([]);
+  expect(sec(p, 'Jobs with a name on them').lines).toEqual([]);
   expect(handoverPackToText(p)).toContain('No name given.');
+  expect(handoverPackToText(p)).not.toContain('A, due');
 });
 
 test('incidents and service reminders with the name on them are listed, and left out when there are none', () => {

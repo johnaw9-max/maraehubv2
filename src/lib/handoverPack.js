@@ -90,17 +90,29 @@ export function buildHandoverPack({
     return { heading: q.label, answer };
   });
 
+  const personParts = [
+    { heading: 'Open jobs with this name on them', short: 'open jobs', lines: cap(jobLines, 'the Actions tab') },
+    { heading: 'Maintenance and compliance jobs with this name', short: 'maintenance and compliance jobs', lines: cap(maintenance, 'the Maintenance Schedule') },
+    { heading: 'Projects', short: 'projects', lines: cap(projectLines, 'Projects') },
+    { heading: 'Grants', short: 'grants', lines: cap(grantLines, 'Grants') },
+    { heading: 'Risks', short: 'risks', lines: cap(riskLines, 'the Risk Register') },
+    { heading: 'Goals', short: 'goals', lines: cap(goalLines, 'Goals') },
+  ];
+  const personSections = !hasPerson
+    ? [{ heading: 'Jobs with a name on them', lines: [], empty: 'No name given. Pick a name above to see their jobs.' }]
+    : [
+      ...personParts.filter(x => x.lines.length).map(x => ({ heading: x.heading, lines: x.lines, empty: '' })),
+      ...(personParts.some(x => !x.lines.length)
+        ? [{ heading: 'Nothing found under this name', lines: [personParts.filter(x => !x.lines.length).map(x => x.short).join(', ')], empty: '' }]
+        : []),
+    ];
+
   const sections = [
     { heading: 'What this role looks after', lines: duties.map(String), empty: 'Nothing listed yet.' },
     ...(noteLines.some(n => n.answer)
       ? noteLines.map(n => ({ heading: n.heading, lines: n.answer ? n.answer.split('\n').map(l => l.trim()).filter(Boolean) : [], empty: 'Not written yet.' }))
       : [{ heading: 'Role note', lines: [], empty: 'No role note written yet. Add one on the role card.' }]),
-    { heading: 'Open jobs with this name on them', lines: cap(jobLines, 'the Actions tab'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
-    { heading: 'Maintenance and compliance jobs with this name', lines: cap(maintenance, 'the Maintenance Schedule'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
-    { heading: 'Projects', lines: cap(projectLines, 'Projects'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
-    { heading: 'Grants', lines: cap(grantLines, 'Grants'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
-    { heading: 'Risks', lines: cap(riskLines, 'the Risk Register'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
-    { heading: 'Goals', lines: cap(goalLines, 'Goals'), empty: hasPerson ? 'None found under this name.' : 'No name given.' },
+    ...personSections,
     ...(incidentLines.length ? [{ heading: 'Incidents to follow up', lines: cap(incidentLines, 'Incidents'), empty: '' }] : []),
     ...(reminderLines.length ? [{ heading: 'Service reminders', lines: cap(reminderLines, 'Assets'), empty: '' }] : []),
     { heading: 'Open jobs with no name on them', lines: noOwner ? [`${noOwner} open ${noOwner === 1 ? 'job has' : 'jobs have'} no name on ${noOwner === 1 ? 'it' : 'them'}. See the Actions tab.`] : [], empty: 'None.' },
@@ -110,7 +122,7 @@ export function buildHandoverPack({
 
 export function handoverPackToText(pack) {
   const head = [pack.maraeName, pack.role ? `${pack.role} handover` : 'Handover'].filter(Boolean).join(' – ');
-  const who = pack.person ? `Open items found under the name: ${pack.person}` : '';
+  const who = pack.person ? `Open items found under the name: ${pack.person}. They are the ones with this name on them, whatever the role.` : '';
   const body = pack.sections.map((s, i) => {
     const lines = s.lines.length ? s.lines.map(l => `   - ${l}`) : (s.empty ? [`   ${s.empty}`] : []);
     return [`${i + 1}. ${s.heading}`, ...lines].join('\n');
