@@ -125,3 +125,11 @@ test('with no role note written, one line says so instead of five empty question
   expect(some).toContain('Who can I ask?');
   expect(some).toContain('Not written yet.');
 });
+
+test('decisions the person is involved in are listed, and left out when there are none', () => {
+  const base2 = { maraeName: 'M', role: 'Secretary', person: 'A B', today: '2026-12-25' };
+  const text = handoverPackToText(buildHandoverPack({ ...base2, decisions: [{ resolution_number: 'R-1', description: 'Approve the roof quote', date_passed: '2026-11-02', status: 'Active' }] }));
+  expect(text).toContain('Decisions this person is involved in');
+  expect(text).toContain('R-1 · Approve the roof quote – passed 2 November 2026 (Active)');
+  expect(handoverPackToText(buildHandoverPack(base2))).not.toContain('Decisions this person');
+});

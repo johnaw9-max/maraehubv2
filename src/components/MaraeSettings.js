@@ -9,6 +9,7 @@ import RecordsExport from './RecordsExport';
 import PasswordInput from './PasswordInput';
 import { copyText, signInMessage } from '../lib/copyText';
 
+import { TrusteeHandoverModal } from './HandoverPackPanel';
 const ROLE_NOTES_ON = process.env.REACT_APP_ROLE_NOTES === 'on';
 
 const EMPTY_FORM = {
@@ -624,7 +625,10 @@ export default function MaraeSettings({ profile, isAdmin }) {
     setResetTarget(trustee);
   }
 
+  const [newPackTarget, setNewPackTarget] = useState(null);
+
   async function openHandover(trustee) {
+    if (ROLE_NOTES_ON) { setNewPackTarget(trustee); return; }
     setHandoverNotes('');
     setHandoverTarget(trustee);
     setHandoverLoading(true);
@@ -2104,6 +2108,8 @@ export default function MaraeSettings({ profile, isAdmin }) {
           onClose={() => setRoleSetupTarget(null)}
         />
       )}
+
+      {newPackTarget && <TrusteeHandoverModal trustee={newPackTarget} onClose={() => setNewPackTarget(null)} />}
 
       {handoverTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1001, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 20px', overflowY: 'auto' }}>

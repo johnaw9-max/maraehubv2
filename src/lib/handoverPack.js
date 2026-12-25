@@ -53,7 +53,7 @@ const byDate = (a, b) => String(a.date || '9999').localeCompare(String(b.date ||
 export function buildHandoverPack({
   maraeName, role, note, person, today, duties = [],
   actions = [], tasks = [], jobs = [], risks = [], grants = [], projects = [], goals = [],
-  incidents = [], reminders = [],
+  incidents = [], reminders = [], decisions = [],
 }) {
   const mine = o => sameName(o, person);
   const hasPerson = tokens(person).length > 0;
@@ -82,6 +82,8 @@ export function buildHandoverPack({
   const reminderLines = reminders.filter(r => mine(r.owner))
     .map(r => ({ date: r.due_date, text: `${r.type || 'Service'}${dueText(r.due_date, today)}` }))
     .sort(byDate).map(x => x.text);
+
+  const decisionLines = decisions.map(r => `${r.resolution_number ? `${r.resolution_number} · ` : ''}${r.description || 'Decision'}${r.date_passed ? ` – passed ${nz(r.date_passed)}` : ''}${r.status ? ` (${r.status})` : ''}`);
 
   const noOwnerLines = openActions.filter(a => !String(a.assigned_to || '').trim())
     .map(a => ({ date: a.due_date, text: `${a.description || 'Job'}${dueText(a.due_date, today)}` }))
@@ -117,6 +119,7 @@ export function buildHandoverPack({
     ...personSections,
     ...(incidentLines.length ? [{ heading: 'Incidents to follow up', lines: cap(incidentLines, 'Incidents'), empty: '' }] : []),
     ...(reminderLines.length ? [{ heading: 'Service reminders', lines: cap(reminderLines, 'Assets'), empty: '' }] : []),
+    ...(decisionLines.length ? [{ heading: 'Decisions this person is involved in', lines: cap(decisionLines, 'Decisions'), empty: '' }] : []),
     { heading: 'Open jobs with no name on them', lines: cap(noOwnerLines, 'the Actions tab'), empty: 'None.' },
   ];
   return { maraeName: maraeName || '', role: role || '', person: person || '', sections };

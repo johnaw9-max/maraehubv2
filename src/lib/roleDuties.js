@@ -5,6 +5,9 @@
 
 export const UNASSIGNED = 'unassigned';
 
+// A trustee's title tells which role they hold. Read it, never copy it.
+export const TITLE_MATCH = { chairperson: /chair/i, secretary: /secretar/i, treasurer: /treasur/i };
+
 // Roles shown when Role Setup holds none of its own.
 export const DEFAULT_ROLES = [
   { key: 'chairperson', label: 'Chairperson' },

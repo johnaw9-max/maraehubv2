@@ -23,7 +23,7 @@ jest.mock('../lib/supabase', () => ({
         };
       }
       if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }), then: (res) => Promise.resolve({ data: [{ full_name: 'Aroha Test', title: null }, { full_name: 'Hemi Walker', title: 'Chairperson' }], error: null }).then(res) }) }) };
-      return { select: () => ({ ...read([]), limit: () => read([]) }) };
+      return { select: () => ({ ...read([]), limit: () => read([]), not: () => read([]) }) };
     },
   },
 }));
@@ -163,4 +163,13 @@ test('each role shows who holds it from the trustee title, and the pack starts w
   await act(async () => { open.click(); });
   await flush();
   expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Hemi Walker');
+});
+
+test('the Settings handover pack is the same pack, with the role from the trustee title', async () => {
+  const { TrusteeHandoverModal } = require('./HandoverPackPanel');
+  await act(async () => { root.render(<TrusteeHandoverModal trustee={{ full_name: 'Hemi Walker', title: 'Chairperson' }} onClose={() => {}} />); });
+  await flush(); await flush();
+  expect(container.textContent).toContain('Chairperson handover');
+  expect(container.querySelector('input[list="handover-trustees"]').value).toBe('Hemi Walker');
+  expect(container.querySelector('[data-testid="handover-pack-text"]').value).toContain('Run the hui');
 });
