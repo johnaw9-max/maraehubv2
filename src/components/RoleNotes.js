@@ -99,7 +99,7 @@ function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
   );
 }
 
-function RoleCard({ role, roles, duties, row, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const others = roles.filter(r => r.key !== role.key);
   const isPool = role.key === UNASSIGNED;
@@ -129,6 +129,8 @@ function RoleCard({ role, roles, duties, row, onAdd, onRemove, onMove, onEdit, o
           </div>
         )}
       </div>
+
+      {panel}
 
       {duties.length === 0 && <p style={{ fontSize: 14, color: 'var(--text2)', margin: '0 0 8px' }}>Nothing here yet.</p>}
       {duties.map(d => (
@@ -166,6 +168,7 @@ export default function RoleNotes() {
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [undo, setUndo] = useState(null);
+  const [notice, setNotice] = useState('');
   const [editKey, setEditKey] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
@@ -219,7 +222,7 @@ export default function RoleNotes() {
   async function apply(result, saveOrder, undoText) {
     if (!result.changed.length) return;
     const before = duties;
-    setError('');
+    setError(''); setNotice('');
     setDuties(result.map);
     const ok = await persist(saveOrder, result.map);
     if (!ok) {
@@ -230,6 +233,7 @@ export default function RoleNotes() {
       return;
     }
     setUndo(undoText ? { text: undoText, before, keys: result.changed } : null);
+    if (!undoText) setNotice('Saved.');
     await load();
   }
 
@@ -281,6 +285,8 @@ export default function RoleNotes() {
     setSaving(false);
     if (err) { setError('Could not save. Please try again.'); return; }
     setEditKey(null);
+    setUndo(null);
+    setNotice('Role note saved.');
     load();
   }
 
@@ -288,43 +294,45 @@ export default function RoleNotes() {
 
   const packRole = packKey ? roles.find(r => r.key === packKey) : null;
 
+  const packPanel = packRole ? (
+    <HandoverPackPanel
+      role={packRole}
+      note={rows[packRole.key] || {}}
+      duties={duties[packRole.key] || []}
+      defaultPerson={userName}
+      onClose={() => setPackKey(null)}
+    />
+  ) : null;
+  const editPanel = editKey ? (
+    <form onSubmit={saveNote} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, marginBottom: 14 }}>
+      <strong style={{ fontSize: 15, display: 'block', marginBottom: 10 }}>{label(editKey)} role note</strong>
+      {ROLE_QUESTIONS.map(q => (
+        <div className="form-group" key={q.key}>
+          <label className="form-label" htmlFor={`role-note-${q.key}`}>{q.label}</label>
+          <textarea id={`role-note-${q.key}`} className="form-input" rows={3} maxLength={2000} style={{ width: '100%', fontFamily: 'inherit' }} value={form[q.key] || ''} onChange={e => setForm({ ...form, [q.key]: e.target.value })} />
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+        <button className="btn-secondary" type="button" onClick={() => setEditKey(null)}>Cancel</button>
+      </div>
+    </form>
+  ) : null;
+
   return (
     <div data-testid="role-notes">
       <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
         What each role looks after, so the next person is not starting from nothing. Move a duty to another role, or add your own. No passwords or private details.
       </p>
       <FormError message={loadError || error} />
+      {notice && !undo && (
+        <div role="status" style={{ background: '#eef6f1', borderRadius: 8, padding: '8px 12px', fontSize: 14, marginBottom: 12 }}>{notice}</div>
+      )}
       {undo && (
         <div role="status" style={{ background: '#eef6f1', borderRadius: 8, padding: '8px 12px', fontSize: 14, marginBottom: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span>{undo.text}</span>
+          <span>{undo.text} Saved.</span>
           <button type="button" className="btn-secondary" onClick={doUndo}>Undo</button>
         </div>
-      )}
-
-      {packRole && (
-        <HandoverPackPanel
-          role={packRole}
-          note={rows[packRole.key] || {}}
-          duties={duties[packRole.key] || []}
-          defaultPerson={userName}
-          onClose={() => setPackKey(null)}
-        />
-      )}
-
-      {editKey && (
-        <form onSubmit={saveNote} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, marginBottom: 14 }}>
-          <strong style={{ fontSize: 15, display: 'block', marginBottom: 10 }}>{label(editKey)} role note</strong>
-          {ROLE_QUESTIONS.map(q => (
-            <div className="form-group" key={q.key}>
-              <label className="form-label" htmlFor={`role-note-${q.key}`}>{q.label}</label>
-              <textarea id={`role-note-${q.key}`} className="form-input" rows={3} maxLength={2000} style={{ width: '100%', fontFamily: 'inherit' }} value={form[q.key] || ''} onChange={e => setForm({ ...form, [q.key]: e.target.value })} />
-            </div>
-          ))}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-            <button className="btn-secondary" type="button" onClick={() => setEditKey(null)}>Cancel</button>
-          </div>
-        </form>
       )}
 
       {roles.map(r => (
@@ -334,6 +342,7 @@ export default function RoleNotes() {
           roles={roles}
           duties={duties[r.key] || []}
           row={rows[r.key]}
+          panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
           onAdd={onAdd}
           onRemove={onRemove}
           onMove={onMove}

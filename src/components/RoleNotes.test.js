@@ -108,13 +108,16 @@ test('the role note form saves the five answers along with the role’s duties',
   await render();
   const open = [...card('treasurer').querySelectorAll('button')].find(b => b.textContent === 'Role note');
   await act(async () => { open.click(); });
+  expect(card('treasurer').querySelector('#role-note-who_to_ask')).not.toBeNull();
   const box = container.querySelector('#role-note-who_to_ask');
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(box, 'The accountant');
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await act(async () => { container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await act(async () => { card('treasurer').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   await flush();
+  expect(container.textContent).toContain('Role note saved.');
+  expect(container.querySelector('#role-note-who_to_ask')).toBeNull();
   const saved = mockUpserts[mockUpserts.length - 1];
   expect(saved.role_key).toBe('treasurer');
   expect(saved.who_to_ask).toBe('The accountant');
