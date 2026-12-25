@@ -370,7 +370,7 @@ export default function RoleNotes() {
       {ROLE_QUESTIONS.map(q => (
         <div className="form-group" key={q.key}>
           <label className="form-label" htmlFor={`role-note-${q.key}`}>{q.label}</label>
-          <textarea id={`role-note-${q.key}`} className="form-input" rows={3} maxLength={2000} style={{ width: '100%', fontFamily: 'inherit' }} value={form[q.key] || ''} onChange={e => setForm({ ...form, [q.key]: e.target.value })} />
+          <textarea id={`role-note-${q.key}`} className="form-input" rows={3} placeholder={q.example} maxLength={2000} style={{ width: '100%', fontFamily: 'inherit' }} value={form[q.key] || ''} onChange={e => setForm({ ...form, [q.key]: e.target.value })} />
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8 }}>

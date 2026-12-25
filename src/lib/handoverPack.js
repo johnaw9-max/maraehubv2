@@ -5,11 +5,11 @@
 const MAX_LINES = 10;
 
 export const ROLE_QUESTIONS = [
-  { key: 'what_it_does', label: 'What does this job involve?' },
-  { key: 'where_things_are', label: 'Where are the things I need?' },
-  { key: 'who_to_ask', label: 'Who can I ask?' },
-  { key: 'due_this_year', label: 'What is due this year?' },
-  { key: 'open_now', label: 'What is open right now?' },
+  { key: 'what_it_does', label: 'What does this job involve?', example: 'e.g. Take the minutes, send the agenda, keep the trustee list.' },
+  { key: 'where_things_are', label: 'Where are the things I need?', example: 'e.g. Minutes and the charter are in the Drive folder called Secretary.' },
+  { key: 'who_to_ask', label: 'Who can I ask?', example: 'e.g. The chair, or the person who had the job before.' },
+  { key: 'due_this_year', label: 'What is due this year?', example: 'e.g. The AGM, the annual return, insurance renewal.' },
+  { key: 'open_now', label: 'What is open right now?', example: 'e.g. Waiting on the accountant for the accounts.' },
 ];
 
 function nz(dateStr) {
