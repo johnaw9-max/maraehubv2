@@ -152,3 +152,19 @@ test('the handover pack offers the marae’s trustee names to pick from', async 
   const options = [...container.querySelectorAll('#handover-trustees option')].map(o => o.value);
   expect(options).toEqual(['Aroha Test', 'Hemi Walker']);
 });
+
+test('Held by saves the trustee against the role, and the pack starts with that name', async () => {
+  await render();
+  const select = card('chairperson').querySelector('#held-by-chairperson');
+  expect([...select.options].map(o => o.value)).toEqual(['', 'Aroha Test', 'Hemi Walker']);
+  await act(async () => { change(select, 'Hemi Walker'); });
+  await flush();
+  expect(mockUpserts[mockUpserts.length - 1]).toMatchObject({ role_key: 'chairperson', held_by: 'Hemi Walker' });
+  expect(container.textContent).toContain('Saved.');
+  expect(card('chairperson').querySelector('#held-by-chairperson').value).toBe('Hemi Walker');
+  const open = [...card('chairperson').querySelectorAll('button')].find(b => b.textContent === 'Handover pack');
+  await act(async () => { open.click(); });
+  await flush();
+  expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Hemi Walker');
+  expect(card('secretary').querySelector('#held-by-secretary').value).toBe('');
+});
