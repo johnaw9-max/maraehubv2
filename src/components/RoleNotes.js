@@ -107,7 +107,9 @@ function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
   );
 }
 
-function RoleCard({ role, roles, duties, row, panel, trusteeNames, onHolder, onAdd, onRemove, onMove, onEdit, onPack }) {
+const TITLE_MATCH = { chairperson: /chair/i, secretary: /secretar/i, treasurer: /treasur/i };
+
+function RoleCard({ role, roles, duties, row, panel, holder, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -146,20 +148,9 @@ function RoleCard({ role, roles, duties, row, panel, trusteeNames, onHolder, onA
         )}
       </div>
 
-      {!isPool && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-          <label htmlFor={`held-by-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)' }}>Held by</label>
-          <select
-            id={`held-by-${role.key}`}
-            className="form-input"
-            style={{ width: 'auto', minWidth: 180 }}
-            value={row?.held_by || ''}
-            onChange={e => onHolder(role.key, e.target.value)}
-          >
-            <option value="">Nobody picked</option>
-            {row?.held_by && !trusteeNames.includes(row.held_by) && <option value={row.held_by}>{row.held_by}</option>}
-            {trusteeNames.map(n => <option key={n} value={n}>{n}</option>)}
-          </select>
+      {holder !== undefined && (
+        <div data-testid={`held-by-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 8 }}>
+          {holder ? <>Held by <strong>{holder}</strong></> : 'Nobody has this title yet. Set it in Settings → Marae Profile.'}
         </div>
       )}
       {!isPool && !panel && (
@@ -221,15 +212,15 @@ export default function RoleNotes() {
   const [saving, setSaving] = useState(false);
   const [packKey, setPackKey] = useState(null);
   const [userName, setUserName] = useState('');
-  const [trusteeNames, setTrusteeNames] = useState([]);
+  const [trustees, setTrustees] = useState([]);
 
   async function load() {
     const [setup, notes, people] = await Promise.all([
       supabase.from('role_configs').select('role_key, label'),
       supabase.from('role_notes').select('*'),
-      supabase.from('profiles').select('full_name').eq('role', 'trustee'),
+      supabase.from('profiles').select('full_name, title').eq('role', 'trustee'),
     ]);
-    setTrusteeNames([...new Set((people?.data || []).map(x => (x.full_name || '').trim()).filter(Boolean))].sort());
+    setTrustees((people?.data || []).filter(x => (x.full_name || '').trim()));
     const list = buildRoleList(setup.data || [], (notes.data || []).map(r => r.role_key));
     setRoles(list);
     if (notes.error) {
@@ -284,17 +275,6 @@ export default function RoleNotes() {
     }
     setUndo(undoText ? { text: undoText, before, keys: result.changed } : null);
     if (!undoText) setNotice('Saved.');
-    await load();
-  }
-
-  async function onHolder(key, name) {
-    setError(''); setUndo(null); setNotice('');
-    const { error: e } = await supabase.from('role_notes').upsert(
-      { role_key: key, role_name: label(key), duties: duties[key] || [], held_by: name || null, updated_by: userName || null, updated_at: new Date().toISOString() },
-      { onConflict: 'role_key' },
-    );
-    if (e) { setError('Could not save. Please try again.'); await load(); return; }
-    setNotice('Saved.');
     await load();
   }
 
@@ -353,6 +333,14 @@ export default function RoleNotes() {
 
   if (loading) return <p style={{ fontSize: 14, color: 'var(--text3)' }}>Loading…</p>;
 
+  // Who holds the role is already on each trustee's title (Settings → Marae Profile). Read it, never copy it.
+  function holderOf(key) {
+    const test = TITLE_MATCH[key];
+    if (!test) return undefined;
+    const found = trustees.find(t => test.test(t.title || ''));
+    return found ? found.full_name.trim() : null;
+  }
+
   const packRole = packKey ? roles.find(r => r.key === packKey) : null;
 
   const packPanel = packRole ? (
@@ -360,7 +348,7 @@ export default function RoleNotes() {
       role={packRole}
       note={rows[packRole.key] || {}}
       duties={duties[packRole.key] || []}
-      defaultPerson={rows[packRole.key]?.held_by || ''}
+      defaultPerson={holderOf(packRole.key) || ''}
       onClose={() => setPackKey(null)}
     />
   ) : null;
@@ -404,8 +392,7 @@ export default function RoleNotes() {
           duties={duties[r.key] || []}
           row={rows[r.key]}
           panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
-          trusteeNames={trusteeNames}
-          onHolder={onHolder}
+          holder={holderOf(r.key)}
           onAdd={onAdd}
           onRemove={onRemove}
           onMove={onMove}

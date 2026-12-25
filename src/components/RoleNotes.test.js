@@ -22,7 +22,7 @@ jest.mock('../lib/supabase', () => ({
           },
         };
       }
-      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }), then: (res) => Promise.resolve({ data: [{ full_name: 'Aroha Test' }, { full_name: 'Hemi Walker' }], error: null }).then(res) }) }) };
+      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }), then: (res) => Promise.resolve({ data: [{ full_name: 'Aroha Test', title: null }, { full_name: 'Hemi Walker', title: 'Chairperson' }], error: null }).then(res) }) }) };
       return { select: () => ({ ...read([]), limit: () => read([]) }) };
     },
   },
@@ -153,18 +153,14 @@ test('the handover pack offers the marae’s trustee names to pick from', async 
   expect(options).toEqual(['Aroha Test', 'Hemi Walker']);
 });
 
-test('Held by saves the trustee against the role, and the pack starts with that name', async () => {
+test('each role shows who holds it from the trustee title, and the pack starts with that name', async () => {
   await render();
-  const select = card('chairperson').querySelector('#held-by-chairperson');
-  expect([...select.options].map(o => o.value)).toEqual(['', 'Aroha Test', 'Hemi Walker']);
-  await act(async () => { change(select, 'Hemi Walker'); });
-  await flush();
-  expect(mockUpserts[mockUpserts.length - 1]).toMatchObject({ role_key: 'chairperson', held_by: 'Hemi Walker' });
-  expect(container.textContent).toContain('Saved.');
-  expect(card('chairperson').querySelector('#held-by-chairperson').value).toBe('Hemi Walker');
+  expect(card('chairperson').querySelector('[data-testid="held-by-chairperson"]').textContent).toContain('Held by Hemi Walker');
+  expect(card('secretary').querySelector('[data-testid="held-by-secretary"]').textContent).toContain('Nobody has this title yet');
+  expect(card('trustee_1').querySelector('[data-testid="held-by-trustee_1"]')).toBeNull();
+  expect(mockUpserts).toHaveLength(0);
   const open = [...card('chairperson').querySelectorAll('button')].find(b => b.textContent === 'Handover pack');
   await act(async () => { open.click(); });
   await flush();
   expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Hemi Walker');
-  expect(card('secretary').querySelector('#held-by-secretary').value).toBe('');
 });
