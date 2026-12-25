@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import FormError from './FormError';
 import { HandoverPackPanel } from './HandoverPackPanel';
+import RoleSetupModal from './RoleSetup';
 import { ROLE_QUESTIONS } from '../lib/handoverPack';
 import { UNASSIGNED, TITLE_MATCH, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
@@ -14,7 +15,7 @@ function day(iso) {
 
 // A handover pack for one role: what it looks after, the role note, then the open items that carry a name.
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
-function RoleCard({ role, roles, duties, row, panel, holder, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, row, panel, holder, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -48,6 +49,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, onAdd, onRemove, on
         )}
         {!isPool && (
           <div style={{ display: 'flex', gap: 8 }}>
+            {canSetup && <button className="btn-secondary" type="button" onClick={() => onSetup(role.key)}>Set up recurring jobs</button>}
             <button className="btn-primary" type="button" onClick={() => onPack(role.key)}>Handover pack</button>
           </div>
         )}
@@ -118,14 +120,18 @@ export default function RoleNotes() {
   const [packKey, setPackKey] = useState(null);
   const [userName, setUserName] = useState('');
   const [trustees, setTrustees] = useState([]);
+  const [activeRoles, setActiveRoles] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [setupKey, setSetupKey] = useState(null);
 
   async function load() {
     const [setup, notes, people] = await Promise.all([
-      supabase.from('role_configs').select('role_key, label'),
+      supabase.from('role_configs').select('role_key, label, is_active'),
       supabase.from('role_notes').select('*'),
       supabase.from('profiles').select('full_name, title').eq('role', 'trustee'),
     ]);
     setTrustees((people?.data || []).filter(x => (x.full_name || '').trim()));
+    setActiveRoles((setup.data || []).filter(r => r.is_active).map(r => r.role_key));
     const list = buildRoleList(setup.data || [], (notes.data || []).map(r => r.role_key));
     setRoles(list);
     if (notes.error) {
@@ -142,6 +148,7 @@ export default function RoleNotes() {
 
   useEffect(() => {
     load();
+    supabase.from('workflow_templates').select('id, name').eq('is_active', true).then(r => setTemplates(r?.data || []), () => setTemplates([]));
     supabase.auth.getUser().then(({ data }) => {
       const id = data?.user?.id;
       if (!id) return;
@@ -298,6 +305,8 @@ export default function RoleNotes() {
           row={rows[r.key]}
           panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
           holder={holderOf(r.key)}
+          canSetup={activeRoles.includes(r.key)}
+          onSetup={setSetupKey}
           onAdd={onAdd}
           onRemove={onRemove}
           onMove={onMove}
@@ -305,6 +314,15 @@ export default function RoleNotes() {
           onPack={setPackKey}
         />
       ))}
+
+      {setupKey && (
+        <RoleSetupModal
+          trustee={{ full_name: holderOf(setupKey) || '', email: '' }}
+          templates={templates}
+          initialRoleKey={setupKey}
+          onClose={() => setSetupKey(null)}
+        />
+      )}
 
       {nextTrusteeRole(roles) && (
         <button className="btn-secondary" type="button" onClick={addTrustee}>+ Add another trustee</button>

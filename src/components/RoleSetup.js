@@ -41,7 +41,7 @@ const MEETING_FREQUENCIES = [
   { value: 'annual',    label: 'Annually' },
 ];
 
-export default function RoleSetupModal({ trustee, templates, onClose, onStarted }) {
+export default function RoleSetupModal({ trustee, templates, onClose, onStarted, initialRoleKey }) {
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedRole, setSelectedRole] = useState(null);
@@ -52,7 +52,13 @@ export default function RoleSetupModal({ trustee, templates, onClose, onStarted 
 
   useEffect(() => {
     supabase.from('role_configs').select('role_key, label, icon, is_active').order('label')
-      .then(({ data }) => { setRoles(data || []); setLoading(false); });
+      .then(({ data }) => {
+        setRoles(data || []);
+        const first = initialRoleKey ? (data || []).find(r => r.role_key === initialRoleKey && r.is_active) : null;
+        if (first) setSelectedRole(first);
+        setLoading(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleStart() {

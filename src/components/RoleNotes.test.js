@@ -4,13 +4,14 @@ import { act } from 'react-dom/test-utils';
 
 const mockUpserts = [];
 let mockSaved = [];
+const ROLE_CONFIGS = [{ role_key: 'secretary', label: 'Secretary', is_active: true }, { role_key: 'chairperson', label: 'Chairperson', is_active: false }, { role_key: 'treasurer', label: 'Treasurer', is_active: false }];
 let mockUpsertError = null;
 jest.mock('../lib/supabase', () => ({
   supabase: {
     auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
     from: (table) => {
       const read = (data) => ({ then: (res) => Promise.resolve({ data, error: null }).then(res), maybeSingle: async () => ({ data: Array.isArray(data) ? data[0] || null : data }) });
-      if (table === 'role_configs') return { select: () => read([{ role_key: 'secretary', label: 'Secretary' }, { role_key: 'chairperson', label: 'Chairperson' }, { role_key: 'treasurer', label: 'Treasurer' }]) };
+      if (table === 'role_configs') return { select: () => ({ ...read(ROLE_CONFIGS), order: () => read(ROLE_CONFIGS) }) };
       if (table === 'role_notes') {
         return {
           select: () => read(mockSaved),
@@ -23,7 +24,7 @@ jest.mock('../lib/supabase', () => ({
         };
       }
       if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }), then: (res) => Promise.resolve({ data: [{ full_name: 'Aroha Test', title: null }, { full_name: 'Hemi Walker', title: 'Chairperson' }], error: null }).then(res) }) }) };
-      return { select: () => ({ ...read([]), limit: () => read([]), not: () => read([]) }) };
+      return { select: () => ({ ...read([]), limit: () => read([]), not: () => read([]), eq: () => read([]) }) };
     },
   },
 }));
@@ -172,4 +173,14 @@ test('the Settings handover pack is the same pack, with the role from the truste
   expect(container.textContent).toContain('Chairperson handover');
   expect(container.querySelector('input[list="handover-trustees"]').value).toBe('Hemi Walker');
   expect(container.querySelector('[data-testid="handover-pack-text"]').value).toContain('Run the hui');
+});
+
+test('Set up recurring jobs shows only on a role that is switched on in Role Setup, and opens it for that role', async () => {
+  await render();
+  const btn = card => [...card.querySelectorAll('button')].find(b => b.textContent === 'Set up recurring jobs');
+  expect(btn(card('secretary'))).toBeDefined();
+  expect(btn(card('chairperson'))).toBeUndefined();
+  await act(async () => { btn(card('secretary')).click(); });
+  await flush(); await flush();
+  expect(container.textContent).toContain('Secretary Role Setup');
 });
