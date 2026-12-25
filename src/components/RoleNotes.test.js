@@ -22,8 +22,8 @@ jest.mock('../lib/supabase', () => ({
           },
         };
       }
-      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }) }) }) };
-      return { select: () => read([]) };
+      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }), then: (res) => Promise.resolve({ data: [{ full_name: 'Aroha Test' }, { full_name: 'Hemi Walker' }], error: null }).then(res) }) }) };
+      return { select: () => ({ ...read([]), limit: () => read([]) }) };
     },
   },
 }));
@@ -133,4 +133,13 @@ test('adding another trustee saves Trustee 3 with no duties and shows its card',
   expect(mockUpserts).toHaveLength(1);
   expect(mockUpserts[0]).toMatchObject({ role_key: 'trustee_3', role_name: 'Trustee 3', duties: [] });
   expect(card('trustee_3')).not.toBeNull();
+});
+
+test('the handover pack offers the marae’s trustee names to pick from', async () => {
+  await render();
+  const open = [...card('secretary').querySelectorAll('button')].find(b => b.textContent === 'Handover pack');
+  await act(async () => { open.click(); });
+  await flush();
+  const options = [...container.querySelectorAll('#handover-trustees option')].map(o => o.value);
+  expect(options).toEqual(['Aroha Test', 'Hemi Walker']);
 });

@@ -36,10 +36,12 @@ function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
       supabase.from('grants').select('name, funder, owner, status'),
       supabase.from('projects').select('name, lead, status, due_date'),
       supabase.from('goals').select('name, responsible_name, status'),
-    ]).then(([m, a, t, c, r, g, p, go]) => {
+      supabase.from('profiles').select('full_name').eq('role', 'trustee'),
+    ]).then(([m, a, t, c, r, g, p, go, tr]) => {
       if (!live) return;
       setData({
         maraeName: m.data?.marae_name || '',
+        trusteeNames: [...new Set((tr?.data || []).map(x => (x.full_name || '').trim()).filter(Boolean))].sort(),
         actions: a.data || [], tasks: t.data || [], jobs: c.data || [],
         risks: r.data || [], grants: g.data || [], projects: p.data || [], goals: go.data || [],
       });
@@ -79,7 +81,10 @@ function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
       </p>
       <div className="form-group" style={{ maxWidth: 300 }}>
         <label className="form-label">Name to look for</label>
-        <input className="form-input" value={person} onChange={e => { setPerson(e.target.value); setEdited(false); }} />
+        <input className="form-input" list="handover-trustees" value={person} onChange={e => { setPerson(e.target.value); setEdited(false); }} />
+        <datalist id="handover-trustees">
+          {(data?.trusteeNames || []).map(n => <option key={n} value={n} />)}
+        </datalist>
       </div>
       <textarea
         className="form-input"
