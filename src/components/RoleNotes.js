@@ -2,12 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import FormError from './FormError';
 import { ROLE_QUESTIONS, buildHandoverPack, handoverPackToText } from '../lib/handoverPack';
+import { UNASSIGNED, buildRoleList, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-
-const EMPTY = { id: null, role_name: '', what_it_does: '', where_things_are: '', who_to_ask: '', due_this_year: '', open_now: '' };
 
 function day(iso) {
   if (!iso) return '';
@@ -16,9 +15,9 @@ function day(iso) {
   return d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-// A handover pack for one role: the role note, then the open items that carry a name.
+// A handover pack for one role: what it looks after, the role note, then the open items that carry a name.
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
-function HandoverPackPanel({ note, defaultPerson, onClose }) {
+function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
   const today = new Date().toISOString().slice(0, 10);
   const [person, setPerson] = useState(defaultPerson || '');
   const [text, setText] = useState('');
@@ -50,8 +49,8 @@ function HandoverPackPanel({ note, defaultPerson, onClose }) {
 
   useEffect(() => {
     if (!data || edited) return;
-    setText(handoverPackToText(buildHandoverPack({ ...data, role: note.role_name, note, person, today })));
-  }, [data, edited, person, note, today]);
+    setText(handoverPackToText(buildHandoverPack({ ...data, role: role.label, note, duties, person, today })));
+  }, [data, edited, person, role, note, duties, today]);
 
   function copy() {
     if (navigator.clipboard) {
@@ -72,11 +71,11 @@ function HandoverPackPanel({ note, defaultPerson, onClose }) {
   return (
     <div data-testid="handover-pack" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, marginBottom: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <strong style={{ fontSize: 15 }}>📋 {note.role_name} handover</strong>
+        <strong style={{ fontSize: 15 }}>📋 {role.label} handover</strong>
         <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text3)' }}>✕</button>
       </div>
       <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
-        The role note, then the open jobs with this name on them. Change anything, then print or copy it. Nothing is saved.
+        What the role looks after, the role note, then the open jobs with this name on them. Change anything, then print or copy it. Nothing is saved.
       </p>
       <div className="form-group" style={{ maxWidth: 300 }}>
         <label className="form-label">Name to look for</label>
@@ -100,22 +99,95 @@ function HandoverPackPanel({ note, defaultPerson, onClose }) {
   );
 }
 
-// One short note for each role, so the next person is not starting from nothing.
-// Same five questions for every role. Trustees only (Our Marae sits inside the trustee area).
+function RoleCard({ role, roles, duties, row, onAdd, onRemove, onMove, onEdit, onPack }) {
+  const [draft, setDraft] = useState('');
+  const others = roles.filter(r => r.key !== role.key);
+  const isPool = role.key === UNASSIGNED;
+
+  function submit(e) {
+    e.preventDefault();
+    if (!draft.trim()) return;
+    onAdd(role.key, draft);
+    setDraft('');
+  }
+
+  return (
+    <div data-testid={`role-${role.key}`} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px', marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>{role.label}</div>
+          <div style={{ fontSize: 13, color: 'var(--text3)' }}>
+            {isPool
+              ? 'Nobody looks after these yet. Move each one to a role.'
+              : row?.updated_at ? `Updated ${day(row.updated_at)}${row.updated_by ? ` by ${row.updated_by}` : ''}` : 'Suggested duties. Change them to suit.'}
+          </div>
+        </div>
+        {!isPool && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn-secondary" type="button" onClick={() => onEdit(role.key)}>Role note</button>
+            <button className="btn-primary" type="button" onClick={() => onPack(role.key)}>Handover pack</button>
+          </div>
+        )}
+      </div>
+
+      {duties.length === 0 && <p style={{ fontSize: 14, color: 'var(--text2)', margin: '0 0 8px' }}>Nothing here yet.</p>}
+      {duties.map(d => (
+        <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #f1f1f1', flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 160px', fontSize: 14 }}>{d}</span>
+          <select
+            className="form-input"
+            aria-label={`Move ${d} to another role`}
+            value=""
+            style={{ width: 'auto', minWidth: 140 }}
+            onChange={e => { if (e.target.value) onMove(role.key, e.target.value, d); }}
+          >
+            <option value="">Move to…</option>
+            {others.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+          <button type="button" aria-label={`Remove ${d}`} onClick={() => onRemove(role.key, d)} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--text3)' }}>✕</button>
+        </div>
+      ))}
+
+      <form onSubmit={submit} style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        <input className="form-input" aria-label={`Add a duty to ${role.label}`} placeholder="Add a duty" maxLength={120} value={draft} onChange={e => setDraft(e.target.value)} style={{ flex: '1 1 200px' }} />
+        <button className="btn-secondary" type="submit" disabled={!draft.trim()}>Add</button>
+      </form>
+    </div>
+  );
+}
+
+// What each role looks after, with starter duties, so the next person is not starting from nothing.
+// Move a duty to another role, add one, or take one off. Trustees only (Our Marae sits in the trustee area).
 export default function RoleNotes() {
-  const [notes, setNotes] = useState([]);
+  const [roles, setRoles] = useState(() => buildRoleList([]));
+  const [rows, setRows] = useState({});
+  const [duties, setDuties] = useState(() => dutiesByRole(buildRoleList([]), []));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [form, setForm] = useState(null);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [packFor, setPackFor] = useState(null);
+  const [undo, setUndo] = useState(null);
+  const [editKey, setEditKey] = useState(null);
+  const [form, setForm] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [packKey, setPackKey] = useState(null);
   const [userName, setUserName] = useState('');
 
   async function load() {
-    const { data, error: e } = await supabase.from('role_notes').select('*').order('role_name');
-    if (e) setLoadError('Could not load the role notes.');
-    else { setLoadError(''); setNotes(data || []); }
+    const [setup, notes] = await Promise.all([
+      supabase.from('role_configs').select('role_key, label'),
+      supabase.from('role_notes').select('*'),
+    ]);
+    const list = buildRoleList(setup.data || []);
+    setRoles(list);
+    if (notes.error) {
+      setLoadError('Could not load the roles.');
+    } else {
+      setLoadError('');
+      const byKey = {};
+      (notes.data || []).forEach(r => { byKey[r.role_key] = r; });
+      setRows(byKey);
+      setDuties(dutiesByRole(list, notes.data || []));
+    }
     setLoading(false);
   }
 
@@ -126,78 +198,137 @@ export default function RoleNotes() {
       if (!id) return;
       supabase.from('profiles').select('full_name').eq('id', id).maybeSingle().then(r => setUserName(r.data?.full_name || ''));
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function save(e) {
-    e.preventDefault();
-    const role = form.role_name.trim();
-    if (!role) { setError('Please give the role a name.'); return; }
-    setSaving(true); setError('');
-    const row = { role_name: role, updated_by: userName || null, updated_at: new Date().toISOString() };
-    ROLE_QUESTIONS.forEach(q => { row[q.key] = form[q.key].trim(); });
-    const res = form.id
-      ? await supabase.from('role_notes').update(row).eq('id', form.id)
-      : await supabase.from('role_notes').insert(row);
-    setSaving(false);
-    if (res.error) {
-      setError(/duplicate|unique/i.test(res.error.message || '') ? 'That role already has a note. Edit it instead.' : 'Could not save. Please try again.');
+  const label = key => (roles.find(r => r.key === key) || { label: key }).label;
+
+  // Save the duties of each role, in the order given. Returns true when every save worked.
+  async function persist(keys, map) {
+    for (const key of keys) {
+      const { error: e } = await supabase.from('role_notes').upsert(
+        { role_key: key, role_name: label(key), duties: map[key], updated_by: userName || null, updated_at: new Date().toISOString() },
+        { onConflict: 'role_key' },
+      );
+      if (e) return false;
+    }
+    return true;
+  }
+
+  // result: { map, changed }. saveOrder: which roles to save first. undoText: shown with an Undo button.
+  async function apply(result, saveOrder, undoText) {
+    if (!result.changed.length) return;
+    const before = duties;
+    setError('');
+    setDuties(result.map);
+    const ok = await persist(saveOrder, result.map);
+    if (!ok) {
+      setDuties(before);
+      setUndo(null);
+      setError('Could not save that change. Please try again.');
+      await load();
       return;
     }
-    setForm(null);
+    setUndo(undoText ? { text: undoText, before, keys: result.changed } : null);
+    await load();
+  }
+
+  const onAdd = (key, text) => apply(addDuty(duties, key, text), [key], null);
+  const onRemove = (key, text) => apply(removeDuty(duties, key, text), [key], `Removed “${text}” from ${label(key)}.`);
+  const onMove = (from, to, text) => {
+    const r = moveDuty(duties, from, to, text);
+    // Add to the new role first, then take it off the old one, so a failed save never loses a duty.
+    return apply(r, [to, from], `Moved “${text}” to ${label(to)}.`);
+  };
+
+  async function doUndo() {
+    const u = undo;
+    if (!u) return;
+    setUndo(null); setError('');
+    const current = duties;
+    setDuties(u.before);
+    // Put the first role back first, so a failed save leaves a repeat and never a gap.
+    const ok = await persist(u.keys, u.before);
+    if (!ok) { setDuties(current); setError('Could not undo that. Please try again.'); }
+    await load();
+  }
+
+  function startEdit(key) {
+    const row = rows[key] || {};
+    const f = {};
+    ROLE_QUESTIONS.forEach(q => { f[q.key] = row[q.key] || ''; });
+    setForm(f); setEditKey(key); setError('');
+  }
+
+  async function saveNote(e) {
+    e.preventDefault();
+    setSaving(true); setError('');
+    const row = { role_key: editKey, role_name: label(editKey), duties: duties[editKey] || [], updated_by: userName || null, updated_at: new Date().toISOString() };
+    ROLE_QUESTIONS.forEach(q => { row[q.key] = (form[q.key] || '').trim(); });
+    const { error: err } = await supabase.from('role_notes').upsert(row, { onConflict: 'role_key' });
+    setSaving(false);
+    if (err) { setError('Could not save. Please try again.'); return; }
+    setEditKey(null);
     load();
   }
 
   if (loading) return <p style={{ fontSize: 14, color: 'var(--text3)' }}>Loading…</p>;
 
+  const packRole = packKey ? roles.find(r => r.key === packKey) : null;
+
   return (
     <div data-testid="role-notes">
       <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
-        One short note for each role, so the next person is not starting from nothing. No passwords or private details.
+        What each role looks after, so the next person is not starting from nothing. Move a duty to another role, or add your own. No passwords or private details.
       </p>
-      <FormError message={loadError} />
-
-      {packFor && <HandoverPackPanel note={packFor} defaultPerson={userName} onClose={() => setPackFor(null)} />}
-
-      {notes.length === 0 && !form && !loadError && (
-        <p style={{ fontSize: 14, color: 'var(--text2)' }}>No role notes yet.</p>
+      <FormError message={loadError || error} />
+      {undo && (
+        <div role="status" style={{ background: '#eef6f1', borderRadius: 8, padding: '8px 12px', fontSize: 14, marginBottom: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>{undo.text}</span>
+          <button type="button" className="btn-secondary" onClick={doUndo}>Undo</button>
+        </div>
       )}
 
-      {notes.map(n => (
-        <div key={n.id} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '12px 16px', marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{n.role_name}</div>
-            <div style={{ fontSize: 13, color: 'var(--text3)' }}>
-              {n.updated_at ? `Updated ${day(n.updated_at)}${n.updated_by ? ` by ${n.updated_by}` : ''}` : ''}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-secondary" type="button" onClick={() => { setForm({ ...EMPTY, ...n }); setError(''); }}>Edit</button>
-            <button className="btn-primary" type="button" onClick={() => setPackFor(n)}>Handover pack</button>
-          </div>
-        </div>
-      ))}
+      {packRole && (
+        <HandoverPackPanel
+          role={packRole}
+          note={rows[packRole.key] || {}}
+          duties={duties[packRole.key] || []}
+          defaultPerson={userName}
+          onClose={() => setPackKey(null)}
+        />
+      )}
 
-      {form ? (
-        <form onSubmit={save} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18 }}>
-          <FormError message={error} />
-          <div className="form-group">
-            <label className="form-label" htmlFor="role-note-name">Role</label>
-            <input id="role-note-name" className="form-input" value={form.role_name} maxLength={60} placeholder="For example: Secretary" onChange={e => setForm({ ...form, role_name: e.target.value })} />
-          </div>
+      {editKey && (
+        <form onSubmit={saveNote} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, marginBottom: 14 }}>
+          <strong style={{ fontSize: 15, display: 'block', marginBottom: 10 }}>{label(editKey)} role note</strong>
           {ROLE_QUESTIONS.map(q => (
             <div className="form-group" key={q.key}>
               <label className="form-label" htmlFor={`role-note-${q.key}`}>{q.label}</label>
-              <textarea id={`role-note-${q.key}`} className="form-input" rows={3} maxLength={2000} style={{ width: '100%', fontFamily: 'inherit' }} value={form[q.key]} onChange={e => setForm({ ...form, [q.key]: e.target.value })} />
+              <textarea id={`role-note-${q.key}`} className="form-input" rows={3} maxLength={2000} style={{ width: '100%', fontFamily: 'inherit' }} value={form[q.key] || ''} onChange={e => setForm({ ...form, [q.key]: e.target.value })} />
             </div>
           ))}
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-            <button className="btn-secondary" type="button" onClick={() => setForm(null)}>Cancel</button>
+            <button className="btn-secondary" type="button" onClick={() => setEditKey(null)}>Cancel</button>
           </div>
         </form>
-      ) : (
-        <button className="btn-secondary" type="button" onClick={() => { setForm({ ...EMPTY }); setError(''); }}>+ Add a role</button>
       )}
+
+      {roles.map(r => (
+        <RoleCard
+          key={r.key}
+          role={r}
+          roles={roles}
+          duties={duties[r.key] || []}
+          row={rows[r.key]}
+          onAdd={onAdd}
+          onRemove={onRemove}
+          onMove={onMove}
+          onEdit={startEdit}
+          onPack={setPackKey}
+        />
+      ))}
     </div>
   );
 }

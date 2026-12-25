@@ -21,11 +21,17 @@ test('an empty marae still gets the five questions and says what is missing', ()
   expect(text).toContain('None found under this name.');
 });
 
-test('the role note answers come first, one line each', () => {
-  const p = buildHandoverPack({ ...base, note: { what_it_does: 'Minutes\nAgenda', who_to_ask: 'The chair' } });
-  expect(p.sections[0].lines).toEqual(['Minutes', 'Agenda']);
-  expect(p.sections[1].lines).toEqual([]);
-  expect(p.sections[2].lines).toEqual(['The chair']);
+test('what the role looks after comes first, then the role note answers, one line each', () => {
+  const p = buildHandoverPack({ ...base, duties: ['Minutes and agendas', 'Hui notices'], note: { what_it_does: 'Minutes\nAgenda', who_to_ask: 'The chair' } });
+  expect(sec(p, 'What this role looks after').lines).toEqual(['Minutes and agendas', 'Hui notices']);
+  expect(p.sections[0].heading).toBe('What this role looks after');
+  expect(sec(p, 'What does this job involve?').lines).toEqual(['Minutes', 'Agenda']);
+  expect(sec(p, 'Where are the things I need?').lines).toEqual([]);
+  expect(sec(p, 'Who can I ask?').lines).toEqual(['The chair']);
+});
+
+test('a role with no duties listed says so', () => {
+  expect(handoverPackToText(buildHandoverPack({ ...base }))).toContain('Nothing listed yet.');
 });
 
 test('only open items with this name are included, soonest first, overdue marked', () => {

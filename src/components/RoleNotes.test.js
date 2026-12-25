@@ -1,0 +1,122 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { act } from 'react-dom/test-utils';
+
+const mockUpserts = [];
+let mockSaved = [];
+let mockUpsertError = null;
+jest.mock('../lib/supabase', () => ({
+  supabase: {
+    auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+    from: (table) => {
+      const read = (data) => ({ then: (res) => Promise.resolve({ data, error: null }).then(res), maybeSingle: async () => ({ data: Array.isArray(data) ? data[0] || null : data }) });
+      if (table === 'role_configs') return { select: () => read([{ role_key: 'secretary', label: 'Secretary' }, { role_key: 'chairperson', label: 'Chairperson' }, { role_key: 'treasurer', label: 'Treasurer' }]) };
+      if (table === 'role_notes') {
+        return {
+          select: () => read(mockSaved),
+          upsert: async (row) => {
+            mockUpserts.push(row);
+            if (mockUpsertError) return { error: mockUpsertError };
+            mockSaved = [...mockSaved.filter(r => r.role_key !== row.role_key), { ...row, updated_at: '2026-12-25T00:00:00Z' }];
+            return { error: null };
+          },
+        };
+      }
+      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { full_name: 'Aroha Test' } }) }) }) };
+      return { select: () => read([]) };
+    },
+  },
+}));
+
+const RoleNotes = require('./RoleNotes').default;
+
+let container; let root;
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
+  mockUpserts.length = 0; mockSaved = []; mockUpsertError = null;
+});
+afterEach(() => { act(() => root.unmount()); container.remove(); });
+
+const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
+const render = async () => { act(() => root.render(<RoleNotes />)); await flush(); await flush(); };
+const card = key => container.querySelector(`[data-testid="role-${key}"]`);
+const change = (el, value) => {
+  const proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+  el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+};
+
+test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, then the not-given list', async () => {
+  await render();
+  const order = [...container.querySelectorAll('[data-testid^="role-"]')].map(n => n.getAttribute('data-testid')).filter(id => id !== 'role-notes');
+  expect(order).toEqual(['role-chairperson', 'role-secretary', 'role-treasurer', 'role-trustee_1', 'role-trustee_2', 'role-unassigned']);
+  expect(card('secretary').textContent).toContain('Minutes and agendas');
+  expect(card('unassigned').textContent).toContain('Repairs and maintenance');
+});
+
+test('Move puts a duty on the other role, saves the new role first, and can be undone', async () => {
+  await render();
+  const select = card('unassigned').querySelector('select[aria-label="Move Repairs and maintenance to another role"]');
+  await act(async () => { change(select, 'trustee_1'); });
+  await flush();
+  expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1', 'unassigned']);
+  expect(mockUpserts[0].duties).toEqual(['Repairs and maintenance']);
+  expect(card('trustee_1').textContent).toContain('Repairs and maintenance');
+  expect(card('unassigned').textContent).not.toContain('Repairs and maintenance');
+  expect(container.textContent).toContain('Moved “Repairs and maintenance” to Trustee 1.');
+
+  const undo = [...container.querySelectorAll('button')].find(b => b.textContent === 'Undo');
+  await act(async () => { undo.click(); });
+  await flush();
+  expect(card('unassigned').textContent).toContain('Repairs and maintenance');
+  expect(card('trustee_1').textContent).not.toContain('Repairs and maintenance');
+});
+
+test('adding a duty saves it on that role only', async () => {
+  await render();
+  const input = card('trustee_2').querySelector('input[aria-label="Add a duty to Trustee 2"]');
+  await act(async () => { change(input, 'Look after the urupā'); });
+  await act(async () => { card('trustee_2').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await flush();
+  expect(mockUpserts).toHaveLength(1);
+  expect(mockUpserts[0].role_key).toBe('trustee_2');
+  expect(mockUpserts[0].duties).toEqual(['Look after the urupā']);
+});
+
+test('removing a duty can be undone', async () => {
+  await render();
+  const remove = card('secretary').querySelector('button[aria-label="Remove Hui notices"]');
+  await act(async () => { remove.click(); });
+  await flush();
+  expect(card('secretary').textContent).not.toContain('Hui notices');
+  expect(container.textContent).toContain('Removed “Hui notices” from Secretary.');
+});
+
+test('a failed save puts the duty back and says so', async () => {
+  await render();
+  mockUpsertError = { message: 'nope' };
+  const select = card('unassigned').querySelector('select[aria-label="Move Marae bookings to another role"]');
+  await act(async () => { change(select, 'secretary'); });
+  await flush();
+  expect(container.textContent).toContain('Could not save that change. Please try again.');
+  expect(card('unassigned').textContent).toContain('Marae bookings');
+  expect(card('secretary').textContent).not.toContain('Marae bookings');
+});
+
+test('the role note form saves the five answers along with the role’s duties', async () => {
+  await render();
+  const open = [...card('treasurer').querySelectorAll('button')].find(b => b.textContent === 'Role note');
+  await act(async () => { open.click(); });
+  const box = container.querySelector('#role-note-who_to_ask');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(box, 'The accountant');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => { container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await flush();
+  const saved = mockUpserts[mockUpserts.length - 1];
+  expect(saved.role_key).toBe('treasurer');
+  expect(saved.who_to_ask).toBe('The accountant');
+  expect(saved.duties).toContain('Keep the accounts');
+});
