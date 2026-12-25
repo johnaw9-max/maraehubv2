@@ -41,6 +41,7 @@ afterEach(() => { act(() => root.unmount()); container.remove(); });
 const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
 const render = async () => { act(() => root.render(<RoleNotes />)); await flush(); await flush(); };
 const openPool = async () => { const b = container.querySelector('[data-testid="pool-toggle"]'); await act(async () => { b.click(); }); };
+const pickMove = async (key, duty) => { const b = card(key).querySelector(`button[aria-label="Choose where to move ${duty}"]`); await act(async () => { b.click(); }); };
 const card = key => container.querySelector(`[data-testid="role-${key}"]`);
 const change = (el, value) => {
   const proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
@@ -62,6 +63,7 @@ test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, th
 test('Move puts a duty on the other role, saves the new role first, and can be undone', async () => {
   await render();
   await openPool();
+  await pickMove('unassigned', 'Repairs and maintenance');
   const select = card('unassigned').querySelector('select[aria-label="Move Repairs and maintenance to another role"]');
   await act(async () => { change(select, 'trustee_1'); });
   await flush();
@@ -102,6 +104,7 @@ test('a failed save puts the duty back and says so', async () => {
   await render();
   mockUpsertError = { message: 'nope' };
   await openPool();
+  await pickMove('unassigned', 'Marae bookings');
   const select = card('unassigned').querySelector('select[aria-label="Move Marae bookings to another role"]');
   await act(async () => { change(select, 'secretary'); });
   await flush();

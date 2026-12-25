@@ -110,6 +110,7 @@ function HandoverPackPanel({ role, note, duties, defaultPerson, onClose }) {
 function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
+  const [moving, setMoving] = useState(null);
   const others = roles.filter(r => r.key !== role.key);
   const isPool = role.key === UNASSIGNED;
   const firstAnswer = row ? ROLE_QUESTIONS.map(q => (row[q.key] || '').trim()).find(Boolean) : '';
@@ -157,16 +158,24 @@ function RoleCard({ role, roles, duties, row, panel, onAdd, onRemove, onMove, on
       {duties.map(d => (
         <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #f1f1f1', flexWrap: 'wrap' }}>
           <span style={{ flex: '1 1 160px', fontSize: 14 }}>{d}</span>
-          <select
-            className="form-input"
-            aria-label={`Move ${d} to another role`}
-            value=""
-            style={{ width: 'auto', minWidth: 140 }}
-            onChange={e => { if (e.target.value) onMove(role.key, e.target.value, d); }}
-          >
-            <option value="">Move to…</option>
-            {others.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
-          </select>
+          {moving === d ? (
+            <>
+              <select
+                className="form-input"
+                autoFocus
+                aria-label={`Move ${d} to another role`}
+                value=""
+                style={{ width: 'auto', minWidth: 140 }}
+                onChange={e => { if (e.target.value) { setMoving(null); onMove(role.key, e.target.value, d); } }}
+              >
+                <option value="">Move to…</option>
+                {others.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+              </select>
+              <button type="button" onClick={() => setMoving(null)} style={{ background: 'none', border: 'none', fontSize: 13, cursor: 'pointer', color: 'var(--text3)' }}>Cancel</button>
+            </>
+          ) : (
+            <button type="button" aria-label={`Choose where to move ${d}`} onClick={() => setMoving(d)} style={{ background: 'none', border: 'none', fontSize: 13, cursor: 'pointer', color: 'var(--primary, #1f6f4a)', textDecoration: 'underline' }}>Move</button>
+          )}
           <button type="button" aria-label={`Remove ${d}`} onClick={() => onRemove(role.key, d)} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--text3)' }}>✕</button>
         </div>
       ))}
