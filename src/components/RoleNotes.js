@@ -150,7 +150,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, onAdd, onRemove, on
 
       {holder !== undefined && (
         <div data-testid={`held-by-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 8 }}>
-          {holder ? <>Held by <strong>{holder}</strong></> : 'Nobody has this title yet. Set it in Settings → Marae Profile.'}
+          {holder ? <>Held by <strong>{holder}</strong></> : 'Nobody has this title yet. Give a trustee the title in Settings → Trustee Permissions.'}
         </div>
       )}
       {!isPool && !panel && (

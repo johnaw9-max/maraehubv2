@@ -9,6 +9,8 @@ import RecordsExport from './RecordsExport';
 import PasswordInput from './PasswordInput';
 import { copyText, signInMessage } from '../lib/copyText';
 
+const ROLE_NOTES_ON = process.env.REACT_APP_ROLE_NOTES === 'on';
+
 const EMPTY_FORM = {
   marae_name: '', location: '', iwi: '', hapu: '', phone: '', email: '', website: '',
   payment_details: '',
@@ -419,7 +421,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
     setTrusteePermsLoading(true);
     const { data } = await supabase
       .from('profiles')
-      .select('id, full_name, email, trustee_role')
+      .select('id, full_name, email, trustee_role, title')
       .eq('role', 'trustee')
       .order('full_name');
     setTrustees(data || []);
@@ -543,6 +545,17 @@ export default function MaraeSettings({ profile, isAdmin }) {
     }
     const { error } = await supabase.from('profiles').update({ trustee_role: newRole }).eq('id', trusteeId);
     if (error) { setTrusteePermsError(error.message); return; }
+    fetchTrustees();
+  }
+
+  const [titleSaved, setTitleSaved] = useState('');
+  async function saveTitle(trusteeId, value, before) {
+    const next = (value || '').trim().slice(0, 80);
+    if (next === (before || '')) return;
+    setTrusteePermsError('');
+    const { error } = await supabase.from('profiles').update({ title: next || null }).eq('id', trusteeId);
+    if (error) { setTrusteePermsError('Could not save the title. Please try again.'); return; }
+    setTitleSaved(trusteeId);
     fetchTrustees();
   }
 
@@ -1499,6 +1512,21 @@ export default function MaraeSettings({ profile, isAdmin }) {
                   <div style={{ flex: 1, minWidth: 140 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>{t.full_name || '—'}</div>
                     <div style={{ fontSize: 11, color: 'var(--text3)' }}>{t.email}</div>
+                    {ROLE_NOTES_ON && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                        <input
+                          key={`${t.id}-${t.title || ''}`}
+                          className="form-input"
+                          aria-label={`Title for ${t.full_name || t.email}`}
+                          placeholder="Title, e.g. Secretary"
+                          maxLength={80}
+                          defaultValue={t.title || ''}
+                          onBlur={e => saveTitle(t.id, e.target.value, t.title)}
+                          style={{ maxWidth: 220, fontSize: 13, padding: '4px 8px' }}
+                        />
+                        {titleSaved === t.id && <span style={{ fontSize: 12, color: 'var(--text3)' }}>Saved.</span>}
+                      </div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
                     {entities.map(ent => {
