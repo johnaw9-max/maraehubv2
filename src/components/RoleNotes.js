@@ -4,7 +4,7 @@ import FormError from './FormError';
 import { HandoverPackPanel } from './HandoverPackPanel';
 import RoleSetupModal from './RoleSetup';
 import { ROLE_QUESTIONS } from '../lib/handoverPack';
-import { UNASSIGNED, titleMatchFor, holdMode, titleWithRole, titleWithoutRole, buildRoleList, newCustomRole, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
+import { UNASSIGNED, titleMatchFor, holdMode, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
 function day(iso) {
   if (!iso) return '';
@@ -44,7 +44,7 @@ function RoleCard({ role, roles, duties, pool, msg, pending, onResolve, row, pan
           <div style={{ fontWeight: 700, fontSize: 15 }}>{role.label}</div>
           <div style={{ fontSize: 13, color: 'var(--text3)' }}>
             {isPool
-              ? 'Not used right now. Move one to a role when someone takes it on.'
+              ? 'Add anything new here first. Move it to a role when someone takes it on.'
               : row?.updated_at ? `Updated ${day(row.updated_at)}${row.updated_by ? ` by ${row.updated_by}` : ''}` : 'Ready to use. Change a duty only if it is wrong for your marae.'}
           </div>
         </div>
@@ -175,10 +175,8 @@ export default function RoleNotes({ isAdmin = false }) {
   const [packKey, setPackKey] = useState(null);
   const [packPerson, setPackPerson] = useState(null);
   const [leaving, setLeaving] = useState(null);
-  const [addingRole, setAddingRole] = useState(false);
   const [cardMsg, setCardMsg] = useState({ key: '', text: '' });
   const [pending, setPending] = useState(null);
-  const [newRoleName, setNewRoleName] = useState('');
   const [userName, setUserName] = useState('');
   const [trustees, setTrustees] = useState([]);
   const [activeRoles, setActiveRoles] = useState([]);
@@ -193,8 +191,7 @@ export default function RoleNotes({ isAdmin = false }) {
     ]);
     setTrustees((people?.data || []).filter(x => (x.full_name || '').trim()));
     setActiveRoles((setup.data || []).filter(r => r.is_active).map(r => r.role_key));
-    const customRows = (notes.data || []).filter(r => /^custom_/.test(r.role_key)).map(r => ({ key: r.role_key, label: r.role_name }));
-    const list = buildRoleList(setup.data || [], (notes.data || []).map(r => r.role_key), customRows);
+    const list = buildRoleList(setup.data || [], (notes.data || []).map(r => r.role_key));
     setRoles(list);
     if (notes.error) {
       setLoadError('Could not load the roles.');
@@ -292,21 +289,6 @@ export default function RoleNotes({ isAdmin = false }) {
       { onConflict: 'role_key' },
     );
     if (e) { setError('Could not add that. Please try again.'); return; }
-    await load();
-  }
-
-  async function addRole(e) {
-    e.preventDefault();
-    const next = newCustomRole(newRoleName, roles);
-    if (!next) { setError('Give the role a name that is not already used.'); return; }
-    setError('');
-    const { error: err } = await supabase.from('role_notes').upsert(
-      { role_key: next.key, role_name: next.label, duties: [], updated_by: userName || null, updated_at: new Date().toISOString() },
-      { onConflict: 'role_key' },
-    );
-    if (err) { setError('Could not add that. Please try again.'); return; }
-    setNewRoleName(''); setAddingRole(false);
-    setNotice(`Added ${next.label}.`);
     await load();
   }
 
@@ -455,7 +437,7 @@ export default function RoleNotes({ isAdmin = false }) {
   return (
     <div data-testid="role-notes">
       <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
-        What each role looks after. It is ready to use as it is. Change only what is wrong. No passwords or private details.
+        What each role looks after. It is ready to use as it is. New jobs go in Kept for later, at the bottom. No passwords or private details.
       </p>
       <FormError message={loadError || error} />
       {notice && !undo && (
@@ -540,14 +522,6 @@ export default function RoleNotes({ isAdmin = false }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         {nextTrusteeRole(roles) && (
           <button className="btn-secondary" type="button" onClick={addTrustee}>+ Add another trustee</button>
-        )}
-        {!addingRole && <button className="btn-secondary" type="button" onClick={() => setAddingRole(true)}>+ Add a role</button>}
-        {addingRole && (
-          <form onSubmit={addRole} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input className="form-input" aria-label="Name of the new role" placeholder="Name of the role, for example Health and safety" maxLength={60} value={newRoleName} onChange={e => setNewRoleName(e.target.value)} style={{ flex: '1 1 240px' }} />
-            <button className="btn-primary" type="submit" disabled={!newRoleName.trim()}>Add</button>
-            <button className="btn-secondary" type="button" onClick={() => { setAddingRole(false); setNewRoleName(''); }}>Cancel</button>
-          </form>
         )}
       </div>
     </div>
