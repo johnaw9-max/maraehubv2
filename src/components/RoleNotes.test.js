@@ -54,7 +54,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
-const render = async () => { act(() => root.render(<RoleNotes />)); await flush(); await flush(); };
+const render = async (isAdmin = true) => { act(() => root.render(<RoleNotes isAdmin={isAdmin} />)); await flush(); await flush(); };
 const openPool = async () => { const b = container.querySelector('[data-testid="pool-toggle"]'); await act(async () => { b.click(); }); };
 const pickMove = async (key, duty) => { const b = card(key).querySelector(`button[aria-label="Choose where to move ${duty}"]`); await act(async () => { b.click(); }); };
 const card = key => container.querySelector(`[data-testid="role-${key}"]`);
@@ -184,6 +184,13 @@ test('Held by shows who has the title, and picking a person sets their title and
   await act(async () => { open.click(); });
   await flush();
   expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Aroha Test');
+});
+
+test('a trustee who is not an admin sees who holds the role, with no pick', async () => {
+  await render(false);
+  expect(card('chairperson').querySelector('select#held-by-chairperson')).toBeNull();
+  expect(card('chairperson').textContent).toContain('Hemi Walker');
+  expect(card('secretary').textContent).toContain('Nobody has this title yet');
 });
 
 test('a failed title save says so and changes nothing on screen', async () => {

@@ -277,7 +277,7 @@ export default function OurMarae({ isAdmin, onNavigate }) {
       {/* ROLE NOTES — switched on per app with REACT_APP_ROLE_NOTES=on (test app first) */}
       {ROLE_NOTES_ON && (
         <SECTION icon="📝" title="Role notes">
-          <RoleNotes />
+          <RoleNotes isAdmin={isAdmin} />
         </SECTION>
       )}
 

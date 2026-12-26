@@ -15,7 +15,7 @@ function day(iso) {
 
 // A handover pack for one role: what it looks after, the role note, then the open items that carry a name.
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
-function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees, onAssign, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees, canAssign, onAssign, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -58,6 +58,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
       {holder !== undefined && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
           <label htmlFor={`held-by-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)' }}>Held by</label>
+          {canAssign ? (
           <select
             id={`held-by-${role.key}`}
             data-testid={`held-by-${role.key}`}
@@ -69,6 +70,9 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
             <option value="">Nobody picked</option>
             {trustees.map(t => <option key={t.id} value={t.id}>{t.full_name.trim()}</option>)}
           </select>
+          ) : (
+            <span data-testid={`held-by-${role.key}`}>{holder ? holder : 'Nobody has this title yet'}</span>
+          )}
         </div>
       )}
       {!isPool && !panel && (
@@ -116,7 +120,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
 
 // What each role looks after, with starter duties, so the next person is not starting from nothing.
 // Move a duty to another role, add one, or take one off. Trustees only (Our Marae sits in the trustee area).
-export default function RoleNotes() {
+export default function RoleNotes({ isAdmin = false }) {
   const [roles, setRoles] = useState(() => buildRoleList([]));
   const [rows, setRows] = useState({});
   const [duties, setDuties] = useState(() => dutiesByRole(buildRoleList([]), []));
@@ -344,6 +348,7 @@ export default function RoleNotes() {
           holder={holderOf(r.key)}
           holderId={holderIdOf(r.key)}
           trustees={trustees}
+          canAssign={isAdmin}
           onAssign={onAssign}
           canSetup={activeRoles.includes(r.key)}
           onSetup={setSetupKey}
