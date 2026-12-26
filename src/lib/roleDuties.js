@@ -9,8 +9,9 @@ export const UNASSIGNED = 'unassigned';
 export const TITLE_MATCH = { chairperson: /chair/i, secretary: /secretar/i, treasurer: /treasur/i };
 
 // The title that means a trustee holds this role: the office words above, or "Trustee 1", "Trustee 2" and so on.
-export function titleMatchFor(roleKey) {
+export function titleMatchFor(roleKey, label) {
   if (TITLE_MATCH[roleKey]) return TITLE_MATCH[roleKey];
+  if (/^custom_/.test(roleKey || '') && label) return new RegExp(String(label).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
   const m = /^trustee_(\d+)$/.exec(roleKey || '');
   return m ? new RegExp(`\\btrustee\\s*${m[1]}\\b`, 'i') : null;
 }
@@ -44,7 +45,7 @@ export const MAX_DUTY_LENGTH = 120;
 
 // setupRoles: rows from role_configs ({ role_key, label }). savedKeys: role keys already saved in role_notes.
 // The order is always the same: the Role Setup roles, the trustees, then "Kept for later".
-export function buildRoleList(setupRoles, savedKeys = []) {
+export function buildRoleList(setupRoles, savedKeys = [], customRoles = []) {
   const fromSetup = (setupRoles || [])
     .filter(r => r && r.role_key && r.label)
     .map(r => ({ key: r.role_key, label: r.label }));
@@ -58,7 +59,8 @@ export function buildRoleList(setupRoles, savedKeys = []) {
     .map(m => Number(m[1]))
     .filter(n => n >= 3 && n <= MAX_TRUSTEES);
   const trustees = [...new Set([1, 2, ...saved])].sort((a, b) => a - b).map(trusteeRole);
-  return [...base, ...trustees.filter(r => !taken.has(r.key)), UNASSIGNED_ROLE];
+  const custom = (customRoles || []).filter(r => r && /^custom_[a-z0-9_]{1,33}$/.test(r.key) && String(r.label || '').trim()).map(r => ({ key: r.key, label: String(r.label).trim() }));
+  return [...base, ...trustees.filter(r => !taken.has(r.key)), ...custom, UNASSIGNED_ROLE];
 }
 
 // The next trustee role to add, or null when there are already ten.
@@ -102,17 +104,58 @@ export function moveDuty(map, from, to, text) {
 }
 
 // Giving a trustee a role means adding the role to their title. A title can hold more than one role, e.g. "Secretary / Treasurer".
-export function titleWithRole(title, roleKey, roleLabel) {
-  const t = String(title || '').trim();
-  const test = titleMatchFor(roleKey);
-  if (!test || test.test(t)) return t || roleLabel;
-  return t ? `${t} / ${roleLabel}` : roleLabel;
+const OFFICE_OR_SLOT = /^(chair\w*|secretar\w*|treasur\w*|trustee\s*\d+)$/i;
+const isBackup = part => /\bback-?up\b/i.test(part);
+
+// The parts of a title: "Secretary / Trustee 1 (backup)" -> ["Secretary", "Trustee 1 (backup)"].
+// "A and B" is split only when both sides are plain roles, so "Health and safety" stays whole.
+export function titleParts(title) {
+  const out = [];
+  String(title || '').split(/\s*[/,&]\s*/).map(x => x.trim()).filter(Boolean).forEach(part => {
+    const pieces = part.split(/\s+and\s+/i).map(x => x.trim()).filter(Boolean);
+    if (pieces.length > 1 && pieces.every(x => OFFICE_OR_SLOT.test(x))) out.push(...pieces); else out.push(part);
+  });
+  return out;
 }
 
-// Taking a role off a trustee removes just that part of their title. Returns '' when nothing is left.
-export function titleWithoutRole(title, roleKey) {
-  const test = titleMatchFor(roleKey);
-  const parts = String(title || '').split(/\s*[/,&]\s*|\s+and\s+/i).map(x => x.trim()).filter(Boolean);
+// 'main' when the title holds the role, 'backup' when it holds it as backup, else null.
+export function holdMode(title, roleKey, roleLabel) {
+  const test = titleMatchFor(roleKey, roleLabel);
+  if (!test) return null;
+  let mode = null;
+  for (const part of titleParts(title)) {
+    if (test.test(part)) { if (!isBackup(part)) return 'main'; mode = 'backup'; }
+  }
+  return mode;
+}
+
+// Take the role off a title. mode 'main' or 'backup' takes off only that one; no mode takes off both.
+export function titleWithoutRole(title, roleKey, roleLabel, mode) {
+  const test = titleMatchFor(roleKey, roleLabel);
+  const parts = titleParts(title);
   if (!test) return parts.join(' / ');
-  return parts.filter(x => !test.test(x)).join(' / ');
+  return parts.filter(x => !(test.test(x) && (!mode || (mode === 'backup') === isBackup(x)))).join(' / ');
+}
+
+// Put the role on a title, as the main holder or as backup. The rest of the title stays.
+export function titleWithRole(title, roleKey, roleLabel, mode = 'main') {
+  const t = String(title || '').trim();
+  const test = titleMatchFor(roleKey, roleLabel);
+  if (!test) return t;
+  if (holdMode(t, roleKey, roleLabel) === mode) return t;
+  const rest = titleWithoutRole(t, roleKey, roleLabel);
+  const add = mode === 'backup' ? `${roleLabel} (backup)` : roleLabel;
+  return rest ? `${rest} / ${add}` : add;
+}
+
+// A new role of the user's own. Returns { key, label } or null when the name is empty, too long, or already a role.
+export function newCustomRole(name, roles) {
+  const label = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!label || label.length > 60) return null;
+  if ((roles || []).some(r => r.label.toLowerCase() === label.toLowerCase())) return null;
+  const slug = label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 33) || 'role';
+  const taken = new Set((roles || []).map(r => r.key));
+  let key = `custom_${slug}`;
+  for (let n = 2; taken.has(key); n += 1) key = `custom_${slug.slice(0, 30)}_${n}`;
+  return { key, label };
 }

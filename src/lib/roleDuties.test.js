@@ -1,4 +1,4 @@
-import { titleMatchFor, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
+import { holdMode, titleParts, newCustomRole, buildRoleList as buildList, titleMatchFor, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
 
 test('the role list uses the Role Setup roles, then Trustee 1 and 2, then the not-given list', () => {
   const roles = buildRoleList([{ role_key: 'secretary', label: 'Secretary' }, { role_key: 'chairperson', label: 'Chairperson' }]);
@@ -92,4 +92,26 @@ test('Trustee 1, 2 and 3 are matched by their own number, not by Trustee 10', ()
   expect(titleMatchFor('unassigned')).toBeNull();
   expect(titleWithRole('Secretary', 'trustee_1', 'Trustee 1')).toBe('Secretary / Trustee 1');
   expect(titleWithoutRole('Secretary / Trustee 1', 'trustee_1')).toBe('Secretary');
+});
+
+test('your own roles get a key and a title match, and repeated names are refused', () => {
+  const roles = buildList([], [], [{ key: 'custom_health_and_safety', label: 'Health and safety' }]);
+  expect(roles.map(r => r.key)).toEqual(['chairperson', 'secretary', 'treasurer', 'trustee_1', 'trustee_2', 'custom_health_and_safety', 'unassigned']);
+  expect(newCustomRole('Health and safety', roles)).toBeNull();
+  expect(newCustomRole('  ', roles)).toBeNull();
+  expect(newCustomRole('Kaumātua liaison (urupā)', roles)).toEqual({ key: 'custom_kaumatua_liaison_urupa', label: 'Kaumātua liaison (urupā)' });
+  expect(titleMatchFor('custom_health_and_safety', 'Health and safety').test('Trustee / health and safety')).toBe(true);
+  expect(titleMatchFor('custom_x', '')).toBeNull();
+  expect(titleWithRole('Trustee', 'custom_health_and_safety', 'Health and safety')).toBe('Trustee / Health and safety');
+  expect(titleWithoutRole('Trustee / Health and safety', 'custom_health_and_safety', 'Health and safety')).toBe('Trustee');
+});
+
+test('main and backup are told apart on a title, and "Health and safety" is not split at "and"', () => {
+  expect(holdMode('Chairperson', 'chairperson', 'Chairperson')).toBe('main');
+  expect(holdMode('Chairperson (backup)', 'chairperson', 'Chairperson')).toBe('backup');
+  expect(holdMode('Trustee', 'chairperson', 'Chairperson')).toBeNull();
+  expect(titleWithRole('Trustee', 'secretary', 'Secretary', 'backup')).toBe('Trustee / Secretary (backup)');
+  expect(titleWithoutRole('Secretary / Secretary (backup)', 'secretary', 'Secretary', 'main')).toBe('Secretary (backup)');
+  expect(titleWithoutRole('Health and safety / Treasurer', 'treasurer', 'Treasurer')).toBe('Health and safety');
+  expect(titleParts('Secretary and Treasurer')).toEqual(['Secretary', 'Treasurer']);
 });
