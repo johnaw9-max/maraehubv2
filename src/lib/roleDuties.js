@@ -8,6 +8,13 @@ export const UNASSIGNED = 'unassigned';
 // A trustee's title tells which role they hold. Read it, never copy it.
 export const TITLE_MATCH = { chairperson: /chair/i, secretary: /secretar/i, treasurer: /treasur/i };
 
+// The title that means a trustee holds this role: the office words above, or "Trustee 1", "Trustee 2" and so on.
+export function titleMatchFor(roleKey) {
+  if (TITLE_MATCH[roleKey]) return TITLE_MATCH[roleKey];
+  const m = /^trustee_(\d+)$/.exec(roleKey || '');
+  return m ? new RegExp(`\\btrustee\\s*${m[1]}\\b`, 'i') : null;
+}
+
 // Roles shown when Role Setup holds none of its own.
 export const DEFAULT_ROLES = [
   { key: 'chairperson', label: 'Chairperson' },
@@ -97,14 +104,14 @@ export function moveDuty(map, from, to, text) {
 // Giving a trustee a role means adding the role to their title. A title can hold more than one role, e.g. "Secretary / Treasurer".
 export function titleWithRole(title, roleKey, roleLabel) {
   const t = String(title || '').trim();
-  const test = TITLE_MATCH[roleKey];
+  const test = titleMatchFor(roleKey);
   if (!test || test.test(t)) return t || roleLabel;
   return t ? `${t} / ${roleLabel}` : roleLabel;
 }
 
 // Taking a role off a trustee removes just that part of their title. Returns '' when nothing is left.
 export function titleWithoutRole(title, roleKey) {
-  const test = TITLE_MATCH[roleKey];
+  const test = titleMatchFor(roleKey);
   const parts = String(title || '').split(/\s*[/,&]\s*|\s+and\s+/i).map(x => x.trim()).filter(Boolean);
   if (!test) return parts.join(' / ');
   return parts.filter(x => !test.test(x)).join(' / ');

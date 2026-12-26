@@ -1,4 +1,4 @@
-import { titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
+import { titleMatchFor, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty, STARTER_DUTIES, UNASSIGNED } from './roleDuties';
 
 test('the role list uses the Role Setup roles, then Trustee 1 and 2, then the not-given list', () => {
   const roles = buildRoleList([{ role_key: 'secretary', label: 'Secretary' }, { role_key: 'chairperson', label: 'Chairperson' }]);
@@ -83,4 +83,13 @@ test('a role is added to a title and taken off it without losing the other roles
   expect(titleWithoutRole('Treasurer / Secretary', 'secretary')).toBe('Treasurer');
   expect(titleWithoutRole('Secretary and Treasurer', 'treasurer')).toBe('Secretary');
   expect(titleWithoutRole('Kaumatua', 'secretary')).toBe('Kaumatua');
+});
+
+test('Trustee 1, 2 and 3 are matched by their own number, not by Trustee 10', () => {
+  expect(titleMatchFor('trustee_1').test('Trustee 1')).toBe(true);
+  expect(titleMatchFor('trustee_1').test('Trustee 10')).toBe(false);
+  expect(titleMatchFor('trustee_2').test('Secretary / Trustee 2')).toBe(true);
+  expect(titleMatchFor('unassigned')).toBeNull();
+  expect(titleWithRole('Secretary', 'trustee_1', 'Trustee 1')).toBe('Secretary / Trustee 1');
+  expect(titleWithoutRole('Secretary / Trustee 1', 'trustee_1')).toBe('Secretary');
 });

@@ -4,7 +4,7 @@ import FormError from './FormError';
 import { HandoverPackPanel } from './HandoverPackPanel';
 import RoleSetupModal from './RoleSetup';
 import { ROLE_QUESTIONS } from '../lib/handoverPack';
-import { UNASSIGNED, TITLE_MATCH, titleWithRole, titleWithoutRole, buildRoleList, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
+import { UNASSIGNED, titleMatchFor, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
 function day(iso) {
   if (!iso) return '';
@@ -233,6 +233,18 @@ export default function RoleNotes({ isAdmin = false }) {
     await load();
   }
 
+  async function addTrustee() {
+    const next = nextTrusteeRole(roles);
+    if (!next) return;
+    setError('');
+    const { error: e } = await supabase.from('role_notes').upsert(
+      { role_key: next.key, role_name: next.label, duties: [], updated_by: userName || null, updated_at: new Date().toISOString() },
+      { onConflict: 'role_key' },
+    );
+    if (e) { setError('Could not add that. Please try again.'); return; }
+    await load();
+  }
+
   function startEdit(key) {
     const row = rows[key] || {};
     const f = {};
@@ -258,14 +270,14 @@ export default function RoleNotes({ isAdmin = false }) {
 
   // Who holds the role is already on each trustee's title (Settings → Marae Profile). Read it, never copy it.
   function holderOf(key) {
-    const test = TITLE_MATCH[key];
+    const test = titleMatchFor(key);
     if (!test) return undefined;
     const found = trustees.find(t => test.test(t.title || ''));
     return found ? found.full_name.trim() : null;
   }
 
   function holderIdOf(key) {
-    const test = TITLE_MATCH[key];
+    const test = titleMatchFor(key);
     if (!test) return '';
     const found = trustees.find(t => test.test(t.title || ''));
     return found ? found.id : '';
@@ -275,7 +287,7 @@ export default function RoleNotes({ isAdmin = false }) {
   async function onAssign(key, newId) {
     setError(''); setUndo(null); setNotice('');
     const roleLabel = label(key);
-    const oldHolders = trustees.filter(t => TITLE_MATCH[key].test(t.title || '') && t.id !== newId);
+    const oldHolders = trustees.filter(t => titleMatchFor(key).test(t.title || '') && t.id !== newId);
     const writes = [];
     if (newId) {
       const person = trustees.find(t => t.id === newId);
@@ -291,9 +303,8 @@ export default function RoleNotes({ isAdmin = false }) {
     await load();
   }
 
-  // Empty Trustee slots are not shown, and are not offered as a place to move a duty.
-  const shownRoles = roles.filter(r => !/^trustee_\d+$/.test(r.key) || (duties[r.key] || []).length > 0 || rows[r.key]);
-  const officeTitle = t => Object.values(TITLE_MATCH).some(re => re.test(t.title || ''));
+  const shownRoles = roles;
+  const officeTitle = t => roles.some(r => { const re = titleMatchFor(r.key); return re && re.test(t.title || ''); });
   const otherTrustees = trustees.filter(t => !officeTitle(t));
   const packRole = packKey === 'other' ? { key: 'other', label: 'Trustee' } : packKey ? roles.find(r => r.key === packKey) : null;
 
@@ -371,7 +382,7 @@ export default function RoleNotes({ isAdmin = false }) {
       {otherTrustees.length > 0 && (
         <div data-testid="other-trustees" style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px', marginBottom: 10 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Other trustees</div>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>Trustees without an office. Their jobs are in their handover pack.</div>
+          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>Trustees not placed yet. Pick them on a role above, or use their pack here.</div>
           {otherTrustees.map(t => {
             const name = t.full_name.trim();
             const extra = (t.title || '').trim();
@@ -395,6 +406,10 @@ export default function RoleNotes({ isAdmin = false }) {
         />
       )}
 
+
+      {nextTrusteeRole(roles) && (
+        <button className="btn-secondary" type="button" onClick={addTrustee}>+ Add another trustee</button>
+      )}
     </div>
   );
 }
