@@ -40,7 +40,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
           <div style={{ fontSize: 13, color: 'var(--text3)' }}>
             {isPool
               ? 'Not used right now. Move one to a role when someone takes it on.'
-              : row?.updated_at ? `Updated ${day(row.updated_at)}${row.updated_by ? ` by ${row.updated_by}` : ''}` : 'Suggested duties. Change them to suit.'}
+              : row?.updated_at ? `Updated ${day(row.updated_at)}${row.updated_by ? ` by ${row.updated_by}` : ''}` : 'Ready to use. Change a duty only if it is wrong for your marae.'}
           </div>
         </div>
         {isPool && (
@@ -78,7 +78,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
       )}
       {!isPool && !panel && (
         <button type="button" data-testid={`note-line-${role.key}`} onClick={() => onEdit(role.key)} style={{ display: 'block', width: '100%', textAlign: 'left', background: '#f7f8fa', border: '1px dashed #cbd5e1', borderRadius: 8, padding: '8px 12px', fontSize: 14, cursor: 'pointer', marginBottom: 8, color: 'var(--text2)' }}>
-          {noteSnippet ? `Note: ${noteSnippet} — Edit` : 'No note yet. Add one for the next person.'}
+          {noteSnippet ? `Note: ${noteSnippet} — Edit` : 'Nothing needed. Add a note only if the next person will not find it in MaraeHub.'}
         </button>
       )}
       {panel}
@@ -333,7 +333,7 @@ export default function RoleNotes({ isAdmin = false }) {
   return (
     <div data-testid="role-notes">
       <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
-        What each role looks after, so the next person is not starting from nothing. Move a duty to another role, or add your own. No passwords or private details.
+        What each role looks after. It is ready to use as it is. Change only what is wrong. No passwords or private details.
       </p>
       <FormError message={loadError || error} />
       {notice && !undo && (
