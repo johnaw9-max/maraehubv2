@@ -2,7 +2,7 @@ import { holdMode, titleParts, newCustomRole, buildRoleList as buildList, titleM
 
 test('the role list uses the Role Setup roles, then Trustee 1 and 2, then the not-given list', () => {
   const roles = buildRoleList([{ role_key: 'secretary', label: 'Secretary' }, { role_key: 'chairperson', label: 'Chairperson' }]);
-  expect(roles.map(r => r.label)).toEqual(['Chairperson', 'Secretary', 'Trustee 1', 'Trustee 2', 'Kept for later']);
+  expect(roles.map(r => r.label)).toEqual(['Chairperson', 'Secretary', 'Trustee 1', 'Trustee 2', 'Other trustee duties']);
 });
 
 test('with no Role Setup roles the three standard roles are shown', () => {
@@ -65,7 +65,7 @@ test('removing takes the duty off only that role', () => {
 
 test('trustees added earlier are kept, in number order, and the next one is offered', () => {
   const roles = buildRoleList([], ['trustee_4', 'trustee_3', 'secretary', 'trustee_99']);
-  expect(roles.map(r => r.label)).toEqual(['Chairperson', 'Secretary', 'Treasurer', 'Trustee 1', 'Trustee 2', 'Trustee 3', 'Trustee 4', 'Kept for later']);
+  expect(roles.map(r => r.label)).toEqual(['Chairperson', 'Secretary', 'Treasurer', 'Trustee 1', 'Trustee 2', 'Trustee 3', 'Trustee 4', 'Other trustee duties']);
   expect(nextTrusteeRole(roles)).toEqual({ key: 'trustee_5', label: 'Trustee 5' });
   expect(nextTrusteeRole(buildRoleList([]))).toEqual({ key: 'trustee_3', label: 'Trustee 3' });
 });

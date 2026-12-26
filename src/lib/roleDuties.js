@@ -35,7 +35,7 @@ const trusteeRole = n => ({ key: `trustee_${n}`, label: `Trustee ${n}` });
 // Trustee 1 and 2 are always there. More are added one at a time and kept once added.
 export const EXTRA_ROLES = [trusteeRole(1), trusteeRole(2)];
 
-export const UNASSIGNED_ROLE = { key: UNASSIGNED, label: 'Kept for later' };
+export const UNASSIGNED_ROLE = { key: UNASSIGNED, label: 'Other trustee duties' };
 
 export const STARTER_DUTIES = {
   chairperson: ['Run the hui', 'Sign off the minutes', 'Speak for the marae'],
@@ -50,7 +50,7 @@ export const MAX_DUTIES = 40;
 export const MAX_DUTY_LENGTH = 120;
 
 // setupRoles: rows from role_configs ({ role_key, label }). savedKeys: role keys already saved in role_notes.
-// The order is always the same: the Role Setup roles, the trustees, then "Kept for later".
+// The order is always the same: the Role Setup roles, the trustees, then "Other trustee duties".
 export function buildRoleList(setupRoles, savedKeys = [], customRoles = []) {
   const fromSetup = (setupRoles || [])
     .filter(r => r && r.role_key && r.label)

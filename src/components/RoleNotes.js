@@ -139,7 +139,7 @@ function RoleCard({ role, roles, duties, pool, msg, pending, onResolve, row, pan
 
       {suggestions.length > 0 && (
         <div data-testid={`suggest-${role.key}`} style={{ marginTop: 8 }}>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 4 }}>Pick one from Kept for later:</div>
+          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 4 }}>Pick one from Other trustee duties:</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {suggestions.map(d => (
               <button key={d} type="button" className="btn-secondary" aria-label={`Give ${d} to ${role.label}`} onClick={() => onMove(UNASSIGNED, role.key, d)}>{d}</button>
@@ -437,7 +437,7 @@ export default function RoleNotes({ isAdmin = false }) {
   return (
     <div data-testid="role-notes">
       <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
-        What each role looks after. It is ready to use as it is. New jobs go in Kept for later, at the bottom. No passwords or private details.
+        What each role looks after. It is ready to use as it is. New jobs go in Other trustee duties, at the bottom. No passwords or private details.
       </p>
       <FormError message={loadError || error} />
       {notice && !undo && (

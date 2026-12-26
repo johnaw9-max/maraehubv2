@@ -73,7 +73,7 @@ test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, th
   expect(card('secretary').textContent).not.toContain('Minutes and agendas');
   await openDuties('secretary');
   expect(card('secretary').textContent).toContain('Minutes and agendas');
-  expect(card('unassigned').textContent).toContain('Kept for later');
+  expect(card('unassigned').textContent).toContain('Other trustee duties');
   expect(card('unassigned').textContent).not.toContain('Repairs and maintenance');
   await openPool();
   expect(card('unassigned').textContent).toContain('Repairs and maintenance');
@@ -115,7 +115,7 @@ test('adding a duty saves it on that role only', async () => {
   expect(mockUpserts[0].duties[5]).toBe('Look after the urupā');
 });
 
-test('a role with no duties offers the Kept for later duties to pick, and Add with nothing typed says what to do', async () => {
+test('a role with no duties offers the Other trustee duties duties to pick, and Add with nothing typed says what to do', async () => {
   await render();
   await openDuties('trustee_1');
   const box = container.querySelector('[data-testid="suggest-trustee_1"]');
@@ -199,7 +199,7 @@ test('a trustee not placed on a role still has a handover pack in Other trustees
 
 
 
-test('there is no Add a role button, and Kept for later says new things go there', async () => {
+test('there is no Add a role button, and Other trustee duties says new things go there', async () => {
   await render();
   expect([...container.querySelectorAll('button')].some(b => /Add a role/.test(b.textContent))).toBe(false);
   expect(card('unassigned').textContent).toContain('Add anything new here first.');
