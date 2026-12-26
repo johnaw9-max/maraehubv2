@@ -4,7 +4,7 @@ import FormError from './FormError';
 import { HandoverPackPanel } from './HandoverPackPanel';
 import RoleSetupModal from './RoleSetup';
 import { ROLE_QUESTIONS } from '../lib/handoverPack';
-import { UNASSIGNED, TITLE_MATCH, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
+import { UNASSIGNED, titleMatchFor, holdMode, titleWithRole, titleWithoutRole, buildRoleList, newCustomRole, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
 function day(iso) {
   if (!iso) return '';
@@ -15,7 +15,7 @@ function day(iso) {
 
 // A handover pack for one role: what it looks after, the role note, then the open items that carry a name.
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
-function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees, canAssign, onAssign, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, row, panel, holder, holderId, backup, backupId, trustees, canAssign, onAssign, onBackup, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -40,7 +40,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
           <div style={{ fontSize: 13, color: 'var(--text3)' }}>
             {isPool
               ? 'Not used right now. Move one to a role when someone takes it on.'
-              : row?.updated_at ? `Updated ${day(row.updated_at)}${row.updated_by ? ` by ${row.updated_by}` : ''}` : 'Suggested duties. Change them to suit.'}
+              : row?.updated_at ? `Updated ${day(row.updated_at)}${row.updated_by ? ` by ${row.updated_by}` : ''}` : 'Ready to use. Change a duty only if it is wrong for your marae.'}
           </div>
         </div>
         {isPool && (
@@ -74,11 +74,20 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
           ) : (
             <span data-testid={`held-by-${role.key}`}>{holder ? holder : 'Nobody has this title yet'}</span>
           )}
+          {canAssign ? (
+            <>
+              <label htmlFor={`backup-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)', marginLeft: 8 }}>Backup</label>
+              <select id={`backup-${role.key}`} data-testid={`backup-${role.key}`} className="form-input" style={{ width: 'auto', minWidth: 160 }} value={backupId || ''} onChange={e => onBackup(role.key, e.target.value)}>
+                <option value="">No backup</option>
+                {trustees.map(t => <option key={t.id} value={t.id}>{t.full_name.trim()}</option>)}
+              </select>
+            </>
+          ) : (backup ? <span data-testid={`backup-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)' }}>Backup: {backup}</span> : null)}
         </div>
       )}
       {!isPool && !panel && (
         <button type="button" data-testid={`note-line-${role.key}`} onClick={() => onEdit(role.key)} style={{ display: 'block', width: '100%', textAlign: 'left', background: '#f7f8fa', border: '1px dashed #cbd5e1', borderRadius: 8, padding: '8px 12px', fontSize: 14, cursor: 'pointer', marginBottom: 8, color: 'var(--text2)' }}>
-          {noteSnippet ? `Note: ${noteSnippet} — Edit` : 'No note yet. Add one for the next person.'}
+          {noteSnippet ? `Note: ${noteSnippet} — Edit` : 'Nothing needed. Add a note only if the next person will not find it in MaraeHub.'}
         </button>
       )}
       {panel}
@@ -141,6 +150,8 @@ export default function RoleNotes({ isAdmin = false }) {
   const [packKey, setPackKey] = useState(null);
   const [packPerson, setPackPerson] = useState(null);
   const [leaving, setLeaving] = useState(null);
+  const [addingRole, setAddingRole] = useState(false);
+  const [newRoleName, setNewRoleName] = useState('');
   const [userName, setUserName] = useState('');
   const [trustees, setTrustees] = useState([]);
   const [activeRoles, setActiveRoles] = useState([]);
@@ -155,7 +166,8 @@ export default function RoleNotes({ isAdmin = false }) {
     ]);
     setTrustees((people?.data || []).filter(x => (x.full_name || '').trim()));
     setActiveRoles((setup.data || []).filter(r => r.is_active).map(r => r.role_key));
-    const list = buildRoleList(setup.data || [], (notes.data || []).map(r => r.role_key));
+    const customRows = (notes.data || []).filter(r => /^custom_/.test(r.role_key)).map(r => ({ key: r.role_key, label: r.role_name }));
+    const list = buildRoleList(setup.data || [], (notes.data || []).map(r => r.role_key), customRows);
     setRoles(list);
     if (notes.error) {
       setLoadError('Could not load the roles.');
@@ -181,6 +193,7 @@ export default function RoleNotes({ isAdmin = false }) {
   }, []);
 
   const label = key => (roles.find(r => r.key === key) || { label: key }).label;
+  const matchFor = key => titleMatchFor(key, label(key));
 
   // Save the duties of each role, in the order given. Returns true when every save worked.
   async function persist(keys, map) {
@@ -245,6 +258,21 @@ export default function RoleNotes({ isAdmin = false }) {
     await load();
   }
 
+  async function addRole(e) {
+    e.preventDefault();
+    const next = newCustomRole(newRoleName, roles);
+    if (!next) { setError('Give the role a name that is not already used.'); return; }
+    setError('');
+    const { error: err } = await supabase.from('role_notes').upsert(
+      { role_key: next.key, role_name: next.label, duties: [], updated_by: userName || null, updated_at: new Date().toISOString() },
+      { onConflict: 'role_key' },
+    );
+    if (err) { setError('Could not add that. Please try again.'); return; }
+    setNewRoleName(''); setAddingRole(false);
+    setNotice(`Added ${next.label}.`);
+    await load();
+  }
+
   function startEdit(key) {
     const row = rows[key] || {};
     const f = {};
@@ -269,41 +297,74 @@ export default function RoleNotes({ isAdmin = false }) {
   if (loading) return <p style={{ fontSize: 14, color: 'var(--text3)' }}>Loading…</p>;
 
   // Who holds the role is already on each trustee's title (Settings → Marae Profile). Read it, never copy it.
+  // Who holds a role is on each trustee's title. The main holder and the backup are both read from it, never copied.
+  const holderWith = (key, mode) => trustees.find(t => holdMode(t.title, key, label(key)) === mode);
   function holderOf(key) {
-    const test = TITLE_MATCH[key];
-    if (!test) return undefined;
-    const found = trustees.find(t => test.test(t.title || ''));
+    if (!matchFor(key)) return undefined;
+    const found = holderWith(key, 'main');
     return found ? found.full_name.trim() : null;
   }
+  const holderIdOf = key => (holderWith(key, 'main') || {}).id || '';
+  const backupOf = key => { const f = holderWith(key, 'backup'); return f ? f.full_name.trim() : ''; };
+  const backupIdOf = key => (holderWith(key, 'backup') || {}).id || '';
 
-  function holderIdOf(key) {
-    const test = TITLE_MATCH[key];
-    if (!test) return '';
-    const found = trustees.find(t => test.test(t.title || ''));
-    return found ? found.id : '';
-  }
-
-  // Pick who holds a role. The trustee's title is the one record, so this updates the title: add the role to the new holder, then take it off the old one.
-  async function onAssign(key, newId) {
-    setError(''); setUndo(null); setNotice('');
-    const roleLabel = label(key);
-    const oldHolders = trustees.filter(t => TITLE_MATCH[key].test(t.title || '') && t.id !== newId);
-    const writes = [];
-    if (newId) {
-      const person = trustees.find(t => t.id === newId);
-      writes.push([newId, titleWithRole(person?.title, key, roleLabel)]);
-    }
-    oldHolders.forEach(t => writes.push([t.id, titleWithoutRole(t.title, key)]));
+  async function writeTitles(writes) {
     for (const [id, title] of writes) {
       const { error: e } = await supabase.from('profiles').update({ title: title || null }).eq('id', id);
-      if (e) { setError('Could not save. Only an admin trustee can change a title.'); await load(); return; }
+      if (e) { setError('Could not save. Only an admin trustee can change a title.'); await load(); return false; }
     }
+    return true;
+  }
+
+  // Pick who holds a role. Anyone can pick any role. If someone already holds it, the new person becomes the backup and the app says so.
+  // To change the main holder, take them off first (Nobody picked), then pick the new one.
+  async function onAssign(key, newId) {
+    setError(''); setUndo(null); setNotice(''); setLeaving(null);
+    const roleLabel = label(key);
+    const main = holderWith(key, 'main');
+    if (!newId) {
+      if (!main) return;
+      if (!(await writeTitles([[main.id, titleWithoutRole(main.title, key, roleLabel, 'main')]]))) return;
+      setNotice('Saved.');
+      setLeaving({ key, name: main.full_name.trim() });
+      await load();
+      return;
+    }
+    const person = trustees.find(t => t.id === newId);
+    if (!person) return;
+    if (main && main.id === newId) { setNotice(`${person.full_name.trim()} already holds ${roleLabel}.`); return; }
+    if (main) {
+      const writes = [[newId, titleWithRole(person.title, key, roleLabel, 'backup')]];
+      trustees.filter(t => t.id !== newId && holdMode(t.title, key, roleLabel) === 'backup').forEach(t => writes.push([t.id, titleWithoutRole(t.title, key, roleLabel, 'backup')]));
+      if (!(await writeTitles(writes))) return;
+      setNotice(`${main.full_name.trim()} already holds ${roleLabel}, so ${person.full_name.trim()} is the backup. To change who holds it, pick Nobody first.`);
+      await load();
+      return;
+    }
+    if (!(await writeTitles([[newId, titleWithRole(titleWithoutRole(person.title, key, roleLabel, 'backup'), key, roleLabel, 'main')]]))) return;
     setNotice('Saved.');
-    setLeaving(oldHolders.length ? { key, name: oldHolders[0].full_name.trim() } : null);
     await load();
   }
 
-  const packRole = packKey ? roles.find(r => r.key === packKey) : null;
+  async function onBackup(key, newId) {
+    setError(''); setUndo(null); setNotice(''); setLeaving(null);
+    const roleLabel = label(key);
+    const writes = trustees.filter(t => t.id !== newId && holdMode(t.title, key, roleLabel) === 'backup').map(t => [t.id, titleWithoutRole(t.title, key, roleLabel, 'backup')]);
+    if (newId) {
+      const person = trustees.find(t => t.id === newId);
+      if (!person) return;
+      if (holdMode(person.title, key, roleLabel) === 'main') { setNotice(`${person.full_name.trim()} already holds ${roleLabel}.`); return; }
+      writes.push([newId, titleWithRole(person.title, key, roleLabel, 'backup')]);
+    }
+    if (!(await writeTitles(writes))) return;
+    setNotice('Saved.');
+    await load();
+  }
+
+  const shownRoles = roles;
+  const officeTitle = t => roles.some(r => { const re = titleMatchFor(r.key, r.label); return re && re.test(t.title || ''); });
+  const otherTrustees = trustees.filter(t => !officeTitle(t));
+  const packRole = packKey === 'other' ? { key: 'other', label: 'Trustee' } : packKey ? roles.find(r => r.key === packKey) : null;
 
   const packPanel = packRole ? (
     <HandoverPackPanel
@@ -333,7 +394,7 @@ export default function RoleNotes({ isAdmin = false }) {
   return (
     <div data-testid="role-notes">
       <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
-        What each role looks after, so the next person is not starting from nothing. Move a duty to another role, or add your own. No passwords or private details.
+        What each role looks after. It is ready to use as it is. Change only what is wrong. No passwords or private details.
       </p>
       <FormError message={loadError || error} />
       {notice && !undo && (
@@ -353,16 +414,19 @@ export default function RoleNotes({ isAdmin = false }) {
         </div>
       )}
 
-      {roles.map(r => (
+      {shownRoles.map(r => (
         <RoleCard
           key={r.key}
           role={r}
-          roles={roles}
+          roles={shownRoles}
           duties={duties[r.key] || []}
           row={rows[r.key]}
           panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
           holder={holderOf(r.key)}
           holderId={holderIdOf(r.key)}
+          backup={backupOf(r.key)}
+          backupId={backupIdOf(r.key)}
+          onBackup={onBackup}
           trustees={trustees}
           canAssign={isAdmin}
           onAssign={onAssign}
@@ -376,6 +440,28 @@ export default function RoleNotes({ isAdmin = false }) {
         />
       ))}
 
+      {otherTrustees.length > 0 && (
+        <div data-testid="other-trustees" style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px', marginBottom: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Other trustees</div>
+          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>Not on a role yet. Pick one, or open their pack.</div>
+          {otherTrustees.map(t => {
+            const name = t.full_name.trim();
+            const extra = (t.title || '').trim();
+            return (
+              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #f1f1f1', flexWrap: 'wrap' }}>
+                <span style={{ flex: '1 1 160px', fontSize: 14 }}>{name}{extra && !/^trustee$/i.test(extra) ? ` — ${extra}` : ''}</span>
+                <select className="form-input" aria-label={`Pick a role for ${name}`} value="" disabled={!isAdmin} style={{ width: 'auto', minWidth: 150 }} onChange={e => { if (e.target.value) onAssign(e.target.value, t.id); }}>
+                  <option value="">Pick a role…</option>
+                  {roles.filter(r => r.key !== UNASSIGNED).map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+                </select>
+                <button className="btn-secondary" type="button" aria-label={`Handover pack for ${name}`} onClick={() => { setPackPerson(name); setPackKey('other'); }}>Handover pack</button>
+              </div>
+            );
+          })}
+          {packKey === 'other' && packPanel}
+        </div>
+      )}
+
       {setupKey && (
         <RoleSetupModal
           trustee={{ full_name: holderOf(setupKey) || '', email: '' }}
@@ -385,9 +471,20 @@ export default function RoleNotes({ isAdmin = false }) {
         />
       )}
 
-      {nextTrusteeRole(roles) && (
-        <button className="btn-secondary" type="button" onClick={addTrustee}>+ Add another trustee</button>
-      )}
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {nextTrusteeRole(roles) && (
+          <button className="btn-secondary" type="button" onClick={addTrustee}>+ Add another trustee</button>
+        )}
+        {!addingRole && <button className="btn-secondary" type="button" onClick={() => setAddingRole(true)}>+ Add a role</button>}
+        {addingRole && (
+          <form onSubmit={addRole} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input className="form-input" aria-label="Name of the new role" placeholder="Name of the role, for example Health and safety" maxLength={60} value={newRoleName} onChange={e => setNewRoleName(e.target.value)} style={{ flex: '1 1 240px' }} />
+            <button className="btn-primary" type="submit" disabled={!newRoleName.trim()}>Add</button>
+            <button className="btn-secondary" type="button" onClick={() => { setAddingRole(false); setNewRoleName(''); }}>Cancel</button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
