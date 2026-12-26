@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 
 const mockUpserts = [];
+const mockDeletes = [];
 let mockSaved = [];
 let mockProfiles = [];
 const mockTitleWrites = [];
@@ -19,6 +20,7 @@ jest.mock('../lib/supabase', () => ({
       if (table === 'role_notes') {
         return {
           select: () => read(mockSaved),
+          delete: () => ({ eq: async (col, v) => { mockDeletes.push(v); mockSaved = mockSaved.filter(r => r.role_key !== v); return { error: null }; } }),
           upsert: async (row) => {
             mockUpserts.push(row);
             if (mockUpsertError) return { error: mockUpsertError };
@@ -49,7 +51,7 @@ let container; let root;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
-  mockUpserts.length = 0; mockSaved = []; mockUpsertError = null; mockProfiles = freshProfiles(); mockTitleWrites.length = 0; mockProfileError = null;
+  mockUpserts.length = 0; mockDeletes.length = 0; mockSaved = []; mockUpsertError = null; mockProfiles = freshProfiles(); mockTitleWrites.length = 0; mockProfileError = null;
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
@@ -73,7 +75,7 @@ test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, th
   expect(card('secretary').textContent).not.toContain('Minutes and agendas');
   await openDuties('secretary');
   expect(card('secretary').textContent).toContain('Minutes and agendas');
-  expect(card('unassigned').textContent).toContain('Kept for later');
+  expect(card('unassigned').textContent).toContain('Other trustee duties');
   expect(card('unassigned').textContent).not.toContain('Repairs and maintenance');
   await openPool();
   expect(card('unassigned').textContent).toContain('Repairs and maintenance');
@@ -115,16 +117,16 @@ test('adding a duty saves it on that role only', async () => {
   expect(mockUpserts[0].duties[5]).toBe('Look after the urupā');
 });
 
-test('a role with no duties offers the Kept for later duties to pick, and Add with nothing typed says what to do', async () => {
+test('a role with no duties offers the Other trustee duties duties to pick, and Add with nothing typed says what to do', async () => {
   await render();
   await openDuties('trustee_1');
   const box = container.querySelector('[data-testid="suggest-trustee_1"]');
-  expect(box.textContent).toContain('Repairs and maintenance');
-  expect(box.textContent).toContain('Kitchen and kai');
+  const dd = box.querySelector('select');
+  expect([...dd.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick from Other trustee duties…', 'Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Kitchen and kai']);
   await act(async () => { card('trustee_1').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   expect(card('trustee_1').textContent).toContain('Type a duty first, or pick one above.');
   expect(mockUpserts).toHaveLength(0);
-  await act(async () => { box.querySelector('button[aria-label="Give Kitchen and kai to Trustee 1"]').click(); });
+  await act(async () => { change(dd, 'Kitchen and kai'); });
   await flush();
   expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1', 'unassigned']);
   expect(mockUpserts[0].duties).toEqual(['Kitchen and kai']);
@@ -197,34 +199,54 @@ test('a trustee not placed on a role still has a handover pack in Other trustees
   expect(container.querySelector('[data-testid="other-trustees"] input[list="handover-trustees"]').value).toBe('Aroha Test');
 });
 
-test('adding your own role saves it, shows its card, and the role is offered in the Other trustees pick', async () => {
+
+
+test('there is no Add a role button, and Other trustee duties says new things go there', async () => {
   await render();
-  const open = [...container.querySelectorAll('button')].find(b => b.textContent === '+ Add a role');
-  await act(async () => { open.click(); });
-  const input = container.querySelector('input[aria-label="Name of the new role"]');
-  await act(async () => { change(input, 'Health and safety'); });
-  await act(async () => { container.querySelector('input[aria-label="Name of the new role"]').form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-  await flush();
-  expect(mockUpserts[0]).toMatchObject({ role_key: 'custom_health_and_safety', role_name: 'Health and safety', duties: [] });
-  expect(card('custom_health_and_safety')).not.toBeNull();
-  expect(container.textContent).toContain('Added Health and safety.');
+  expect([...container.querySelectorAll('button')].some(b => /Add a role/.test(b.textContent))).toBe(false);
+  expect(card('unassigned').textContent).toContain('Add anything new here first.');
   const pick = container.querySelector('select[aria-label="Pick a role for Aroha Test"]');
-  expect([...pick.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick a role…', 'Chairperson', 'Secretary', 'Treasurer', 'Trustee 1', 'Trustee 2', 'Health and safety']);
-  await act(async () => { change(pick, 'custom_health_and_safety'); });
-  await flush();
-  expect(mockTitleWrites).toEqual([['p1', 'Health and safety']]);
-  expect(card('custom_health_and_safety').querySelector('#held-by-custom_health_and_safety').value).toBe('p1');
+  expect([...pick.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick a role…', 'Chairperson', 'Secretary', 'Treasurer', 'Trustee 1', 'Trustee 2']);
 });
 
-test('a role name already in use is refused', async () => {
+test('a role of your own saved earlier is not shown as a card', async () => {
+  mockSaved = [{ role_key: 'custom_old_idea', role_name: 'Old idea', duties: [] }];
   await render();
-  const open = [...container.querySelectorAll('button')].find(b => b.textContent === '+ Add a role');
-  await act(async () => { open.click(); });
-  await act(async () => { change(container.querySelector('input[aria-label="Name of the new role"]'), 'secretary'); });
-  await act(async () => { container.querySelector('input[aria-label="Name of the new role"]').form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  expect(card('custom_old_idea')).toBeNull();
+});
+
+test('deleting Trustee 3 asks first, sends its duties to Other trustee duties, takes the title off, and removes it', async () => {
+  mockSaved = [{ role_key: 'trustee_3', role_name: 'Trustee 3', duties: ['Look after the urupā'] }];
+  mockProfiles = [{ id: 'p1', full_name: 'Aroha Test', title: 'Trustee 3' }, { id: 'p2', full_name: 'Hemi Walker', title: 'Chairperson' }];
+  await render();
+  expect(card('trustee_1').querySelector('button[aria-label="Delete Trustee 1"]')).not.toBeNull();
+  expect(card('chairperson').querySelector('button[aria-label^="Delete"]')).toBeNull();
+  await act(async () => { card('trustee_3').querySelector('button[aria-label="Delete Trustee 3"]').click(); });
+  const conf = container.querySelector('[data-testid="confirm-delete-trustee_3"]');
+  expect(conf.textContent).toContain('Delete Trustee 3? Its duties go to Other trustee duties, and Aroha Test loses this title.');
+  expect(mockDeletes).toHaveLength(0);
+  await act(async () => { [...conf.querySelectorAll('button')].find(b => b.textContent === 'Delete Trustee 3').click(); });
   await flush();
-  expect(mockUpserts).toHaveLength(0);
-  expect(container.textContent).toContain('Give the role a name that is not already used.');
+  expect(mockUpserts.map(u => u.role_key)).toEqual(['unassigned']);
+  expect(mockUpserts[0].duties).toContain('Look after the urupā');
+  expect(mockTitleWrites).toEqual([['p1', null]]);
+  expect(mockDeletes).toEqual(['trustee_3']);
+  expect(card('trustee_3')).toBeNull();
+  expect(container.textContent).toContain('Deleted Trustee 3.');
+});
+
+test('Cancel on a delete changes nothing, and a non-admin sees no Delete', async () => {
+  await render();
+  await act(async () => { card('trustee_1').querySelector('button[aria-label="Delete Trustee 1"]').click(); });
+  const conf = container.querySelector('[data-testid="confirm-delete-trustee_1"]');
+  expect(conf.textContent).toContain('It stays as an empty slot.');
+  await act(async () => { [...conf.querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); });
+  expect(mockDeletes).toHaveLength(0);
+  expect(container.querySelector('[data-testid="confirm-delete-trustee_1"]')).toBeNull();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render(false);
+  expect(container.querySelector('button[aria-label^="Delete"]')).toBeNull();
 });
 
 test('a trustee who is not an admin cannot pick a role in Other trustees', async () => {
@@ -300,23 +322,6 @@ test('picking a role for someone in Other trustees asks the same question when i
   expect(mockTitleWrites).toHaveLength(0);
 });
 
-test('a duty can be added to a role of your own', async () => {
-  await render();
-  const open = [...container.querySelectorAll('button')].find(b => b.textContent === '+ Add a role');
-  await act(async () => { open.click(); });
-  await act(async () => { change(container.querySelector('input[aria-label="Name of the new role"]'), 'Manage kitchen equipment'); });
-  await act(async () => { container.querySelector('input[aria-label="Name of the new role"]').form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-  await flush();
-  mockUpserts.length = 0;
-  await openDuties('custom_manage_kitchen_equipment');
-  const c = card('custom_manage_kitchen_equipment');
-  await act(async () => { change(c.querySelector('input[aria-label="Add a duty to Manage kitchen equipment"]'), 'Check the urn'); });
-  await act(async () => { [...c.querySelectorAll('form button')].find(b => b.textContent === 'Add').click(); });
-  await flush();
-  expect(mockUpserts.map(u => u.role_key)).toEqual(['custom_manage_kitchen_equipment']);
-  expect(mockUpserts[0].duties).toEqual(['Check the urn']);
-  expect(card('custom_manage_kitchen_equipment').textContent).toContain('Check the urnMove');
-});
 
 test('a role nobody holds gets the person picked as the main holder', async () => {
   await render();
