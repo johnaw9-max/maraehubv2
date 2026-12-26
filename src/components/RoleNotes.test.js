@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 
 const mockUpserts = [];
+const mockDeletes = [];
 let mockSaved = [];
 let mockProfiles = [];
 const mockTitleWrites = [];
@@ -19,6 +20,7 @@ jest.mock('../lib/supabase', () => ({
       if (table === 'role_notes') {
         return {
           select: () => read(mockSaved),
+          delete: () => ({ eq: async (col, v) => { mockDeletes.push(v); mockSaved = mockSaved.filter(r => r.role_key !== v); return { error: null }; } }),
           upsert: async (row) => {
             mockUpserts.push(row);
             if (mockUpsertError) return { error: mockUpsertError };
@@ -49,7 +51,7 @@ let container; let root;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
-  mockUpserts.length = 0; mockSaved = []; mockUpsertError = null; mockProfiles = freshProfiles(); mockTitleWrites.length = 0; mockProfileError = null;
+  mockUpserts.length = 0; mockDeletes.length = 0; mockSaved = []; mockUpsertError = null; mockProfiles = freshProfiles(); mockTitleWrites.length = 0; mockProfileError = null;
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
@@ -119,12 +121,12 @@ test('a role with no duties offers the Other trustee duties duties to pick, and 
   await render();
   await openDuties('trustee_1');
   const box = container.querySelector('[data-testid="suggest-trustee_1"]');
-  expect(box.textContent).toContain('Repairs and maintenance');
-  expect(box.textContent).toContain('Kitchen and kai');
+  const dd = box.querySelector('select');
+  expect([...dd.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick from Other trustee duties…', 'Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Kitchen and kai']);
   await act(async () => { card('trustee_1').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   expect(card('trustee_1').textContent).toContain('Type a duty first, or pick one above.');
   expect(mockUpserts).toHaveLength(0);
-  await act(async () => { box.querySelector('button[aria-label="Give Kitchen and kai to Trustee 1"]').click(); });
+  await act(async () => { change(dd, 'Kitchen and kai'); });
   await flush();
   expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1', 'unassigned']);
   expect(mockUpserts[0].duties).toEqual(['Kitchen and kai']);
@@ -211,6 +213,40 @@ test('a role of your own saved earlier is not shown as a card', async () => {
   mockSaved = [{ role_key: 'custom_old_idea', role_name: 'Old idea', duties: [] }];
   await render();
   expect(card('custom_old_idea')).toBeNull();
+});
+
+test('deleting Trustee 3 asks first, sends its duties to Other trustee duties, takes the title off, and removes it', async () => {
+  mockSaved = [{ role_key: 'trustee_3', role_name: 'Trustee 3', duties: ['Look after the urupā'] }];
+  mockProfiles = [{ id: 'p1', full_name: 'Aroha Test', title: 'Trustee 3' }, { id: 'p2', full_name: 'Hemi Walker', title: 'Chairperson' }];
+  await render();
+  expect(card('trustee_1').querySelector('button[aria-label="Delete Trustee 1"]')).not.toBeNull();
+  expect(card('chairperson').querySelector('button[aria-label^="Delete"]')).toBeNull();
+  await act(async () => { card('trustee_3').querySelector('button[aria-label="Delete Trustee 3"]').click(); });
+  const conf = container.querySelector('[data-testid="confirm-delete-trustee_3"]');
+  expect(conf.textContent).toContain('Delete Trustee 3? Its duties go to Other trustee duties, and Aroha Test loses this title.');
+  expect(mockDeletes).toHaveLength(0);
+  await act(async () => { [...conf.querySelectorAll('button')].find(b => b.textContent === 'Delete Trustee 3').click(); });
+  await flush();
+  expect(mockUpserts.map(u => u.role_key)).toEqual(['unassigned']);
+  expect(mockUpserts[0].duties).toContain('Look after the urupā');
+  expect(mockTitleWrites).toEqual([['p1', null]]);
+  expect(mockDeletes).toEqual(['trustee_3']);
+  expect(card('trustee_3')).toBeNull();
+  expect(container.textContent).toContain('Deleted Trustee 3.');
+});
+
+test('Cancel on a delete changes nothing, and a non-admin sees no Delete', async () => {
+  await render();
+  await act(async () => { card('trustee_1').querySelector('button[aria-label="Delete Trustee 1"]').click(); });
+  const conf = container.querySelector('[data-testid="confirm-delete-trustee_1"]');
+  expect(conf.textContent).toContain('It stays as an empty slot.');
+  await act(async () => { [...conf.querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); });
+  expect(mockDeletes).toHaveLength(0);
+  expect(container.querySelector('[data-testid="confirm-delete-trustee_1"]')).toBeNull();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render(false);
+  expect(container.querySelector('button[aria-label^="Delete"]')).toBeNull();
 });
 
 test('a trustee who is not an admin cannot pick a role in Other trustees', async () => {
