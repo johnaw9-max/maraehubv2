@@ -19,6 +19,7 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
+  const [dutiesOpen, setDutiesOpen] = useState(false);
   const others = roles.filter(r => r.key !== role.key);
   const isPool = role.key === UNASSIGNED;
   const firstAnswer = row ? ROLE_QUESTIONS.map(q => (row[q.key] || '').trim()).find(Boolean) : '';
@@ -82,7 +83,12 @@ function RoleCard({ role, roles, duties, row, panel, holder, holderId, trustees,
       )}
       {panel}
 
-      {isPool && !poolOpen ? null : (<>
+      {!isPool && (
+        <button type="button" data-testid={`duties-toggle-${role.key}`} aria-expanded={dutiesOpen} onClick={() => setDutiesOpen(o => !o)} style={{ background: 'none', border: 'none', padding: '4px 0', fontSize: 14, cursor: 'pointer', color: 'var(--primary, #1f6f4a)', textDecoration: 'underline' }}>
+          {dutiesOpen ? 'Hide duties' : `Duties (${duties.length})`}
+        </button>
+      )}
+      {(isPool ? !poolOpen : !dutiesOpen) ? null : (<>
       {duties.length === 0 && <p style={{ fontSize: 14, color: 'var(--text2)', margin: '0 0 8px' }}>Nothing here yet.</p>}
       {duties.map(d => (
         <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #f1f1f1', flexWrap: 'wrap' }}>
@@ -133,6 +139,8 @@ export default function RoleNotes({ isAdmin = false }) {
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [packKey, setPackKey] = useState(null);
+  const [packPerson, setPackPerson] = useState(null);
+  const [leaving, setLeaving] = useState(null);
   const [userName, setUserName] = useState('');
   const [trustees, setTrustees] = useState([]);
   const [activeRoles, setActiveRoles] = useState([]);
@@ -291,6 +299,7 @@ export default function RoleNotes({ isAdmin = false }) {
       if (e) { setError('Could not save. Only an admin trustee can change a title.'); await load(); return; }
     }
     setNotice('Saved.');
+    setLeaving(oldHolders.length ? { key, name: oldHolders[0].full_name.trim() } : null);
     await load();
   }
 
@@ -301,8 +310,8 @@ export default function RoleNotes({ isAdmin = false }) {
       role={packRole}
       note={rows[packRole.key] || {}}
       duties={duties[packRole.key] || []}
-      defaultPerson={holderOf(packRole.key) || ''}
-      onClose={() => setPackKey(null)}
+      defaultPerson={packPerson || holderOf(packRole.key) || ''}
+      onClose={() => { setPackKey(null); setPackPerson(null); }}
     />
   ) : null;
   const editPanel = editKey ? (
@@ -330,6 +339,13 @@ export default function RoleNotes({ isAdmin = false }) {
       {notice && !undo && (
         <div role="status" style={{ background: '#eef6f1', borderRadius: 8, padding: '8px 12px', fontSize: 14, marginBottom: 12 }}>{notice}</div>
       )}
+      {leaving && (
+        <div role="status" data-testid="leaving-bar" style={{ background: '#fff7e6', borderRadius: 8, padding: '8px 12px', fontSize: 14, marginBottom: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>{leaving.name} no longer holds {label(leaving.key)}. Print what they were looking after, so the next person has it.</span>
+          <button type="button" className="btn-primary" onClick={() => { setPackPerson(leaving.name); setPackKey(leaving.key); setLeaving(null); }}>Handover pack</button>
+          <button type="button" className="btn-secondary" onClick={() => setLeaving(null)}>Not now</button>
+        </div>
+      )}
       {undo && (
         <div role="status" style={{ background: '#eef6f1', borderRadius: 8, padding: '8px 12px', fontSize: 14, marginBottom: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{undo.text} Saved.</span>
@@ -356,7 +372,7 @@ export default function RoleNotes({ isAdmin = false }) {
           onRemove={onRemove}
           onMove={onMove}
           onEdit={startEdit}
-          onPack={setPackKey}
+          onPack={k => { setPackPerson(null); setPackKey(k); }}
         />
       ))}
 

@@ -57,6 +57,7 @@ const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); 
 const render = async (isAdmin = true) => { act(() => root.render(<RoleNotes isAdmin={isAdmin} />)); await flush(); await flush(); };
 const openPool = async () => { const b = container.querySelector('[data-testid="pool-toggle"]'); await act(async () => { b.click(); }); };
 const pickMove = async (key, duty) => { const b = card(key).querySelector(`button[aria-label="Choose where to move ${duty}"]`); await act(async () => { b.click(); }); };
+const openDuties = async key => { const b = container.querySelector(`[data-testid="duties-toggle-${key}"]`); await act(async () => { b.click(); }); };
 const card = key => container.querySelector(`[data-testid="role-${key}"]`);
 const change = (el, value) => {
   const proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
@@ -68,6 +69,9 @@ test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, th
   await render();
   const order = [...container.querySelectorAll('[data-testid^="role-"]')].map(n => n.getAttribute('data-testid')).filter(id => id !== 'role-notes');
   expect(order).toEqual(['role-chairperson', 'role-secretary', 'role-treasurer', 'role-trustee_1', 'role-trustee_2', 'role-unassigned']);
+  expect(card('secretary').textContent).toContain('Duties (5)');
+  expect(card('secretary').textContent).not.toContain('Minutes and agendas');
+  await openDuties('secretary');
   expect(card('secretary').textContent).toContain('Minutes and agendas');
   expect(card('unassigned').textContent).toContain('Kept for later');
   expect(card('unassigned').textContent).not.toContain('Repairs and maintenance');
@@ -77,6 +81,7 @@ test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, th
 
 test('Move puts a duty on the other role, saves the new role first, and can be undone', async () => {
   await render();
+  await openDuties('trustee_1');
   await openPool();
   await pickMove('unassigned', 'Repairs and maintenance');
   const select = card('unassigned').querySelector('select[aria-label="Move Repairs and maintenance to another role"]');
@@ -97,6 +102,7 @@ test('Move puts a duty on the other role, saves the new role first, and can be u
 
 test('adding a duty saves it on that role only', async () => {
   await render();
+  await openDuties('trustee_2');
   const input = card('trustee_2').querySelector('input[aria-label="Add a duty to Trustee 2"]');
   await act(async () => { change(input, 'Look after the urupā'); });
   await act(async () => { card('trustee_2').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
@@ -108,6 +114,7 @@ test('adding a duty saves it on that role only', async () => {
 
 test('removing a duty can be undone', async () => {
   await render();
+  await openDuties('secretary');
   const remove = card('secretary').querySelector('button[aria-label="Remove Hui notices"]');
   await act(async () => { remove.click(); });
   await flush();
@@ -184,6 +191,19 @@ test('Held by shows who has the title, and picking a person sets their title and
   await act(async () => { open.click(); });
   await flush();
   expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Aroha Test');
+});
+
+test('taking a role off someone offers their handover pack', async () => {
+  await render();
+  await act(async () => { change(card('chairperson').querySelector('#held-by-chairperson'), 'p1'); });
+  await flush();
+  const bar = container.querySelector('[data-testid="leaving-bar"]');
+  expect(bar.textContent).toContain('Hemi Walker no longer holds Chairperson');
+  const btn = [...bar.querySelectorAll('button')].find(b => b.textContent === 'Handover pack');
+  await act(async () => { btn.click(); });
+  await flush();
+  expect(container.querySelector('[data-testid="leaving-bar"]')).toBeNull();
+  expect(card('chairperson').querySelector('input[list="handover-trustees"]').value).toBe('Hemi Walker');
 });
 
 test('a trustee who is not an admin sees who holds the role, with no pick', async () => {
