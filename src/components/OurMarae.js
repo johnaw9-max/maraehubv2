@@ -8,9 +8,12 @@ import OrgChart from './OrgChart';
 import { summariseMaintenance } from '../lib/maintenanceSummary';
 import { formatDay } from '../lib/complianceEvidence';
 import ComplianceTracker from './ComplianceTracker';
+import RoleNotes from './RoleNotes';
 
 // Maintenance and compliance summary card. Switched on per app with REACT_APP_OUR_MARAE_COMPLIANCE_CARD=on.
 const COMPLIANCE_CARD = process.env.REACT_APP_OUR_MARAE_COMPLIANCE_CARD === 'on';
+// Role notes and handover pack. Switched on per app with REACT_APP_ROLE_NOTES=on.
+const ROLE_NOTES_ON = process.env.REACT_APP_ROLE_NOTES === 'on';
 
 const TEAL = 'var(--brand)';
 
@@ -84,6 +87,7 @@ export default function OurMarae({ isAdmin, onNavigate }) {
   const [meetings, setMeetings] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showChart, setShowChart] = useState(!ROLE_NOTES_ON);
 
   const [maraeName, setMaraeName] = useState('Our Marae');
   const [entities, setEntities] = useState([]);
@@ -197,12 +201,20 @@ export default function OurMarae({ isAdmin, onNavigate }) {
 
       {/* ORG CHART */}
       <SECTION icon="🗂️" title="Organisational Structure">
-        <OrgChart
-          maraeName={maraeName}
-          entities={entities}
-          subCommittees={subCommittees}
-          trustees={profiles}
-        />
+        {ROLE_NOTES_ON && (
+          <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 10px' }}>
+            The same people are listed under Our Team.{' '}
+            <button type="button" className="btn-secondary" onClick={() => setShowChart(v => !v)}>{showChart ? 'Hide chart' : 'Show chart'}</button>
+          </p>
+        )}
+        {showChart && (
+          <OrgChart
+            maraeName={maraeName}
+            entities={entities}
+            subCommittees={subCommittees}
+            trustees={profiles}
+          />
+        )}
       </SECTION>
 
       {/* OUR TEAM */}
@@ -261,6 +273,13 @@ export default function OurMarae({ isAdmin, onNavigate }) {
           </SECTION>
         );
       })()}
+
+      {/* ROLE NOTES — switched on per app with REACT_APP_ROLE_NOTES=on (test app first) */}
+      {ROLE_NOTES_ON && (
+        <SECTION icon="📝" title="Role notes">
+          <RoleNotes isAdmin={isAdmin} />
+        </SECTION>
+      )}
 
       {/* OUR TOOLS — hidden from non-admins until the marae has set some up */}
       {(isAdmin || toolsConfig.length > 0 || customTools.length > 0) && (

@@ -9,6 +9,9 @@ import RecordsExport from './RecordsExport';
 import PasswordInput from './PasswordInput';
 import { copyText, signInMessage } from '../lib/copyText';
 
+import { TrusteeHandoverModal } from './HandoverPackPanel';
+const ROLE_NOTES_ON = process.env.REACT_APP_ROLE_NOTES === 'on';
+
 const EMPTY_FORM = {
   marae_name: '', location: '', iwi: '', hapu: '', phone: '', email: '', website: '',
   payment_details: '',
@@ -419,7 +422,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
     setTrusteePermsLoading(true);
     const { data } = await supabase
       .from('profiles')
-      .select('id, full_name, email, trustee_role')
+      .select('id, full_name, email, trustee_role, title')
       .eq('role', 'trustee')
       .order('full_name');
     setTrustees(data || []);
@@ -546,6 +549,17 @@ export default function MaraeSettings({ profile, isAdmin }) {
     fetchTrustees();
   }
 
+  const [titleSaved, setTitleSaved] = useState('');
+  async function saveTitle(trusteeId, value, before) {
+    const next = (value || '').trim().slice(0, 80);
+    if (next === (before || '')) return;
+    setTrusteePermsError('');
+    const { error } = await supabase.from('profiles').update({ title: next || null }).eq('id', trusteeId);
+    if (error) { setTrusteePermsError('Could not save the title. Please try again.'); return; }
+    setTitleSaved(trusteeId);
+    fetchTrustees();
+  }
+
   async function openOffboard(trustee) {
     setOffboardError('');
     setOffboardReassignTo('');
@@ -611,7 +625,10 @@ export default function MaraeSettings({ profile, isAdmin }) {
     setResetTarget(trustee);
   }
 
+  const [newPackTarget, setNewPackTarget] = useState(null);
+
   async function openHandover(trustee) {
+    if (ROLE_NOTES_ON) { setNewPackTarget(trustee); return; }
     setHandoverNotes('');
     setHandoverTarget(trustee);
     setHandoverLoading(true);
@@ -1499,6 +1516,21 @@ export default function MaraeSettings({ profile, isAdmin }) {
                   <div style={{ flex: 1, minWidth: 140 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>{t.full_name || '—'}</div>
                     <div style={{ fontSize: 11, color: 'var(--text3)' }}>{t.email}</div>
+                    {ROLE_NOTES_ON && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                        <input
+                          key={`${t.id}-${t.title || ''}`}
+                          className="form-input"
+                          aria-label={`Title for ${t.full_name || t.email}`}
+                          placeholder="Title, e.g. Secretary"
+                          maxLength={80}
+                          defaultValue={t.title || ''}
+                          onBlur={e => saveTitle(t.id, e.target.value, t.title)}
+                          style={{ maxWidth: 220, fontSize: 13, padding: '4px 8px' }}
+                        />
+                        {titleSaved === t.id && <span style={{ fontSize: 12, color: 'var(--text3)' }}>Saved.</span>}
+                      </div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
                     {entities.map(ent => {
@@ -2076,6 +2108,8 @@ export default function MaraeSettings({ profile, isAdmin }) {
           onClose={() => setRoleSetupTarget(null)}
         />
       )}
+
+      {newPackTarget && <TrusteeHandoverModal trustee={newPackTarget} onClose={() => setNewPackTarget(null)} />}
 
       {handoverTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1001, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 20px', overflowY: 'auto' }}>
