@@ -17,7 +17,7 @@ function day(iso) {
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
 const isPoolRole = role => role.key === UNASSIGNED;
 
-function RoleCard({ role, roles, duties, pool, msg, pending, onResolve, canDelete, confirming, confirmText, onAskDelete, onConfirmDelete, onCancelDelete, row, panel, holder, holderId, backup, backupId, trustees, canAssign, onAssign, onBackup, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, pool, msg, pending, onResolve, optionLabel, canDelete, confirming, confirmText, onAskDelete, onConfirmDelete, onCancelDelete, row, panel, holder, holderId, backup, backupId, trustees, canAssign, onAssign, onBackup, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -134,7 +134,7 @@ function RoleCard({ role, roles, duties, pool, msg, pending, onResolve, canDelet
                 onChange={e => { if (e.target.value) { setMoving(null); onMove(role.key, e.target.value, d); } }}
               >
                 <option value="">Move to…</option>
-                {others.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+                {others.map(o => <option key={o.key} value={o.key}>{optionLabel(o)}</option>)}
               </select>
               <button type="button" onClick={() => setMoving(null)} style={{ background: 'none', border: 'none', fontSize: 13, cursor: 'pointer', color: 'var(--text3)' }}>Cancel</button>
             </>
@@ -396,6 +396,14 @@ export default function RoleNotes({ isAdmin = false }) {
     await load();
   }
 
+  // A role in a drop-down: its name, plus who holds it ("Trustee 1 – Maude Maxwell"). Nothing stored twice.
+  const optionLabel = (r) => {
+    if (r.key === UNASSIGNED) return r.label;
+    const who = holderOf(r.key);
+    if (who) return `${r.label} – ${who}`;
+    return /^trustee_\d+$/.test(r.key) ? `${r.label} – empty` : r.label;
+  };
+
   // Delete a trustee slot. Its duties go back to Other trustee duties, and the title comes off whoever held it.
   async function deleteRole(key) {
     setConfirmKey(null); setError(''); setUndo(null); setNotice(''); setLeaving(null);
@@ -492,6 +500,7 @@ export default function RoleNotes({ isAdmin = false }) {
           msg={cardMsg.key === r.key ? cardMsg.text : ''}
           pending={pending && pending.key === r.key ? { mainName: (holderOf(r.key) || ''), personName: ((trustees.find(t => t.id === pending.newId) || {}).full_name || '').trim() } : null}
           onResolve={resolvePending}
+          optionLabel={optionLabel}
           canDelete={isAdmin && /^trustee_\d+$/.test(r.key)}
           confirming={confirmKey === r.key}
           confirmText={`Delete ${r.label}? Its duties go to Other trustee duties${holderOf(r.key) ? `, and ${holderOf(r.key)} loses this title` : ''}.${/^trustee_[12]$/.test(r.key) ? ' It stays as an empty slot.' : ''}`}
@@ -530,7 +539,7 @@ export default function RoleNotes({ isAdmin = false }) {
                 <span style={{ flex: '1 1 160px', fontSize: 14 }}>{name}{extra && !/^trustee$/i.test(extra) ? ` — ${extra}` : ''}</span>
                 <select className="form-input" aria-label={`Pick a role for ${name}`} value="" disabled={!isAdmin} style={{ width: 'auto', minWidth: 150 }} onChange={e => { if (e.target.value) onAssign(e.target.value, t.id); }}>
                   <option value="">Pick a role…</option>
-                  {roles.filter(r => r.key !== UNASSIGNED).map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+                  {roles.filter(r => r.key !== UNASSIGNED).map(r => <option key={r.key} value={r.key}>{optionLabel(r)}</option>)}
                 </select>
                 <button className="btn-secondary" type="button" aria-label={`Handover pack for ${name}`} onClick={() => { setPackPerson(name); setPackKey('other'); }}>Handover pack</button>
               </div>
