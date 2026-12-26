@@ -17,7 +17,7 @@ function day(iso) {
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
 const isPoolRole = role => role.key === UNASSIGNED;
 
-function RoleCard({ role, roles, duties, pool, row, panel, holder, holderId, backup, backupId, trustees, canAssign, onAssign, onBackup, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, pool, msg, row, panel, holder, holderId, backup, backupId, trustees, canAssign, onAssign, onBackup, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -143,6 +143,7 @@ function RoleCard({ role, roles, duties, pool, row, panel, holder, holderId, bac
         <input className="form-input" aria-label={`Add a duty to ${role.label}`} placeholder="Or type your own duty" maxLength={120} value={draft} onChange={e => { setDraft(e.target.value); setHint(false); }} style={{ flex: '1 1 200px' }} />
         <button className="btn-secondary" type="submit">Add</button>
       </form>
+      {msg && <p role="status" data-testid={`card-msg-${role.key}`} style={{ fontSize: 13, color: 'var(--text2)', margin: '6px 0 0' }}>{msg}</p>}
       {hint && <p role="status" style={{ fontSize: 13, color: 'var(--text2)', margin: '6px 0 0' }}>Type a duty first{suggestions.length > 0 ? ', or pick one above' : ''}.</p>}
       </>)}
     </div>
@@ -167,6 +168,7 @@ export default function RoleNotes({ isAdmin = false }) {
   const [packPerson, setPackPerson] = useState(null);
   const [leaving, setLeaving] = useState(null);
   const [addingRole, setAddingRole] = useState(false);
+  const [cardMsg, setCardMsg] = useState({ key: '', text: '' });
   const [newRoleName, setNewRoleName] = useState('');
   const [userName, setUserName] = useState('');
   const [trustees, setTrustees] = useState([]);
@@ -225,7 +227,7 @@ export default function RoleNotes({ isAdmin = false }) {
 
   // result: { map, changed }. saveOrder: which roles to save first. undoText: shown with an Undo button.
   async function apply(result, saveOrder, undoText) {
-    if (!result.changed.length) return;
+    if (!result.changed.length) return undefined;
     const before = duties;
     setError(''); setNotice('');
     setDuties(result.map);
@@ -235,14 +237,24 @@ export default function RoleNotes({ isAdmin = false }) {
       setUndo(null);
       setError('Could not save that change. Please try again.');
       await load();
-      return;
+      return false;
     }
     setUndo(undoText ? { text: undoText, before, keys: result.changed } : null);
     if (!undoText) setNotice('Saved.');
     await load();
+    return true;
   }
 
-  const onAdd = (key, text) => apply(addDuty(duties, key, text), [key], null);
+  // The answer to Add is shown on the card itself, so it is never out of sight.
+  const onAdd = async (key, text) => {
+    const t = String(text || '').trim();
+    setCardMsg({ key, text: '' });
+    if (t && (duties[key] || []).some(d => d.toLowerCase() === t.toLowerCase())) { setCardMsg({ key, text: 'That duty is already here.' }); return; }
+    const ok = await apply(addDuty(duties, key, text), [key], null);
+    if (ok === true) setCardMsg({ key, text: `Added “${t}”.` });
+    else if (ok === false) setCardMsg({ key, text: 'Could not save that. Please try again.' });
+    else setCardMsg({ key, text: 'That could not be added. Keep it short, and under 40 duties.' });
+  };
   const onRemove = (key, text) => apply(removeDuty(duties, key, text), [key], `Removed “${text}” from ${label(key)}.`);
   const onMove = (from, to, text) => {
     const r = moveDuty(duties, from, to, text);
@@ -437,6 +449,7 @@ export default function RoleNotes({ isAdmin = false }) {
           roles={shownRoles}
           duties={duties[r.key] || []}
           pool={duties[UNASSIGNED] || []}
+          msg={cardMsg.key === r.key ? cardMsg.text : ''}
           row={rows[r.key]}
           panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
           holder={holderOf(r.key)}
