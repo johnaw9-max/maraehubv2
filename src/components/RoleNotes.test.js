@@ -250,18 +250,72 @@ test('the handover pack offers the marae’s trustee names to pick from', async 
   expect(options).toEqual(['Aroha Test', 'Hemi Walker']);
 });
 
-test('Held by shows who has the title; picking someone else makes them the backup and says so', async () => {
+const pickChair = async id => { await act(async () => { change(card('chairperson').querySelector('#held-by-chairperson'), id); }); await flush(); };
+const pendingBtn = text => [...container.querySelectorAll('[data-testid="pending-chairperson"] button')].find(b => b.textContent.startsWith(text));
+
+test('Held by shows who has the title; picking someone else asks whether they are the backup or take the role', async () => {
   await render();
-  const chair = card('chairperson').querySelector('#held-by-chairperson');
-  expect(chair.value).toBe('p2');
+  expect(card('chairperson').querySelector('#held-by-chairperson').value).toBe('p2');
   expect(card('secretary').querySelector('#held-by-secretary').value).toBe('');
+  await pickChair('p1');
   expect(mockTitleWrites).toHaveLength(0);
-  await act(async () => { change(chair, 'p1'); });
+  expect(container.querySelector('[data-testid="pending-chairperson"]').textContent).toContain('Hemi Walker already holds Chairperson. What should Aroha Test be?');
+});
+
+test('choosing Backup makes them the backup and leaves the main holder', async () => {
+  await render();
+  await pickChair('p1');
+  await act(async () => { pendingBtn('Backup').click(); });
   await flush();
   expect(mockTitleWrites).toEqual([['p1', 'Chairperson (backup)']]);
   expect(card('chairperson').querySelector('#held-by-chairperson').value).toBe('p2');
   expect(card('chairperson').querySelector('#backup-chairperson').value).toBe('p1');
-  expect(container.textContent).toContain('Hemi Walker already holds Chairperson, so Aroha Test is the backup.');
+  expect(container.querySelector('[data-testid="pending-chairperson"]')).toBeNull();
+});
+
+test('choosing Give it moves the role to them, takes it off the old holder, and offers the old holder\u2019s pack', async () => {
+  await render();
+  await pickChair('p1');
+  await act(async () => { pendingBtn('Give it to Aroha Test').click(); });
+  await flush();
+  expect(mockTitleWrites).toEqual([['p1', 'Chairperson'], ['p2', null]]);
+  expect(card('chairperson').querySelector('#held-by-chairperson').value).toBe('p1');
+  expect(container.querySelector('[data-testid="leaving-bar"]').textContent).toContain('Hemi Walker no longer holds Chairperson');
+});
+
+test('Cancel changes nothing', async () => {
+  await render();
+  await pickChair('p1');
+  await act(async () => { pendingBtn('Cancel').click(); });
+  await flush();
+  expect(mockTitleWrites).toHaveLength(0);
+  expect(container.querySelector('[data-testid="pending-chairperson"]')).toBeNull();
+});
+
+test('picking a role for someone in Other trustees asks the same question when it is already held', async () => {
+  await render();
+  await act(async () => { change(container.querySelector('select[aria-label="Pick a role for Aroha Test"]'), 'chairperson'); });
+  await flush();
+  expect(container.querySelector('[data-testid="pending-chairperson"]')).not.toBeNull();
+  expect(mockTitleWrites).toHaveLength(0);
+});
+
+test('a duty can be added to a role of your own', async () => {
+  await render();
+  const open = [...container.querySelectorAll('button')].find(b => b.textContent === '+ Add a role');
+  await act(async () => { open.click(); });
+  await act(async () => { change(container.querySelector('input[aria-label="Name of the new role"]'), 'Manage kitchen equipment'); });
+  await act(async () => { container.querySelector('input[aria-label="Name of the new role"]').form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await flush();
+  mockUpserts.length = 0;
+  await openDuties('custom_manage_kitchen_equipment');
+  const c = card('custom_manage_kitchen_equipment');
+  await act(async () => { change(c.querySelector('input[aria-label="Add a duty to Manage kitchen equipment"]'), 'Check the urn'); });
+  await act(async () => { [...c.querySelectorAll('form button')].find(b => b.textContent === 'Add').click(); });
+  await flush();
+  expect(mockUpserts.map(u => u.role_key)).toEqual(['custom_manage_kitchen_equipment']);
+  expect(mockUpserts[0].duties).toEqual(['Check the urn']);
+  expect(card('custom_manage_kitchen_equipment').textContent).toContain('Check the urnMove');
 });
 
 test('a role nobody holds gets the person picked as the main holder', async () => {
