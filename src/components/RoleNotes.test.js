@@ -84,20 +84,22 @@ test('Move puts a duty on the other role, saves the new role first, and can be u
   await openPool();
   await pickMove('unassigned', 'Repairs and maintenance');
   const select = card('unassigned').querySelector('select[aria-label="Move Repairs and maintenance to another role"]');
-  await act(async () => { change(select, 'trustee_1'); });
+  const offered = [...select.querySelectorAll('option')].map(o => o.textContent);
+  expect(offered).toEqual(['Move to…', 'Chairperson', 'Secretary', 'Treasurer']);
+  await act(async () => { change(select, 'treasurer'); });
   await flush();
-  expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1', 'unassigned']);
-  expect(mockUpserts[0].duties).toEqual(['Repairs and maintenance']);
-  await openDuties('trustee_1');
-  expect(card('trustee_1').textContent).toContain('Repairs and maintenance');
+  expect(mockUpserts.map(u => u.role_key)).toEqual(['treasurer', 'unassigned']);
+  expect(mockUpserts[0].duties).toContain('Repairs and maintenance');
+  await openDuties('treasurer');
+  expect(card('treasurer').textContent).toContain('Repairs and maintenance');
   expect(card('unassigned').textContent).not.toContain('Repairs and maintenance');
-  expect(container.textContent).toContain('Moved “Repairs and maintenance” to Trustee 1.');
+  expect(container.textContent).toContain('Moved “Repairs and maintenance” to Treasurer.');
 
   const undo = [...container.querySelectorAll('button')].find(b => b.textContent === 'Undo');
   await act(async () => { undo.click(); });
   await flush();
   expect(card('unassigned').textContent).toContain('Repairs and maintenance');
-  expect(card('trustee_1').textContent).not.toContain('Repairs and maintenance');
+  expect(card('treasurer').textContent).not.toContain('Repairs and maintenance');
 });
 
 test('adding a duty saves it on that role only', async () => {

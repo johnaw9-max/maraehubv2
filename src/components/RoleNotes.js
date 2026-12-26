@@ -291,6 +291,8 @@ export default function RoleNotes({ isAdmin = false }) {
     await load();
   }
 
+  // Empty Trustee slots are not shown, and are not offered as a place to move a duty.
+  const shownRoles = roles.filter(r => !/^trustee_\d+$/.test(r.key) || (duties[r.key] || []).length > 0 || rows[r.key]);
   const officeTitle = t => Object.values(TITLE_MATCH).some(re => re.test(t.title || ''));
   const otherTrustees = trustees.filter(t => !officeTitle(t));
   const packRole = packKey === 'other' ? { key: 'other', label: 'Trustee' } : packKey ? roles.find(r => r.key === packKey) : null;
@@ -343,11 +345,11 @@ export default function RoleNotes({ isAdmin = false }) {
         </div>
       )}
 
-      {roles.filter(r => !/^trustee_\d+$/.test(r.key) || (duties[r.key] || []).length > 0 || rows[r.key]).map(r => (
+      {shownRoles.map(r => (
         <RoleCard
           key={r.key}
           role={r}
-          roles={roles}
+          roles={shownRoles}
           duties={duties[r.key] || []}
           row={rows[r.key]}
           panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
