@@ -17,7 +17,7 @@ function day(iso) {
 // Built from what the app already holds. Nothing is saved. Trustees edit the text, then print or copy it.
 const isPoolRole = role => role.key === UNASSIGNED;
 
-function RoleCard({ role, roles, duties, pool, msg, row, panel, holder, holderId, backup, backupId, trustees, canAssign, onAssign, onBackup, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
+function RoleCard({ role, roles, duties, pool, msg, pending, onResolve, row, panel, holder, holderId, backup, backupId, trustees, canAssign, onAssign, onBackup, canSetup, onSetup, onAdd, onRemove, onMove, onEdit, onPack }) {
   const [draft, setDraft] = useState('');
   const [poolOpen, setPoolOpen] = useState(false);
   const [moving, setMoving] = useState(null);
@@ -88,6 +88,14 @@ function RoleCard({ role, roles, duties, pool, msg, row, panel, holder, holderId
               </select>
             </>
           ) : (backup ? <span data-testid={`backup-${role.key}`} style={{ fontSize: 14, color: 'var(--text2)' }}>Backup: {backup}</span> : null)}
+        </div>
+      )}
+      {pending && (
+        <div id={`pending-${role.key}`} role="status" data-testid={`pending-${role.key}`} style={{ background: '#fff7e6', borderRadius: 8, padding: '8px 12px', fontSize: 14, margin: '8px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>{pending.mainName} already holds {role.label}. What should {pending.personName} be?</span>
+          <button type="button" className="btn-secondary" onClick={() => onResolve('backup')}>Backup</button>
+          <button type="button" className="btn-primary" onClick={() => onResolve('main')}>Give it to {pending.personName}</button>
+          <button type="button" className="btn-secondary" onClick={() => onResolve('cancel')}>Cancel</button>
         </div>
       )}
       {!isPool && !panel && (
@@ -169,6 +177,7 @@ export default function RoleNotes({ isAdmin = false }) {
   const [leaving, setLeaving] = useState(null);
   const [addingRole, setAddingRole] = useState(false);
   const [cardMsg, setCardMsg] = useState({ key: '', text: '' });
+  const [pending, setPending] = useState(null);
   const [newRoleName, setNewRoleName] = useState('');
   const [userName, setUserName] = useState('');
   const [trustees, setTrustees] = useState([]);
@@ -362,15 +371,39 @@ export default function RoleNotes({ isAdmin = false }) {
     if (!person) return;
     if (main && main.id === newId) { setNotice(`${person.full_name.trim()} already holds ${roleLabel}.`); return; }
     if (main) {
-      const writes = [[newId, titleWithRole(person.title, key, roleLabel, 'backup')]];
-      trustees.filter(t => t.id !== newId && holdMode(t.title, key, roleLabel) === 'backup').forEach(t => writes.push([t.id, titleWithoutRole(t.title, key, roleLabel, 'backup')]));
-      if (!(await writeTitles(writes))) return;
-      setNotice(`${main.full_name.trim()} already holds ${roleLabel}, so ${person.full_name.trim()} is the backup. To change who holds it, pick Nobody first.`);
-      await load();
+      setPending({ key, newId });
+      setTimeout(() => { const el = document.getElementById(`pending-${key}`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 50);
       return;
     }
     if (!(await writeTitles([[newId, titleWithRole(titleWithoutRole(person.title, key, roleLabel, 'backup'), key, roleLabel, 'main')]]))) return;
     setNotice('Saved.');
+    await load();
+  }
+
+  // Someone already holds the role. Ask: make the new person the backup, or give the role to them.
+  async function resolvePending(choice) {
+    const p = pending;
+    setPending(null);
+    if (!p || choice === 'cancel') return;
+    setError(''); setUndo(null); setNotice(''); setLeaving(null);
+    const { key, newId } = p;
+    const roleLabel = label(key);
+    const main = holderWith(key, 'main');
+    const person = trustees.find(t => t.id === newId);
+    if (!person || !main) return;
+    if (choice === 'backup') {
+      const writes = [[newId, titleWithRole(person.title, key, roleLabel, 'backup')]];
+      trustees.filter(t => t.id !== newId && holdMode(t.title, key, roleLabel) === 'backup').forEach(t => writes.push([t.id, titleWithoutRole(t.title, key, roleLabel, 'backup')]));
+      if (!(await writeTitles(writes))) return;
+      setNotice(`${person.full_name.trim()} is now the backup for ${roleLabel}.`);
+      await load();
+      return;
+    }
+    const writes = [[newId, titleWithRole(titleWithoutRole(person.title, key, roleLabel, 'backup'), key, roleLabel, 'main')]];
+    writes.push([main.id, titleWithoutRole(main.title, key, roleLabel, 'main')]);
+    if (!(await writeTitles(writes))) return;
+    setNotice(`${person.full_name.trim()} now holds ${roleLabel}.`);
+    setLeaving({ key, name: main.full_name.trim() });
     await load();
   }
 
@@ -450,6 +483,8 @@ export default function RoleNotes({ isAdmin = false }) {
           duties={duties[r.key] || []}
           pool={duties[UNASSIGNED] || []}
           msg={cardMsg.key === r.key ? cardMsg.text : ''}
+          pending={pending && pending.key === r.key ? { mainName: (holderOf(r.key) || ''), personName: ((trustees.find(t => t.id === pending.newId) || {}).full_name || '').trim() } : null}
+          onResolve={resolvePending}
           row={rows[r.key]}
           panel={editKey === r.key ? editPanel : packKey === r.key ? packPanel : null}
           holder={holderOf(r.key)}
