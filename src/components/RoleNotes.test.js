@@ -69,7 +69,7 @@ const change = (el, value) => {
 
 test('shows the Role Setup roles with suggested duties, then Trustee 1 and 2, then the not-given list', async () => {
   await render();
-  const order = [...container.querySelectorAll('[data-testid^="role-"]')].map(n => n.getAttribute('data-testid')).filter(id => id !== 'role-notes');
+  const order = [...container.querySelectorAll('[data-testid^="role-"]')].map(n => n.getAttribute('data-testid')).filter(id => !id.startsWith('role-notes'));
   expect(order).toEqual(['role-chairperson', 'role-secretary', 'role-treasurer', 'role-trustee_1', 'role-trustee_2', 'role-unassigned']);
   expect(card('secretary').textContent).toContain('Duties (5)');
   expect(card('secretary').textContent).not.toContain('Minutes and agendas');
@@ -156,6 +156,28 @@ test('a failed save puts the duty back and says so', async () => {
   expect(container.textContent).toContain('Could not save that change. Please try again.');
   expect(card('unassigned').textContent).toContain('Marae bookings');
   expect(card('secretary').textContent).not.toContain('Marae bookings');
+});
+
+test('How this works is folded away until opened', async () => {
+  await render();
+  const how = container.querySelector('[data-testid="role-notes-howto"]');
+  expect(how.textContent).toContain('How this works');
+  expect(how.textContent).not.toContain('Pick who holds it');
+  await act(async () => { container.querySelector('[data-testid="role-notes-howto-toggle"]').click(); });
+  expect(how.textContent).toContain('Pick who holds it, and a backup.');
+  expect(how.textContent).toContain('No passwords or private details.');
+});
+
+test('the note form shows an example under each empty box, and Use this fills it so it can be edited', async () => {
+  await render();
+  await act(async () => { card('secretary').querySelector('[data-testid="note-line-secretary"]').click(); });
+  const form = card('secretary').querySelector('form');
+  expect(form.textContent).toContain('Example: Takes the minutes and sends the agenda. Keeps the trustee list.');
+  expect(form.querySelectorAll('button[aria-label^="Use the example for"]')).toHaveLength(5);
+  await act(async () => { form.querySelector('button[aria-label="Use the example for Who can I ask?"]').click(); });
+  expect(container.querySelector('#role-note-who_to_ask').value).toBe('Ask another trustee, or the person who had this job before.');
+  expect(form.querySelector('button[aria-label="Use the example for Who can I ask?"]')).toBeNull();
+  expect(mockUpserts.filter(u => u.role_key === 'secretary')).toHaveLength(0);
 });
 
 test('the role note form saves the five answers along with the role’s duties', async () => {

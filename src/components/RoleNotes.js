@@ -6,6 +6,13 @@ import RoleSetupModal from './RoleSetup';
 import { ROLE_QUESTIONS } from '../lib/handoverPack';
 import { UNASSIGNED, titleMatchFor, holdMode, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
+// A starting sentence for "What does this job involve?", for the three office roles. Other roles use the general one.
+const WHAT_DRAFT = {
+  chairperson: 'Runs the hui and speaks for the marae. Signs off the minutes.',
+  secretary: 'Takes the minutes and sends the agenda. Keeps the trustee list.',
+  treasurer: 'Keeps the accounts and pays the bills. Reports to the trustees.',
+};
+
 function day(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -183,6 +190,7 @@ export default function RoleNotes({ isAdmin = false }) {
   const [leaving, setLeaving] = useState(null);
   const [cardMsg, setCardMsg] = useState({ key: '', text: '' });
   const [pending, setPending] = useState(null);
+  const [howOpen, setHowOpen] = useState(false);
   const [confirmKey, setConfirmKey] = useState(null);
   const [userName, setUserName] = useState('');
   const [trustees, setTrustees] = useState([]);
@@ -458,6 +466,12 @@ export default function RoleNotes({ isAdmin = false }) {
         <div className="form-group" key={q.key}>
           <label className="form-label" htmlFor={`role-note-${q.key}`}>{q.label}</label>
           <textarea id={`role-note-${q.key}`} className="form-input" rows={3} placeholder={q.example} maxLength={2000} style={{ width: '100%', fontFamily: 'inherit' }} value={form[q.key] || ''} onChange={e => setForm({ ...form, [q.key]: e.target.value })} />
+          {!(form[q.key] || '').trim() && (
+            <div style={{ fontSize: 13, color: 'var(--text3)', marginTop: 4, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span>Example: {q.key === 'what_it_does' && WHAT_DRAFT[editKey] ? WHAT_DRAFT[editKey] : q.draft}</span>
+              <button type="button" className="btn-secondary" aria-label={`Use the example for ${q.label}`} onClick={() => setForm({ ...form, [q.key]: q.key === 'what_it_does' && WHAT_DRAFT[editKey] ? WHAT_DRAFT[editKey] : q.draft })}>Use this</button>
+            </div>
+          )}
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8 }}>
@@ -469,9 +483,23 @@ export default function RoleNotes({ isAdmin = false }) {
 
   return (
     <div data-testid="role-notes">
-      <p style={{ fontSize: 14, color: 'var(--text3)', margin: '0 0 12px' }}>
-        What each role looks after. It is ready to use as it is. New jobs go in Other trustee duties, at the bottom. No passwords or private details.
-      </p>
+      <div data-testid="role-notes-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 16px', marginBottom: 14 }}>
+        <button type="button" data-testid="role-notes-howto-toggle" aria-expanded={howOpen} onClick={() => setHowOpen(o => !o)}
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
+          <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
+          <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{howOpen ? '▲ Hide' : '▼ Show'}</span>
+        </button>
+        {howOpen && (
+          <ol style={{ fontSize: 14, lineHeight: 1.55, margin: '8px 0 0', paddingLeft: 20 }}>
+            <li>Each role lists what it looks after. It is ready to use as it is.</li>
+            <li>Pick who holds it, and a backup.</li>
+            <li>Add a note only if the next person will not find it in MaraeHub.</li>
+            <li>The Handover pack gives all of it to the next person.</li>
+            <li>New jobs go in Other trustee duties, at the bottom.</li>
+            <li>No passwords or private details.</li>
+          </ol>
+        )}
+      </div>
       <FormError message={loadError || error} />
       {notice && !undo && (
         <div role="status" style={{ background: '#eef6f1', borderRadius: 8, padding: '8px 12px', fontSize: 14, marginBottom: 12 }}>{notice}</div>
