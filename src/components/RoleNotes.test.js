@@ -175,7 +175,7 @@ test('the note form shows an example under each empty box, and Use this fills it
   expect(form.textContent).toContain('Example: Takes the minutes and sends the agenda. Keeps the trustee list.');
   expect(form.querySelectorAll('button[aria-label^="Use the example for"]')).toHaveLength(5);
   await act(async () => { form.querySelector('button[aria-label="Use the example for Who can I ask?"]').click(); });
-  expect(container.querySelector('#role-note-who_to_ask').value).toBe('Ask the Chairperson, or the person who had this job before.');
+  expect(container.querySelector('#role-note-who_to_ask').value).toBe('Ask another trustee, or the person who had this job before.');
   expect(form.querySelector('button[aria-label="Use the example for Who can I ask?"]')).toBeNull();
   expect(mockUpserts.filter(u => u.role_key === 'secretary')).toHaveLength(0);
 });

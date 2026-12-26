@@ -7,7 +7,7 @@ const MAX_LINES = 10;
 export const ROLE_QUESTIONS = [
   { key: 'what_it_does', label: 'What does this job involve?', example: 'e.g. Take the minutes, send the agenda, keep the trustee list.', draft: 'Helps run the marae and looks after the duties on this card.' },
   { key: 'where_things_are', label: 'Where are the things I need?', example: 'e.g. Minutes and the charter are in the Drive folder called Secretary.', draft: 'Files are in Documents. Ask the Secretary where anything else is kept.' },
-  { key: 'who_to_ask', label: 'Who can I ask?', example: 'e.g. The chair, or the person who had the job before.', draft: 'Ask the Chairperson, or the person who had this job before.' },
+  { key: 'who_to_ask', label: 'Who can I ask?', example: 'e.g. The chair, or the person who had the job before.', draft: 'Ask another trustee, or the person who had this job before.' },
   { key: 'due_this_year', label: 'What is due this year?', example: 'e.g. The AGM, the annual return, insurance renewal.', draft: 'AGM. Annual return. Insurance renewal.' },
   { key: 'open_now', label: 'What is open right now?', example: 'e.g. Waiting on the accountant for the accounts.', draft: 'Anything started and not finished, like a quote or a repair.' },
 ];
