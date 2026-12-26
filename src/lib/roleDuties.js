@@ -43,7 +43,7 @@ export const STARTER_DUTIES = {
   treasurer: ['Keep the accounts', 'Pay the bills', 'Report to each hui', 'Get the accounts to the accountant', 'Funder reports'],
   trustee_1: [],
   trustee_2: [],
-  [UNASSIGNED]: ['Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Kitchen and kai'],
+  [UNASSIGNED]: ['Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Marae gear: kitchen, linen, mattresses, pillows'],
 };
 
 export const MAX_DUTIES = 40;

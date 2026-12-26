@@ -87,7 +87,7 @@ test('Move puts a duty on the other role, saves the new role first, and can be u
   await pickMove('unassigned', 'Repairs and maintenance');
   const select = card('unassigned').querySelector('select[aria-label="Move Repairs and maintenance to another role"]');
   const offered = [...select.querySelectorAll('option')].map(o => o.textContent);
-  expect(offered).toEqual(['Move to…', 'Chairperson', 'Secretary', 'Treasurer', 'Trustee 1', 'Trustee 2']);
+  expect(offered).toEqual(['Move to…', 'Chairperson – Hemi Walker', 'Secretary', 'Treasurer', 'Trustee 1 – empty', 'Trustee 2 – empty']);
   await act(async () => { change(select, 'treasurer'); });
   await flush();
   expect(mockUpserts.map(u => u.role_key)).toEqual(['treasurer', 'unassigned']);
@@ -122,17 +122,17 @@ test('a role with no duties offers the Other trustee duties duties to pick, and 
   await openDuties('trustee_1');
   const box = container.querySelector('[data-testid="suggest-trustee_1"]');
   const dd = box.querySelector('select');
-  expect([...dd.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick from Other trustee duties…', 'Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Kitchen and kai']);
+  expect([...dd.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick from Other trustee duties…', 'Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Marae gear: kitchen, linen, mattresses, pillows']);
   await act(async () => { card('trustee_1').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   expect(card('trustee_1').textContent).toContain('Type a duty first, or pick one above.');
   expect(mockUpserts).toHaveLength(0);
-  await act(async () => { change(dd, 'Kitchen and kai'); });
+  await act(async () => { change(dd, 'Marae gear: kitchen, linen, mattresses, pillows'); });
   await flush();
   expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1', 'unassigned']);
-  expect(mockUpserts[0].duties).toEqual(['Kitchen and kai']);
-  expect(card('trustee_1').textContent).toContain('Kitchen and kaiMove');
+  expect(mockUpserts[0].duties).toEqual(['Marae gear: kitchen, linen, mattresses, pillows']);
+  expect(card('trustee_1').textContent).toContain('Marae gear: kitchen, linen, mattresses, pillowsMove');
   expect(card('trustee_1').textContent).not.toContain('Repairs and maintenanceMove');
-  expect(container.querySelector('[data-testid="suggest-trustee_1"]').textContent).not.toContain('Kitchen and kai');
+  expect(container.querySelector('[data-testid="suggest-trustee_1"]').textContent).not.toContain('Marae gear: kitchen, linen, mattresses, pillows');
 });
 
 test('removing a duty can be undone', async () => {
@@ -179,11 +179,20 @@ test('the role note form saves the five answers along with the role’s duties',
   expect(saved.duties).toContain('Keep the accounts');
 });
 
+test('role drop-downs show who holds each role, and empty Trustee slots say empty', async () => {
+  await render();
+  const opts = [...container.querySelector('select[aria-label="Pick a role for Aroha Test"]').querySelectorAll('option')].map(o => o.textContent);
+  expect(opts).toContain('Chairperson – Hemi Walker');
+  expect(opts).toContain('Trustee 1 – empty');
+  expect(opts).toContain('Secretary');
+});
+
 test('Trustee 1 has a Held by pick that sets the title, and the person leaves the Other trustees list', async () => {
   await render();
   const other = () => container.querySelector('[data-testid="other-trustees"]');
   expect(other().textContent).toContain('Aroha Test');
-  expect(other().textContent).not.toContain('Hemi Walker');
+  expect(other().querySelector('select[aria-label="Pick a role for Hemi Walker"]')).toBeNull();
+  expect(other().querySelector('select[aria-label="Pick a role for Aroha Test"]')).not.toBeNull();
   await act(async () => { change(card('trustee_1').querySelector('#held-by-trustee_1'), 'p1'); });
   await flush();
   expect(mockTitleWrites).toEqual([['p1', 'Trustee 1']]);
@@ -206,7 +215,7 @@ test('there is no Add a role button, and Other trustee duties says new things go
   expect([...container.querySelectorAll('button')].some(b => /Add a role/.test(b.textContent))).toBe(false);
   expect(card('unassigned').textContent).toContain('Add anything new here first.');
   const pick = container.querySelector('select[aria-label="Pick a role for Aroha Test"]');
-  expect([...pick.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick a role…', 'Chairperson', 'Secretary', 'Treasurer', 'Trustee 1', 'Trustee 2']);
+  expect([...pick.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick a role…', 'Chairperson – Hemi Walker', 'Secretary', 'Treasurer', 'Trustee 1 – empty', 'Trustee 2 – empty']);
 });
 
 test('a role of your own saved earlier is not shown as a card', async () => {
