@@ -91,7 +91,7 @@ test('Move puts a duty on the other role, saves the new role first, and can be u
   expect(mockUpserts.map(u => u.role_key)).toEqual(['treasurer', 'unassigned']);
   expect(mockUpserts[0].duties).toContain('Repairs and maintenance');
   await openDuties('treasurer');
-  expect(card('treasurer').textContent).toContain('Repairs and maintenance');
+  expect(card('treasurer').textContent).toContain('Repairs and maintenanceMove');
   expect(card('unassigned').textContent).not.toContain('Repairs and maintenance');
   expect(container.textContent).toContain('Moved “Repairs and maintenance” to Treasurer.');
 
@@ -99,7 +99,7 @@ test('Move puts a duty on the other role, saves the new role first, and can be u
   await act(async () => { undo.click(); });
   await flush();
   expect(card('unassigned').textContent).toContain('Repairs and maintenance');
-  expect(card('treasurer').textContent).not.toContain('Repairs and maintenance');
+  expect(card('treasurer').textContent).not.toContain('Repairs and maintenanceMove');
 });
 
 test('adding a duty saves it on that role only', async () => {
@@ -113,6 +113,24 @@ test('adding a duty saves it on that role only', async () => {
   expect(mockUpserts[0].role_key).toBe('treasurer');
   expect(mockUpserts[0].duties).toHaveLength(6);
   expect(mockUpserts[0].duties[5]).toBe('Look after the urupā');
+});
+
+test('a role with no duties offers the Kept for later duties to pick, and Add with nothing typed says what to do', async () => {
+  await render();
+  await openDuties('trustee_1');
+  const box = container.querySelector('[data-testid="suggest-trustee_1"]');
+  expect(box.textContent).toContain('Repairs and maintenance');
+  expect(box.textContent).toContain('Kitchen and kai');
+  await act(async () => { card('trustee_1').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  expect(card('trustee_1').textContent).toContain('Type a duty first, or pick one above.');
+  expect(mockUpserts).toHaveLength(0);
+  await act(async () => { box.querySelector('button[aria-label="Give Kitchen and kai to Trustee 1"]').click(); });
+  await flush();
+  expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1', 'unassigned']);
+  expect(mockUpserts[0].duties).toEqual(['Kitchen and kai']);
+  expect(card('trustee_1').textContent).toContain('Kitchen and kaiMove');
+  expect(card('trustee_1').textContent).not.toContain('Repairs and maintenanceMove');
+  expect(container.querySelector('[data-testid="suggest-trustee_1"]').textContent).not.toContain('Kitchen and kai');
 });
 
 test('removing a duty can be undone', async () => {
@@ -317,4 +335,33 @@ test('Set up recurring jobs shows only on a role that is switched on in Role Set
   await act(async () => { btn(card('secretary')).click(); });
   await flush(); await flush();
   expect(container.textContent).toContain('Secretary Role Setup');
+});
+
+test('a duty can be typed and added to Trustee 1 by pressing the Add button', async () => {
+  await render();
+  await openDuties('trustee_1');
+  await act(async () => { change(card('trustee_1').querySelector('input[aria-label="Add a duty to Trustee 1"]'), 'Look after the urupā'); });
+  const add = [...card('trustee_1').querySelectorAll('form button')].find(b => b.textContent === 'Add');
+  await act(async () => { add.click(); });
+  await flush();
+  expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1']);
+  expect(card('trustee_1').textContent).toContain('Look after the urupāMove');
+  expect(card('trustee_1').querySelector('input[aria-label="Add a duty to Trustee 1"]').value).toBe('');
+  expect(card('trustee_1').querySelector('[data-testid="card-msg-trustee_1"]').textContent).toBe('Added “Look after the urupā”.');
+});
+
+test('adding a duty that is already there says so on the card, and a failed save says so on the card', async () => {
+  await render();
+  await openDuties('treasurer');
+  const typeAndAdd = async text => {
+    await act(async () => { change(card('treasurer').querySelector('input[aria-label="Add a duty to Treasurer"]'), text); });
+    await act(async () => { card('treasurer').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    await flush();
+  };
+  await typeAndAdd('keep the accounts');
+  expect(card('treasurer').querySelector('[data-testid="card-msg-treasurer"]').textContent).toBe('That duty is already here.');
+  expect(mockUpserts).toHaveLength(0);
+  mockUpsertError = { message: 'denied' };
+  await typeAndAdd('Look after the urupā');
+  expect(card('treasurer').querySelector('[data-testid="card-msg-treasurer"]').textContent).toBe('Could not save that. Please try again.');
 });
