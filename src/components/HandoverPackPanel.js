@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { buildHandoverPack, handoverPackToText } from '../lib/handoverPack';
 import { fetchTrusteeDecisions } from '../lib/trusteeWorkload';
-import { TITLE_MATCH, buildRoleList, dutiesByRole } from '../lib/roleDuties';
+import { TITLE_MATCH, titleParts, buildRoleList, dutiesByRole } from '../lib/roleDuties';
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -124,7 +124,8 @@ export function TrusteeHandoverModal({ trustee, onClose }) {
         rows = r?.data || [];
       } catch (e) { rows = []; }
       const roles = buildRoleList([], rows.map(x => x.role_key));
-      const key = Object.keys(TITLE_MATCH).find(k => TITLE_MATCH[k].test(trustee.title || ''));
+      const parts = titleParts(trustee.title);
+      const key = Object.keys(TITLE_MATCH).find(k => parts.some(part => TITLE_MATCH[k].test(part)));
       const role = key ? roles.find(x => x.key === key) : null;
       if (!live) return;
       setState({
