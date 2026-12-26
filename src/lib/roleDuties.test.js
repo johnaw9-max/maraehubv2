@@ -115,3 +115,14 @@ test('main and backup are told apart on a title, and "Health and safety" is not 
   expect(titleWithoutRole('Health and safety / Treasurer', 'treasurer', 'Treasurer')).toBe('Health and safety');
   expect(titleParts('Secretary and Treasurer')).toEqual(['Secretary', 'Treasurer']);
 });
+
+test('a Deputy, Vice or Assistant does not hold the office, but the Chairman does', () => {
+  expect(holdMode('Deputy Chairman — Wharekai Rebuild / Trustee 3', 'chairperson', 'Chairperson')).toBeNull();
+  expect(holdMode('Vice Chairperson', 'chairperson', 'Chairperson')).toBeNull();
+  expect(holdMode('Assistant Secretary', 'secretary', 'Secretary')).toBeNull();
+  expect(holdMode('Chairman', 'chairperson', 'Chairperson')).toBe('main');
+  expect(holdMode('Treasurer / Chairperson (backup)', 'chairperson', 'Chairperson')).toBe('backup');
+  expect(holdMode('Deputy Chairman / Chairperson (backup)', 'chairperson', 'Chairperson')).toBe('backup');
+  expect(titleWithRole('Deputy Chairman — Wharekai Rebuild / Trustee 3', 'chairperson', 'Chairperson', 'backup')).toBe('Deputy Chairman — Wharekai Rebuild / Trustee 3 / Chairperson (backup)');
+  expect(titleWithoutRole('Deputy Chairman / Chairperson (backup)', 'chairperson', 'Chairperson', 'backup')).toBe('Deputy Chairman');
+});

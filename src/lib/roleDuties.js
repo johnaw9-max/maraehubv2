@@ -6,7 +6,13 @@
 export const UNASSIGNED = 'unassigned';
 
 // A trustee's title tells which role they hold. Read it, never copy it.
-export const TITLE_MATCH = { chairperson: /chair/i, secretary: /secretar/i, treasurer: /treasur/i };
+// A Deputy, Vice or Assistant is not the office holder, so "Deputy Chairman" does not count as the Chairperson.
+const NOT_DEPUTY = '^(?!.*\\b(deputy|vice|assistant)\\b).*';
+export const TITLE_MATCH = {
+  chairperson: new RegExp(`${NOT_DEPUTY}chair`, 'i'),
+  secretary: new RegExp(`${NOT_DEPUTY}secretar`, 'i'),
+  treasurer: new RegExp(`${NOT_DEPUTY}treasur`, 'i'),
+};
 
 // The title that means a trustee holds this role: the office words above, or "Trustee 1", "Trustee 2" and so on.
 export function titleMatchFor(roleKey, label) {
