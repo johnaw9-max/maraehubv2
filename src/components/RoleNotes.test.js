@@ -122,17 +122,17 @@ test('a role with no duties offers the Other trustee duties duties to pick, and 
   await openDuties('trustee_1');
   const box = container.querySelector('[data-testid="suggest-trustee_1"]');
   const dd = box.querySelector('select');
-  expect([...dd.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick from Other trustee duties…', 'Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Kitchen and kai']);
+  expect([...dd.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick from Other trustee duties…', 'Repairs and maintenance', 'Marae bookings', 'Projects and funding', 'Health and safety', 'Marae gear: kitchen, linen, mattresses, pillows']);
   await act(async () => { card('trustee_1').querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   expect(card('trustee_1').textContent).toContain('Type a duty first, or pick one above.');
   expect(mockUpserts).toHaveLength(0);
-  await act(async () => { change(dd, 'Kitchen and kai'); });
+  await act(async () => { change(dd, 'Marae gear: kitchen, linen, mattresses, pillows'); });
   await flush();
   expect(mockUpserts.map(u => u.role_key)).toEqual(['trustee_1', 'unassigned']);
-  expect(mockUpserts[0].duties).toEqual(['Kitchen and kai']);
-  expect(card('trustee_1').textContent).toContain('Kitchen and kaiMove');
+  expect(mockUpserts[0].duties).toEqual(['Marae gear: kitchen, linen, mattresses, pillows']);
+  expect(card('trustee_1').textContent).toContain('Marae gear: kitchen, linen, mattresses, pillowsMove');
   expect(card('trustee_1').textContent).not.toContain('Repairs and maintenanceMove');
-  expect(container.querySelector('[data-testid="suggest-trustee_1"]').textContent).not.toContain('Kitchen and kai');
+  expect(container.querySelector('[data-testid="suggest-trustee_1"]').textContent).not.toContain('Marae gear: kitchen, linen, mattresses, pillows');
 });
 
 test('removing a duty can be undone', async () => {
