@@ -4,7 +4,7 @@ import FormError from './FormError';
 import { HandoverPackPanel } from './HandoverPackPanel';
 import RoleSetupModal from './RoleSetup';
 import { ROLE_QUESTIONS } from '../lib/handoverPack';
-import { UNASSIGNED, TITLE_MATCH, titleWithRole, titleWithoutRole, buildRoleList, nextTrusteeRole, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
+import { UNASSIGNED, TITLE_MATCH, titleWithRole, titleWithoutRole, buildRoleList, dutiesByRole, addDuty, removeDuty, moveDuty } from '../lib/roleDuties';
 
 function day(iso) {
   if (!iso) return '';
@@ -233,18 +233,6 @@ export default function RoleNotes({ isAdmin = false }) {
     await load();
   }
 
-  async function addTrustee() {
-    const next = nextTrusteeRole(roles);
-    if (!next) return;
-    setError('');
-    const { error: e } = await supabase.from('role_notes').upsert(
-      { role_key: next.key, role_name: next.label, duties: [], updated_by: userName || null, updated_at: new Date().toISOString() },
-      { onConflict: 'role_key' },
-    );
-    if (e) { setError('Could not add that. Please try again.'); return; }
-    await load();
-  }
-
   function startEdit(key) {
     const row = rows[key] || {};
     const f = {};
@@ -303,7 +291,9 @@ export default function RoleNotes({ isAdmin = false }) {
     await load();
   }
 
-  const packRole = packKey ? roles.find(r => r.key === packKey) : null;
+  const officeTitle = t => Object.values(TITLE_MATCH).some(re => re.test(t.title || ''));
+  const otherTrustees = trustees.filter(t => !officeTitle(t));
+  const packRole = packKey === 'other' ? { key: 'other', label: 'Trustee' } : packKey ? roles.find(r => r.key === packKey) : null;
 
   const packPanel = packRole ? (
     <HandoverPackPanel
@@ -353,7 +343,7 @@ export default function RoleNotes({ isAdmin = false }) {
         </div>
       )}
 
-      {roles.map(r => (
+      {roles.filter(r => !/^trustee_\d+$/.test(r.key) || (duties[r.key] || []).length > 0 || rows[r.key]).map(r => (
         <RoleCard
           key={r.key}
           role={r}
@@ -376,6 +366,24 @@ export default function RoleNotes({ isAdmin = false }) {
         />
       ))}
 
+      {otherTrustees.length > 0 && (
+        <div data-testid="other-trustees" style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px', marginBottom: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Other trustees</div>
+          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>Trustees without an office. Their jobs are in their handover pack.</div>
+          {otherTrustees.map(t => {
+            const name = t.full_name.trim();
+            const extra = (t.title || '').trim();
+            return (
+              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #f1f1f1', flexWrap: 'wrap' }}>
+                <span style={{ flex: '1 1 160px', fontSize: 14 }}>{name}{extra && !/^trustee$/i.test(extra) ? ` — ${extra}` : ''}</span>
+                <button className="btn-secondary" type="button" aria-label={`Handover pack for ${name}`} onClick={() => { setPackPerson(name); setPackKey('other'); }}>Handover pack</button>
+              </div>
+            );
+          })}
+          {packKey === 'other' && packPanel}
+        </div>
+      )}
+
       {setupKey && (
         <RoleSetupModal
           trustee={{ full_name: holderOf(setupKey) || '', email: '' }}
@@ -385,9 +393,6 @@ export default function RoleNotes({ isAdmin = false }) {
         />
       )}
 
-      {nextTrusteeRole(roles) && (
-        <button className="btn-secondary" type="button" onClick={addTrustee}>+ Add another trustee</button>
-      )}
     </div>
   );
 }
