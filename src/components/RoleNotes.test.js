@@ -203,31 +203,27 @@ test('the role note form saves the five answers along with the role’s duties',
 
 test('role drop-downs show who holds each role, and empty Trustee slots say empty', async () => {
   await render();
-  const opts = [...container.querySelector('select[aria-label="Pick a role for Aroha Test"]').querySelectorAll('option')].map(o => o.textContent);
+  await openPool();
+  await pickMove('unassigned', 'Repairs and maintenance');
+  const opts = [...card('unassigned').querySelector('select[aria-label="Move Repairs and maintenance to another role"]').querySelectorAll('option')].map(o => o.textContent);
   expect(opts).toContain('Chairperson – Hemi Walker');
   expect(opts).toContain('Trustee 1 – empty');
   expect(opts).toContain('Secretary');
 });
 
-test('Trustee 1 has a Held by pick that sets the title, and the person leaves the Other trustees list', async () => {
+test('Trustee 1 has a Held by pick that sets the title', async () => {
   await render();
-  const other = () => container.querySelector('[data-testid="other-trustees"]');
-  expect(other().textContent).toContain('Aroha Test');
-  expect(other().querySelector('select[aria-label="Pick a role for Hemi Walker"]')).toBeNull();
-  expect(other().querySelector('select[aria-label="Pick a role for Aroha Test"]')).not.toBeNull();
   await act(async () => { change(card('trustee_1').querySelector('#held-by-trustee_1'), 'p1'); });
   await flush();
   expect(mockTitleWrites).toEqual([['p1', 'Trustee 1']]);
   expect(card('trustee_1').querySelector('#held-by-trustee_1').value).toBe('p1');
-  expect(container.querySelector('[data-testid="other-trustees"]')).toBeNull();
 });
 
-test('Other trustees only offers a role pick, not a second handover pack button', async () => {
+test('there is no Other trustees list on the page', async () => {
   await render();
-  const other = container.querySelector('[data-testid="other-trustees"]');
-  expect(other.textContent).toContain('Aroha Test');
-  expect(other.textContent).toContain('Not on a role yet. Pick one.');
-  expect(other.querySelector('button[aria-label^="Handover pack for"]')).toBeNull();
+  expect(container.querySelector('[data-testid="other-trustees"]')).toBeNull();
+  expect(container.textContent).not.toContain('Other trustees');
+  expect(container.querySelector('select[aria-label^="Pick a role for"]')).toBeNull();
 });
 
 
@@ -236,8 +232,6 @@ test('there is no Add a role button, and Other trustee duties says new things go
   await render();
   expect([...container.querySelectorAll('button')].some(b => /Add a role/.test(b.textContent))).toBe(false);
   expect(card('unassigned').textContent).toContain('Add anything new here first.');
-  const pick = container.querySelector('select[aria-label="Pick a role for Aroha Test"]');
-  expect([...pick.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Pick a role…', 'Chairperson – Hemi Walker', 'Secretary', 'Treasurer', 'Trustee 1 – empty', 'Trustee 2 – empty']);
 });
 
 test('a role of your own saved earlier is not shown as a card', async () => {
@@ -280,9 +274,9 @@ test('Cancel on a delete changes nothing, and a non-admin sees no Delete', async
   expect(container.querySelector('button[aria-label^="Delete"]')).toBeNull();
 });
 
-test('a trustee who is not an admin cannot pick a role in Other trustees', async () => {
+test('a trustee who is not an admin cannot change who holds a role', async () => {
   await render(false);
-  expect(container.querySelector('select[aria-label="Pick a role for Aroha Test"]').disabled).toBe(true);
+  expect(card('chairperson').querySelector('#held-by-chairperson')).toBeNull();
 });
 
 test('adding another trustee saves Trustee 3 with no duties and shows its card', async () => {
@@ -344,15 +338,6 @@ test('Cancel changes nothing', async () => {
   expect(mockTitleWrites).toHaveLength(0);
   expect(container.querySelector('[data-testid="pending-chairperson"]')).toBeNull();
 });
-
-test('picking a role for someone in Other trustees asks the same question when it is already held', async () => {
-  await render();
-  await act(async () => { change(container.querySelector('select[aria-label="Pick a role for Aroha Test"]'), 'chairperson'); });
-  await flush();
-  expect(container.querySelector('[data-testid="pending-chairperson"]')).not.toBeNull();
-  expect(mockTitleWrites).toHaveLength(0);
-});
-
 
 test('a role nobody holds gets the person picked as the main holder', async () => {
   await render();
