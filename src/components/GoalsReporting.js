@@ -735,9 +735,9 @@ export default function GoalsReporting() {
                     </div>
                     {/* Goal name + description */}
                     <div style={{ minWidth: 0, paddingRight: 12 }}>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{goal.name}</div>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', marginBottom: 2, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{goal.name}</div>
                       {goal.description && (
-                        <div style={{ fontSize: 14, color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{goal.description}</div>
+                        <div style={{ fontSize: 14, color: 'var(--text3)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{goal.description}</div>
                       )}
                     </div>
                     {/* Focus Area / Related Module */}

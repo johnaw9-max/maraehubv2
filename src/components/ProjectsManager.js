@@ -498,7 +498,7 @@ export default function ProjectsManager() {
                   </button>
 
                   {/* Title */}
-                  <div style={{ fontSize: 14, color: done ? 'var(--text3)' : 'var(--text1)', textDecoration: done ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: 14, color: done ? 'var(--text3)' : 'var(--text1)', textDecoration: done ? 'line-through' : 'none', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                     {st.title}
                   </div>
 
