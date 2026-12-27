@@ -1362,10 +1362,11 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         <ListRow
           onClick={() => toggleCompactExpand(item.id)}
           marker={<span aria-hidden="true" data-testid="row-chevron" style={{ fontSize: 14, color: 'var(--text2)', width: 14, flexShrink: 0 }}>{isExpanded ? '▾' : '▸'}</span>}
-          chip={onTasks ? <span data-testid="on-tasks" style={{ ...SCHEDULE_PILL, background: '#e8f4ef', color: '#1a4a3a' }}>On Tasks</span> : null}
           title={<span title={item.name}>{item.name}</span>}
           titleStyle={isExpanded ? { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' } : undefined}
           meta={[
+            // After the name, so every job name starts in the same place down the list.
+            onTasks ? <span key="ontasks" data-testid="on-tasks" style={{ ...SCHEDULE_PILL, background: '#e8f4ef', color: '#1a4a3a' }}>On Tasks</span> : null,
             reasonKind(item) ? <span key="reason" data-testid="reason-kind" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span> : null,
             <span key="owner" data-testid="row-owner" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{item.responsible_name ? '👤 ' + item.responsible_name : 'No owner yet'}</span>,
             item.due_date
