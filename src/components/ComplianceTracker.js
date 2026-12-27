@@ -46,6 +46,9 @@ function MaintenanceHowItWorks({ open, onToggle }) {
       <div data-testid="schedule-oneline" style={{ fontSize: 14, marginTop: 6 }}>
         Your regular jobs and when each is due. They stay on this list all year. Do each job on the Tasks page.
       </div>
+      <div data-testid="schedule-oneline-2" style={{ fontSize: 14, marginTop: 4, color: 'var(--text2)' }}>
+        A job does not apply to you? Choose "Mark as not applicable to us". A job is missing? Use "+ Add Item".
+      </div>
       {open && (
       <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
         This list shows your regular jobs and when each is due. You do not tick anything off here, and jobs never leave this list. When a job is due, a task appears on the Tasks page. Do the job there and complete the task. MaraeHub saves it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and moves the next date on for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button here.' : ''}
