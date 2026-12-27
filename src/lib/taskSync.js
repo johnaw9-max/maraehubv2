@@ -59,6 +59,20 @@ export async function ensureTask({ title, description, assigned_to, due_date, pr
     .limit(1);
   if (existing && existing.length > 0) return;
 
+  // An action task made before titles were cut at a whole word has the old title.
+  // Look it up by its action id too, so a second task is never made for the same action.
+  const actionId = title.startsWith('ACTION: ') ? parseSourceId(description) : null;
+  if (actionId) {
+    const { data: sameAction } = await supabase
+      .from('tasks')
+      .select('id')
+      .like('title', 'ACTION: %')
+      .like('description', `%[source_id:${actionId}]%`)
+      .in('status', ['open', 'in-progress'])
+      .limit(1);
+    if (sameAction && sameAction.length > 0) return;
+  }
+
   // Cancel any lingering UPCOMING task for the same source item
   const sourceId = parseSourceId(description);
   if (sourceId) {
