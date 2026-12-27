@@ -73,7 +73,8 @@ create table if not exists assets (
   quantity integer,
   last_stocktake date,
   entity_id uuid,
-  linked_document_id uuid
+  linked_document_id uuid,
+  source_meeting_id uuid
 );
 
 alter table assets add constraint assets_pkey PRIMARY KEY (id);
@@ -339,7 +340,11 @@ create table if not exists compliance_items (
   source_keys text[] not null default '{}',
   asset_id uuid,
   is_audit boolean not null default false,
-  is_key boolean not null default false
+  is_key boolean not null default false,
+  framework_class text,
+  framework_class_note text,
+  applicability_test text,
+  applies text not null default 'not_answered'::text
 );
 
 alter table compliance_items add constraint compliance_items_pkey PRIMARY KEY (id);
@@ -1185,7 +1190,9 @@ create table if not exists grants (
   notes text,
   created_at timestamp without time zone default now(),
   owner text,
-  source_url text
+  source_url text,
+  checklist jsonb not null default '{}'::jsonb,
+  source_meeting_id uuid
 );
 
 alter table grants add constraint grants_pkey PRIMARY KEY (id);
@@ -1664,7 +1671,8 @@ create table if not exists risk_register (
   compliance_item_id uuid,
   asset_id uuid,
   workflow_prompt_dismissed_at timestamp with time zone,
-  last_reminded_at timestamp with time zone
+  last_reminded_at timestamp with time zone,
+  source_meeting_id uuid
 );
 
 alter table risk_register add constraint risk_register_pkey PRIMARY KEY (id);
@@ -2371,6 +2379,45 @@ begin
 end;
 $function$
 ;
+
+-- Added 28 Dec 2026: catch-up for three more tables that exist on the live databases. Names and
+-- types follow the migrations named below; keys, policies and grants are in those files.
+-- calendar_events: 20261127130000 and 20261127140000
+create table if not exists calendar_events (
+  id uuid not null default gen_random_uuid(),
+  title text not null,
+  event_date date not null,
+  end_date date,
+  note text,
+  created_by uuid default auth.uid(),
+  created_at timestamp with time zone default now(),
+  series_id uuid
+);
+
+-- role_notes: 20261225120000
+create table if not exists role_notes (
+  id uuid not null default gen_random_uuid(),
+  role_key text not null,
+  role_name text not null,
+  duties jsonb not null default '[]'::jsonb,
+  what_it_does text not null default ''::text,
+  where_things_are text not null default ''::text,
+  who_to_ask text not null default ''::text,
+  due_this_year text not null default ''::text,
+  open_now text not null default ''::text,
+  updated_by text,
+  updated_at timestamp with time zone not null default now(),
+  created_at timestamp with time zone not null default now()
+);
+
+-- notification_send_log: 20261105044059 and 20261105082009
+create table if not exists notification_send_log (
+  id bigint generated always as identity,
+  user_id uuid,
+  caller text not null,
+  recipient_count integer not null,
+  created_at timestamp with time zone not null default now()
+);
 
 -- ──────────────────────────────────────────────────────────────────────────────
 -- TRIGGERS

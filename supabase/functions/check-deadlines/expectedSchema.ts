@@ -35,7 +35,8 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "quantity",
     "last_stocktake",
     "entity_id",
-    "linked_document_id"
+    "linked_document_id",
+    "source_meeting_id"
   ],
   "audit_log": [
     "id",
@@ -153,7 +154,11 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "source_keys",
     "asset_id",
     "is_audit",
-    "is_key"
+    "is_key",
+    "framework_class",
+    "framework_class_note",
+    "applicability_test",
+    "applies"
   ],
   "contacts": [
     "id",
@@ -448,7 +453,9 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "notes",
     "created_at",
     "owner",
-    "source_url"
+    "source_url",
+    "checklist",
+    "source_meeting_id"
   ],
   "incidents": [
     "id",
@@ -633,7 +640,8 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "compliance_item_id",
     "asset_id",
     "workflow_prompt_dismissed_at",
-    "last_reminded_at"
+    "last_reminded_at",
+    "source_meeting_id"
   ],
   "role_configs": [
     "role_key",
@@ -880,5 +888,36 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     "with_date",
     "overdue",
     "max_owned"
+  ],
+  "calendar_events": [
+    "id",
+    "title",
+    "event_date",
+    "end_date",
+    "note",
+    "created_by",
+    "created_at",
+    "series_id"
+  ],
+  "role_notes": [
+    "id",
+    "role_key",
+    "role_name",
+    "duties",
+    "what_it_does",
+    "where_things_are",
+    "who_to_ask",
+    "due_this_year",
+    "open_now",
+    "updated_by",
+    "updated_at",
+    "created_at"
+  ],
+  "notification_send_log": [
+    "id",
+    "user_id",
+    "caller",
+    "recipient_count",
+    "created_at"
   ]
 };
