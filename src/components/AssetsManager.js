@@ -619,10 +619,10 @@ export default function AssetsManager({ onStartWorkflow }) {
                     style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', cursor: 'pointer' }}
                   >
                     <div style={{ fontSize: 18, flexShrink: 0 }}>{ICONS[a.category] || '📦'}</div>
-                    <div style={{ flex: '1 1 180px', minWidth: 0, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ flex: '1 1 180px', minWidth: 0, fontSize: 14, fontWeight: 600, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                       {a.name}
                     </div>
-                    <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 14, color: 'var(--text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: 14, color: 'var(--text2)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                       {isInv ? (a.inventory_category || 'Inventory') : (a.category === 'Non-asset' ? 'Service' : a.category)} · {a.location || 'No location'}
                     </div>
                     {entityName && (

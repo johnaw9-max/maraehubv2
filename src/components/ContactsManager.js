@@ -659,7 +659,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                         {c.company && <div style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', gap: 5 }}><span>🏢</span>{c.company}</div>}
                         {c.phone   && <div style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', gap: 5 }}><span>📞</span><a href={`tel:${c.phone}`} style={{ color: 'var(--brand-light)', textDecoration: 'none' }}>{c.phone}</a></div>}
                         {c.email   && <div style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', gap: 5, overflow: 'hidden' }}><span style={{ flexShrink: 0 }}>✉️</span><a href={`mailto:${c.email}`} style={{ color: 'var(--brand-light)', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.email}</a></div>}
-                        {c.notes   && <div style={{ fontSize: 11, color: 'var(--text3)', fontStyle: 'italic', lineHeight: 1.4 }}>{c.notes.length > 80 ? c.notes.slice(0, 80) + '…' : c.notes}</div>}
+                        {c.notes   && <div style={{ fontSize: 11, color: 'var(--text3)', fontStyle: 'italic', lineHeight: 1.4 }}>{c.notes}</div>}
                         {c.document_url && (
                           <button
                             onClick={() => handleOpenAttachment(c)}

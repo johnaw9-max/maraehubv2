@@ -328,7 +328,7 @@ export default function ContractorsDirectory() {
                   )}
                   {c.notes && (
                     <div style={{ fontSize: 12, color: 'var(--text3)', fontStyle: 'italic', marginTop: 2, lineHeight: 1.5 }}>
-                      {c.notes.length > 100 ? c.notes.slice(0, 100) + '…' : c.notes}
+                      {c.notes}
                     </div>
                   )}
                   {c.document_url && (
