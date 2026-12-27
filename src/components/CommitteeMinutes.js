@@ -10,6 +10,7 @@ import { MAX_NOTES_CHARS, notesTooLong } from '../lib/notesLimit';
 import useEntities from '../lib/useEntities';
 import { sendNotification, getEmailByName, meetingActionBody } from '../lib/notify';
 import { ensureTask, closeLinkedTask } from '../lib/taskSync';
+import { actionTitle, fullActionNote } from '../lib/actionTitle';
 import { isResolutionOpen } from '../lib/resolutionStatus';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import MinutesReader from './MinutesReader';
@@ -649,10 +650,9 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
     // goes overdue, ensureTask's title-dedup finds this same task instead of
     // creating a second, differently-tagged row (ClickUp 86d45fub4, F.1).
     if (!editActId && savedAction) {
-      const shortDesc = payload.description.slice(0, 80);
       await ensureTask({
-        title: `ACTION: ${shortDesc}`,
-        description: `Meeting action assigned. Hui: ${meeting.title}${meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''}. Due: ${payload.due_date || 'no due date'}. [source_id:${savedAction.id}]`,
+        title: actionTitle(payload.description),
+        description: `Meeting action assigned. Hui: ${meeting.title}${meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''}. Due: ${payload.due_date || 'no due date'}.${fullActionNote(payload.description)} [source_id:${savedAction.id}]`,
         assigned_to: payload.assigned_to,
         due_date: payload.due_date,
         priority: 'Medium',
@@ -1299,10 +1299,9 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
       .lt('due_date', todayStr);
     if (!overdueActions || !overdueActions.length) return;
     for (const a of overdueActions) {
-      const shortDesc = (a.description || '').slice(0, 80);
       await ensureTask({
-        title: `ACTION: ${shortDesc}`,
-        description: `Meeting action overdue.${a.meetings?.title ? ` Hui: ${a.meetings.title}${a.meetings.meeting_date ? ' (' + a.meetings.meeting_date + ')' : ''}.` : ''} Due: ${a.due_date}. Follow up immediately. [source_id:${a.id}]`,
+        title: actionTitle(a.description),
+        description: `Meeting action overdue.${a.meetings?.title ? ` Hui: ${a.meetings.title}${a.meetings.meeting_date ? ' (' + a.meetings.meeting_date + ')' : ''}.` : ''} Due: ${a.due_date}.${fullActionNote(a.description)} Follow up immediately. [source_id:${a.id}]`,
         assigned_to: a.assigned_to || null,
         due_date: todayStr,
         priority: 'High',

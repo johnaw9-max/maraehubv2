@@ -34,3 +34,18 @@ describe('answers update tasks', () => {
     expect(inFn).toHaveBeenCalledWith('status', ['open', 'in-progress']);
   });
 });
+
+describe('ensureTask does not double up an action task', () => {
+  beforeEach(() => supabase.from.mockReset());
+  const chain = (rows) => { const c = { select: () => c, eq: () => c, like: () => c, in: () => c, limit: () => Promise.resolve({ data: rows }) }; return c; };
+
+  test('an older task for the same action (old cut title) stops a second one', async () => {
+    const insert = jest.fn();
+    supabase.from.mockImplementation(() => ({ ...chain([]), insert }))
+      .mockImplementationOnce(() => chain([]))
+      .mockImplementationOnce(() => chain([{ id: 't1' }]));
+    const { ensureTask } = require('./taskSync');
+    await ensureTask({ title: 'ACTION: New cut title…', description: 'Meeting action overdue. [source_id:a1]' });
+    expect(insert).not.toHaveBeenCalled();
+  });
+});

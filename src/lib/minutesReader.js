@@ -1,3 +1,4 @@
+import { actionTitle, fullActionNote } from './actionTitle';
 import { supabase } from './supabase';
 import { logAudit } from './audit';
 import { ensureTask } from './taskSync';
@@ -122,8 +123,8 @@ export async function saveSuggestion(item, meeting) {
   // A job also goes onto the Task Board, the same way a hui action does. No email is sent.
   if (item.kind === 'task') {
     await ensureTask({
-      title: `ACTION: ${payload.description.slice(0, 80)}`,
-      description: `Meeting action assigned. Hui: ${meeting.title}${meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''}. Due: ${payload.due_date || 'no due date'}.${item.quote ? ' From the minutes: \u201C' + item.quote + '\u201D.' : ''} [source_id:${saved.id}] [source_meeting:${meeting.id}]`,
+      title: actionTitle(payload.description),
+      description: `Meeting action assigned. Hui: ${meeting.title}${meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''}. Due: ${payload.due_date || 'no due date'}.${fullActionNote(payload.description)}${item.quote ? ' From the minutes: \u201C' + item.quote + '\u201D.' : ''} [source_id:${saved.id}] [source_meeting:${meeting.id}]`,
       assigned_to: payload.assigned_to,
       due_date: payload.due_date,
       priority: 'Medium',
