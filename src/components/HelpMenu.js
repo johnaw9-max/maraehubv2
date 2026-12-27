@@ -210,12 +210,12 @@ const HELP_TOPICS = {
         { q: 'What is "Link to Existing Document"?', a: 'Instead of uploading a fresh copy of a supporting document every time, you can link a compliance item to a document already saved in your Document Library — useful when one document (like a full Emergency Preparedness Plan) is genuinely evidence for more than one compliance item. This is separate from the regular "Document" upload field above it — you can use either, or both, depending on whether the evidence already exists in your Document Library.' },
         { q: 'What is "Link to Existing Expense"?', a: 'If a compliance renewal has a real cost behind it — a fire extinguisher servicing invoice, a BWOF inspection fee — you can link the compliance item to the actual expense already recorded in Finance, instead of the two living as separate, disconnected records. Once linked, the item shows a "💰 Cost" badge with the real amount, and the expense itself shows a matching "🆘 Linked" badge back to the compliance item in Finance — so either screen tells you the full picture, not just half of it.' },
         { q: 'What is the "Ask a question" box?', a: [
-          { text: 'On the Compliance screen, type a question in everyday words (up to 500 characters), for example whether you need a written evacuation procedure, and press Ask.' },
+          { text: TASK_CYCLE_HELP ? 'On the ' + SCREEN_LABEL_HELP + ' page, press the "Ask a question" button under the first line. A box opens. Type a question in everyday words (up to 500 characters), for example whether you need a written evacuation procedure, and press Ask.' : 'On the Compliance screen, type a question in everyday words (up to 500 characters), for example whether you need a written evacuation procedure, and press Ask.' },
           { items: [
             'The answer is drawn only from your own items and the sources recorded for them. If there is no source, it says so.',
             'It is a draft for the trustees to decide. It is not legal advice.',
             'It uses AI, so it only works where your administrator has turned AI features on, and it asks for your OK the first time.',
-            'Press Hide to fold the box away. MaraeHub remembers your choice on that device.',
+            TASK_CYCLE_HELP ? 'Press Close to put the box away. The button only shows where your administrator has turned AI features on.' : 'Press Hide to fold the box away. MaraeHub remembers your choice on that device.',
           ]},
         ] },
         { q: 'What is the "Questions for your marae" box?', a: [
@@ -944,7 +944,7 @@ const HELP_TOPICS = {
           ]},
           { text: 'The link works once. If it says it has expired, go back and ask for a new one. Please do not forward the email to anyone.' },
         ] },
-        { q: 'Can I fold away the Getting Started list or the Ask box?', a: 'Yes. The Getting Started list in the side menu has a small ▲ / ▼ button next to "x of y" to fold it away and bring it back. The "Ask a question" box on the Compliance screen has Hide / Show. MaraeHub remembers what you chose on that device, so on a phone and a computer you may need to choose on each.' },
+        { q: 'Can I fold away the Getting Started list or the Ask box?', a: 'Yes. The Getting Started list in the side menu has a small ▲ / ▼ button next to "x of y" to fold it away and bring it back. ' + (TASK_CYCLE_HELP ? 'The "Ask a question" box on the ' + SCREEN_LABEL_HELP + ' page opens with its button and closes with Close.' : 'The "Ask a question" box on the Compliance screen has Hide / Show. MaraeHub remembers what you chose on that device, so on a phone and a computer you may need to choose on each.') },
         { q: 'What is the Marae Setup wizard?', a: 'When you first log in, MaraeHub guides you through a 5-step setup to configure your marae — name, location, iwi, hapū, and key details. This helps personalise your dashboard from day one.' },
         { q: 'What are the 5 setup steps?', a: [
           { items: [
