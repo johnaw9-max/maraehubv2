@@ -215,7 +215,7 @@ export default function HealthyMaraeReport({ onNavigate }) {
         </div>
         <div className="no-print" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => window.print()}>Print or save as PDF</button>
-          <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>Open Compliance</button>
+          <button type="button" className="btn" style={{ minHeight: 44, flex: 'none' }} onClick={() => onNavigate && onNavigate('compliance', { section: null })}>{(process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance') === 'Compliance' ? 'Open Compliance' : 'Open the ' + process.env.REACT_APP_COMPLIANCE_LABEL}</button>
         </div>
       </div>
 

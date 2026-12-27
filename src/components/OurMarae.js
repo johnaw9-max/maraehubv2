@@ -12,6 +12,8 @@ import RoleNotes from './RoleNotes';
 
 // Maintenance and compliance summary card. Switched on per app with REACT_APP_OUR_MARAE_COMPLIANCE_CARD=on.
 const COMPLIANCE_CARD = process.env.REACT_APP_OUR_MARAE_COMPLIANCE_CARD === 'on';
+const SCHEDULE_NAME = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+
 // Role notes and handover pack. Switched on per app with REACT_APP_ROLE_NOTES=on.
 const ROLE_NOTES_ON = process.env.REACT_APP_ROLE_NOTES === 'on';
 
@@ -191,7 +193,7 @@ export default function OurMarae({ isAdmin, onNavigate }) {
               {onNavigate && (
                 <button type="button" onClick={() => onNavigate('compliance')}
                   style={{ fontSize: 14, fontWeight: 600, color: TEAL, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                  See what was done and when, and what is next due →
+                  {SCHEDULE_NAME === 'Compliance' ? 'See what was done and when, and what is next due →' : 'Open the ' + SCHEDULE_NAME + ' →'}
                 </button>
               )}
             </CARD>

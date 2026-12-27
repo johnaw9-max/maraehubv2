@@ -36,6 +36,8 @@ import { OpenHuiContext } from '../lib/OpenHuiContext';
 
 // Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
 const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+// The new Maintenance Schedule screen has its own tiles, so the one-line count above it is left off.
+const TASK_CYCLE_ON = process.env.REACT_APP_TASK_CYCLE === 'on';
 
 const NAV_GROUPS = [
   {
@@ -608,9 +610,11 @@ export default function TrusteeDashboard({ profile, onLogout }) {
         {activeTab === 'compliance' && (
           <>
             {/* One quiet line instead of four big tiles */}
+            {!TASK_CYCLE_ON && (
             <div data-testid="compliance-summary-line" style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 12, minHeight: 20 }}>
               {kpiLoading.compliance ? '' : (kpis.compliance || []).map(t => `${t.icon} ${t.value} ${String(t.label).toLowerCase()}`).join('  ·  ')}
             </div>
+            )}
             <ComplianceTracker key={`${complianceOpenSection || 'items'}|${complianceSearch}`} initialSection={complianceOpenSection} initialSearch={complianceSearch} onStartWorkflow={handleStartWorkflow} onCreateRisk={handleCreateRisk} onNavigate={goToTab} />
           </>
         )}

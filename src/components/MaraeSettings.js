@@ -52,9 +52,12 @@ const GOOGLE_ERROR_MESSAGES = {
   unexpected: 'Something unexpected went wrong — please try again.',
 };
 
+// The screen's own name where an app calls it something else (e.g. Maintenance Schedule).
+const SCREEN_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+
 const NOTIF_LABELS = [
   { key: 'bookings',   icon: '📅', label: 'Booking Reminders',    desc: '48 hours before a confirmed booking' },
-  { key: 'compliance', icon: '✅', label: 'Compliance Alerts',     desc: 'Items due within 30 days' },
+  { key: 'compliance', icon: '✅', label: SCREEN_LABEL === 'Compliance' ? 'Compliance Alerts' : SCREEN_LABEL + ' Alerts', desc: 'Items due within 30 days' },
   { key: 'grants',     icon: '💰', label: 'Grant Deadlines',       desc: 'Deadlines within 14 days' },
   { key: 'actions',    icon: '📝', label: 'Overdue Actions',       desc: 'Meeting actions overdue by 7+ days' },
   { key: 'goals',      icon: '🎯', label: 'Goal Status Changes',   desc: 'Goals marked At Risk or Completed' },
