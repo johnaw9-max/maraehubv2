@@ -10,7 +10,7 @@ import React from 'react';
 //              Kept separate from `meta` so a module that, like Tasks,
 //              shows a badge before the title isn't forced to reorder it
 //              to after the title just to fit this component.
-//   title   -- the row's one-line ellipsized title text
+//   title   -- the row's title text; it wraps so the whole sentence shows
 //   meta    -- up to three nodes rendered after the title (date, owner,
 //              category, priority, etc. -- whatever the module needs)
 //   menu    -- an overflow-menu slot, last in the meta group
@@ -58,7 +58,7 @@ export default function ListRow({ marker, chip, leading, title, titleStyle, meta
         {leading}{leading ? ' ' : null}
         <span style={{
           fontSize: 14, fontWeight: 600, color: 'var(--text1)',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0,
+          whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.35, minWidth: 0,
           ...titleStyle,
         }}>
           {title}
