@@ -43,9 +43,15 @@ function MaintenanceHowItWorks({ open, onToggle }) {
         <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
         <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{open ? '▲ Hide' : '▼ Show'}</span>
       </button>
+      <div data-testid="schedule-oneline" style={{ fontSize: 14, marginTop: 6 }}>
+        Your regular jobs and when each is due. They stay on this list all year. Do each job on the Tasks page.
+      </div>
+      <div data-testid="schedule-oneline-2" style={{ fontSize: 14, marginTop: 4, color: 'var(--text2)' }}>
+        A job does not apply to you? Choose "Mark as not applicable to us". A job is missing? Use "+ Add Item".
+      </div>
       {open && (
       <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
-        This screen is your marae's schedule of recurring jobs: the regular checks and services, and when each is next due. It only lists the jobs. The work itself is done on the Tasks screen. When a job is coming due or overdue, a task for it appears on Tasks. Do the job there and complete the task. MaraeHub records it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and sets the next date for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button on this screen.' : ''}
+        This list shows your regular jobs and when each is due. You do not tick anything off here, and jobs never leave this list. When a job is due, a task appears on the Tasks page. Do the job there and complete the task. MaraeHub saves it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and moves the next date on for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button here.' : ''}
       </div>
       )}
     </div>
@@ -1631,7 +1637,7 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
                 }}
               >
                 <span>{(showNeverAssessed || searchingItems) ? '▲' : '▼'}</span>
-                <span>📋 Not checked yet — {neverAssessedItems.length} item{neverAssessedItems.length !== 1 ? 's' : ''}</span>
+                <span>📋 No date yet — {neverAssessedItems.length} item{neverAssessedItems.length !== 1 ? 's' : ''}</span>
               </button>
               {(showNeverAssessed || searchingItems) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
