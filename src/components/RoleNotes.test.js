@@ -222,12 +222,12 @@ test('Trustee 1 has a Held by pick that sets the title, and the person leaves th
   expect(container.querySelector('[data-testid="other-trustees"]')).toBeNull();
 });
 
-test('a trustee not placed on a role still has a handover pack in Other trustees', async () => {
+test('Other trustees only offers a role pick, not a second handover pack button', async () => {
   await render();
-  const btn = container.querySelector('[data-testid="other-trustees"] button[aria-label="Handover pack for Aroha Test"]');
-  await act(async () => { btn.click(); });
-  await flush();
-  expect(container.querySelector('[data-testid="other-trustees"] input[list="handover-trustees"]').value).toBe('Aroha Test');
+  const other = container.querySelector('[data-testid="other-trustees"]');
+  expect(other.textContent).toContain('Aroha Test');
+  expect(other.textContent).toContain('Not on a role yet. Pick one.');
+  expect(other.querySelector('button[aria-label^="Handover pack for"]')).toBeNull();
 });
 
 
