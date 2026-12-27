@@ -411,10 +411,13 @@ export async function cancelTasksForSource(sourceIds) {
 // completion handling at all) until the branch above was added -- now
 // 'reference', same as FINANCE:, since a deadline reminder being checked
 // off isn't proof the grant was actually submitted.
+// Tasks made from the schedule carry the schedule's own name where an app calls it something else.
+const SCHEDULE_NAME = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
+
 export const TASK_SOURCES = [
   { prefix: 'UPCOMING: ', label: 'Upcoming',        icon: '🟡', tab: 'tasks',      action: 'reference'  },
-  { prefix: 'OVERDUE: ',  label: 'Compliance',       icon: '✅', tab: 'compliance', action: 'actionable' },
-  { prefix: 'SET UP: ',   label: 'Compliance set-up', icon: '🧭', tab: 'compliance', action: 'reference'  },
+  { prefix: 'OVERDUE: ',  label: SCHEDULE_NAME,       icon: '✅', tab: 'compliance', action: 'actionable' },
+  { prefix: 'SET UP: ',   label: SCHEDULE_NAME + ' set-up', icon: '🧭', tab: 'compliance', action: 'reference'  },
   { prefix: 'PROJECT: ',  label: 'Projects',          icon: '📋', tab: 'projects',   action: 'actionable' },
   { prefix: 'SERVICE: ',  label: 'Asset Services',    icon: '🔧', tab: 'assets',     action: 'actionable' },
   { prefix: 'ACTION: ',   label: 'Meeting Actions',   icon: '📝', tab: 'minutes',    action: 'actionable' },

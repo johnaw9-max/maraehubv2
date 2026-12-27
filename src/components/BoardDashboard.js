@@ -1727,7 +1727,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 12 }}>
         {[
           {
-            icon: '📋', label: 'Compliance', level: complianceLevel, navTo: 'compliance',
+            icon: '📋', label: COMPLIANCE_LABEL, level: complianceLevel, navTo: 'compliance',
             // Actionable overdue/due-soon counts, not the compliant/assessed
             // fraction this used to show -- "0/8" was real but ambiguous to a
             // trustee (real numbers say 3 overdue, 5 due soon, 18 never

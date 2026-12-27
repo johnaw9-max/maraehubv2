@@ -7,8 +7,10 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 // The new Maintenance Schedule screen is switched on per app with REACT_APP_TASK_CYCLE=on.
 process.env.REACT_APP_TASK_CYCLE = 'on';
 process.env.REACT_APP_SCHEDULE_NO_DONE = 'on';
+process.env.REACT_APP_COMPLIANCE_LABEL = 'Maintenance Schedule';
 const ComplianceTracker = require('./ComplianceTracker').default;
 const { __reset, __setResponses } = require('../lib/supabase');
+const { TASK_SOURCES } = require('../lib/taskSync');
 
 jest.mock('../lib/supabase', () => {
   let responses = {};
@@ -218,5 +220,17 @@ describe('the More menu', () => {
     expect(c.textContent).toContain('Type your question in plain words');
     await click(q(c, 'ask-toggle'));
     expect(q(c, 'ask-compliance')).toBeNull();
+  });
+});
+
+describe('one name for the page', () => {
+  test('the page title is Maintenance Schedule', async () => {
+    const c = await renderScreen([EP_MARKER, OVERDUE]);
+    expect(c.textContent).toContain('Maintenance Schedule');
+  });
+
+  test('tasks made from the schedule are tagged with the same name', () => {
+    expect(TASK_SOURCES.find(t => t.prefix === 'OVERDUE: ').label).toBe('Maintenance Schedule');
+    expect(TASK_SOURCES.find(t => t.prefix === 'SET UP: ').label).toBe('Maintenance Schedule set-up');
   });
 });
