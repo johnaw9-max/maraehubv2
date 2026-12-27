@@ -30,31 +30,30 @@ const KEY_AUDIT = process.env.REACT_APP_KEY_AUDIT === 'on';
 const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
 // Marae that use the task cycle: the schedule only lists the recurring jobs and feeds the Task Board. REACT_APP_TASK_CYCLE=on.
 const TASK_CYCLE_ON = process.env.REACT_APP_TASK_CYCLE === 'on';
-const TASK_PROOF_ON = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
 
-// Explainer for the schedule: a one-line dropdown bar, closed by default, remembers if opened. The ❓ beside the screen name does the same.
-function useHowItWorks() { return usePersistedOpen('schedule_howto_v2', false); }
-
-function MaintenanceHowItWorks({ open, onToggle }) {
+// "More" menu on the Maintenance Schedule: the things most trustees open rarely (history, incidents, ask a question).
+function MoreMenu({ entries }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    function onOutside(e) { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); }
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [open]);
+  const list = entries.filter(Boolean);
+  if (list.length === 0) return null;
   return (
-    <div data-testid="schedule-howto" style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 16px', marginBottom: 14 }}>
-      <button type="button" data-testid="howto-toggle" aria-expanded={open} onClick={onToggle}
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
-        <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
-        <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{open ? '▲ Hide' : '▼ Show'}</span>
+    <span ref={wrapRef} style={{ position: 'relative' }}>
+      <button type="button" className="btn" data-testid="more-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)} style={{ fontSize: 14 }}>
+        More {open ? '▲' : '▼'}
       </button>
-      <div data-testid="schedule-oneline" style={{ fontSize: 14, marginTop: 6 }}>
-        Your regular jobs and when each is due. They stay on this list all year. Do each job on the Tasks page.
-      </div>
-      <div data-testid="schedule-oneline-2" style={{ fontSize: 14, marginTop: 4, color: 'var(--text2)' }}>
-        A job does not apply to you? Choose "Mark as not applicable to us". A job is missing? Use "+ Add Item".
-      </div>
       {open && (
-      <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>
-        This list shows your regular jobs and when each is due. You do not tick anything off here, and jobs never leave this list. When a job is due, a task appears on the Tasks page. Do the job there and complete the task. MaraeHub saves it{TASK_PROOF_ON ? ', keeps your proof,' : ''} and moves the next date on for you.{SCHEDULE_NO_DONE ? ' That is why there is no Done button here.' : ''}
-      </div>
+        <div style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 960, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: '0 6px 24px rgba(0,0,0,0.16)', minWidth: 220, overflow: 'hidden', padding: '4px 0' }}>
+          {list.map(e => <CMenuItem key={e.label} label={e.label} onClick={() => { e.onClick(); setOpen(false); }} />)}
+        </div>
       )}
-    </div>
+    </span>
   );
 }
 
@@ -356,6 +355,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const [section, setSection]   = useState(initialSection || 'items');
   const [setupOpen, setSetupOpen]   = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
+  // Maintenance Schedule screen (task-cycle marae): who looks after it, how many rows show, the Ask box, open tasks.
+  const [ownerFilter, setOwnerFilter] = useState('all');
+  const [showAllDated, setShowAllDated] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [aiOn, setAiOn] = useState(false);
+  const [openTaskIds, setOpenTaskIds] = useState(new Set());
   const [catFilter, setCatFilter] = useState('all');
   // null = not chosen yet: opens on Start here when any item is staged, else All
   const [stageFilter, setStageFilter] = useState(null);
@@ -421,10 +426,35 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       await seedEmergencyPreparedness(items);
       await createOverdueTasks(items);
       await createUpcomingTasks(items);
+      await loadOpenTaskIds();
     });
     fetchFireWardens();
     loadMeAndMarae();
+    if (TASK_CYCLE_ON) loadAiOn();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Which jobs have a task waiting on the Tasks page (the "On Tasks" label). Best-effort: no label if it cannot be read.
+  async function loadOpenTaskIds() {
+    if (!TASK_CYCLE_ON) return;
+    try {
+      const { data } = await supabase.from('tasks').select('description').like('description', '%[source_type:compliance]%').in('status', ['open', 'in-progress']);
+      const ids = new Set();
+      (Array.isArray(data) ? data : []).forEach(t => { const m = ((t && t.description) || '').match(/\[source_id:([^\]]+)\]/); if (m) ids.add(m[1]); });
+      setOpenTaskIds(ids);
+    } catch (e) {
+      console.warn('[ComplianceTracker] could not read open tasks:', e?.message);
+    }
+  }
+
+  // "Ask a question" only shows in More when the administrator has turned AI features on.
+  async function loadAiOn() {
+    try {
+      const { data } = await supabase.from('marae_settings').select('ai_drafting_enabled').maybeSingle();
+      setAiOn(!!(data && data.ai_drafting_enabled));
+    } catch (e) {
+      setAiOn(false);
+    }
+  }
 
   // Who is using this screen (for the history record) and the marae's name (for the evidence page).
   // Best-effort: the screen works without either.
@@ -931,11 +961,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   // Typing in the search box looks across every area and stage, so a check is never hidden behind a tab or filter.
   const searchingItems = itemSearch.trim().length > 0;
   const filteredItems = (catFilter === 'all' || searchingItems ? activeItems : activeItems.filter(i => i.category === catFilter))
-    .filter(i => !hasStages || activeStage === 'all' || searchingItems || i.stage === activeStage)
+    .filter(i => TASK_CYCLE_ON || !hasStages || activeStage === 'all' || searchingItems || i.stage === activeStage)
+    .filter(i => ownerFilter === 'all' || i.responsible_name === ownerFilter)
     .filter(i => entityFilter === 'all' || i.entity_id === entityFilter || i.entity_id === null)
     .filter(i => matchesQuery([i.name, i.notes, i.responsible_name], itemSearch))
     .slice()
-    .sort(compareComplianceByMode(sortMode));
+    .sort(compareComplianceByMode(TASK_CYCLE_ON ? 'due_date' : sortMode));
 
   // Urgency-first (86d420evd): never-assessed items collapse into a single,
   // honest count by default rather than rendering as full rows -- same
@@ -945,7 +976,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   const visibleItems = filteredItems.filter(i => getItemComplianceStatus(i) !== 'not_set');
   const neverAssessedItems = filteredItems.filter(i => getItemComplianceStatus(i) === 'not_set');
 
-  const [howOpen, toggleHow] = useHowItWorks();
   // The questions box is folded away by default (it is a lot to read); the trustee's choice is remembered on this device.
   const [qOpen, toggleQ] = usePersistedOpen('marae_questions', false);
   const [ownerError, setOwnerError] = useState(null);
@@ -1329,6 +1359,246 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
     );
   }
 
+  // ── MAINTENANCE SCHEDULE SCREEN (task-cycle marae) ─────────────────────────
+  // One list of every job, next due first. The page shows dates and how often each job repeats;
+  // doing a job happens on the Tasks page, so "overdue" is said there and here a job only carries an "On Tasks" label.
+  const SCHEDULE_PAGE = 10;
+  const SCHEDULE_PILL = { fontSize: 13, fontWeight: 600, borderRadius: 20, padding: '2px 10px', whiteSpace: 'nowrap' };
+
+  function goToTasks() { window.dispatchEvent(new CustomEvent('marae:navigate', { detail: { tab: 'tasks' } })); }
+
+  function renderScheduleRow(item) {
+    const isExpanded = expandedCompactIds.has(item.id);
+    const onTasks = openTaskIds.has(item.id);
+    const cat = CATEGORIES[item.category] || CATEGORIES.other;
+    const linkedDocument = item.linked_document_id ? documents.find(d => d.id === item.linked_document_id) : null;
+    const linkedExpense = item.linked_expense_id ? expenses.find(e => e.id === item.linked_expense_id) : null;
+    const ownerNames = Array.from(new Set(trustees.map(t => t.full_name).filter(Boolean)));
+    if (item.responsible_name && !ownerNames.includes(item.responsible_name)) ownerNames.push(item.responsible_name);
+    const canStartWorkflow = !SCHEDULE_NO_DONE && item.classification === 'workflow' && item.workflow_template_id && onStartWorkflow;
+    const linkBtn = { background: 'none', border: 'none', padding: '8px 4px', cursor: 'pointer', fontSize: 14, color: 'var(--text2)', textDecoration: 'underline', fontFamily: 'DM Sans, sans-serif' };
+
+    return (
+      <div key={item.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
+        <ListRow
+          onClick={() => toggleCompactExpand(item.id)}
+          marker={<span aria-hidden="true" data-testid="row-chevron" style={{ fontSize: 14, color: 'var(--text2)', width: 14, flexShrink: 0 }}>{isExpanded ? '▾' : '▸'}</span>}
+          chip={onTasks ? <span data-testid="on-tasks" style={{ ...SCHEDULE_PILL, background: '#e8f4ef', color: '#1a4a3a' }}>On Tasks</span> : null}
+          title={<span title={item.name}>{item.name}</span>}
+          titleStyle={isExpanded ? { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip', overflowWrap: 'anywhere' } : undefined}
+          meta={[
+            reasonKind(item) ? <span key="reason" data-testid="reason-kind" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{reasonKind(item)}</span> : null,
+            <span key="owner" data-testid="row-owner" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{item.responsible_name ? '👤 ' + item.responsible_name : 'No owner yet'}</span>,
+            item.due_date
+              ? <span key="due" style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', color: 'var(--text1)' }}>{fmt(item.due_date)}</span>
+              : <span key="due" data-testid="no-date" style={{ fontSize: 13, whiteSpace: 'nowrap', color: 'var(--text2)' }}>No date yet</span>,
+            item.renewal_months ? <span key="repeat" data-testid="row-repeat" style={{ fontSize: 13, whiteSpace: 'nowrap', color: 'var(--text2)' }}>{renewalWords(item.renewal_months)}</span> : null,
+          ]}
+        />
+        {isExpanded && (
+          <div style={{ padding: '12px 14px 16px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text2)' }}>
+                Who looks after it
+                <select data-testid="schedule-owner" aria-label={'Who looks after ' + item.name} value={item.responsible_name || ''}
+                  onChange={e => handleSetOwner(item, e.target.value)}
+                  style={{ fontSize: 14, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text1)', fontFamily: 'DM Sans, sans-serif', minHeight: 40, minWidth: 200 }}>
+                  <option value="">Choose someone</option>
+                  {ownerNames.map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+                {ownerError === item.id && <span style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 400 }}>Could not save</span>}
+              </label>
+              <div data-testid="date-and-repeat" style={{ fontSize: 14, color: 'var(--text2)' }}>
+                <div>{item.due_date ? 'Next due: ' + fmt(item.due_date) : 'No date yet'}</div>
+                <div>{item.renewal_months ? renewalWords(item.renewal_months) : 'Does not repeat'}</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              {onTasks && <button type="button" className="btn btn-primary" data-testid="see-on-tasks" style={{ minHeight: 40 }} onClick={goToTasks}>See it on Tasks</button>}
+              <button type="button" className="btn" data-testid="set-date-repeat" style={{ minHeight: 40 }} onClick={() => openEditItem(item)}>
+                {item.due_date && item.renewal_months ? 'Change date or repeat' : 'Set date and repeat'}
+              </button>
+              {!SCHEDULE_NO_DONE && <button type="button" className="btn" data-testid="schedule-mark-done" style={{ minHeight: 40 }} onClick={() => handleMarkDone(item)}>Mark done</button>}
+              {historyAvailable && <button type="button" className="btn" data-testid="schedule-history" style={{ minHeight: 40 }} onClick={() => setHistoryItem(item)}>History and proof</button>}
+              {canStartWorkflow && (
+                <button type="button" className="btn" style={{ minHeight: 40 }}
+                  onClick={() => onStartWorkflow({ templateId: item.workflow_template_id, workflowName: item.name, sourceName: item.name, triggerType: 'renewal_reminder' })}>
+                  ⚙️ Start Workflow →
+                </button>
+              )}
+              {item.document_url && <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => openSignedUrl('compliance-docs', item.document_url)}>📎 View document</button>}
+              <button type="button" data-testid="does-not-apply" style={linkBtn} onClick={() => { setNaTarget(item); setNaReason(''); setNaError(''); }}>Does not apply to us</button>
+              <button type="button" data-testid="schedule-delete" style={{ ...linkBtn, color: 'var(--danger)' }} onClick={() => deleteItem(item.id)}>Delete this job</button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ ...SCHEDULE_PILL, background: cat.bg, color: cat.color }}>{cat.icon} {cat.label}</span>
+              {linkedDocument && <span style={{ ...SCHEDULE_PILL, background: 'var(--surface2)', color: 'var(--text2)', border: '1px solid var(--border)' }}>📄 Evidence: {linkedDocument.title}</span>}
+              {linkedExpense && (
+                <span style={{ ...SCHEDULE_PILL, background: 'var(--surface2)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
+                  💰 Cost: {linkedExpense.description} — ${parseFloat(linkedExpense.amount || 0).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              )}
+              {sourceTag(item, sourcesByKey) && <span data-testid="item-source-tag" style={{ fontSize: 13, color: 'var(--text2)' }}>{sourceTag(item, sourcesByKey)}</span>}
+            </div>
+            {(item.notes || item.legal_basis || hasSources(item)) && (
+              <div style={{ fontSize: 14, color: 'var(--text2)' }}>
+                {item.notes && <div style={{ fontStyle: 'italic', color: 'var(--text3)' }}>{item.notes}</div>}
+                {item.legal_basis && (
+                  <div style={{ marginTop: item.notes ? 6 : 0 }}>
+                    <strong>{item.legal_basis}</strong>
+                    {item.legal_basis_detail && <div style={{ marginTop: 3 }}>{item.legal_basis_detail}</div>}
+                  </div>
+                )}
+                <ItemSources item={item} sourcesByKey={sourcesByKey} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function renderScheduleScreen() {
+    const isDated = i => getItemComplianceStatus(i) !== 'not_set';
+    const nOpenQ = groupOpenQuestions(items).length;
+    const dated = visibleItems;
+    const noDate = neverAssessedItems;
+    const shownDated = (showAllDated || searchingItems) ? dated : dated.slice(0, SCHEDULE_PAGE);
+    const noDateShown = showNeverAssessed || searchingItems;
+    const tiles = [
+      { key: 'ontasks', n: activeItems.filter(i => isDated(i) && openTaskIds.has(i.id)).length, label: 'On Tasks', hint: 'Do these on the Tasks page', accent: true },
+      { key: 'later', n: activeItems.filter(i => isDated(i) && !openTaskIds.has(i.id)).length, label: 'Later', hint: 'No task waiting yet' },
+      { key: 'nodate', n: activeItems.filter(i => !isDated(i)).length, label: 'No date yet', hint: 'Add when last done' },
+    ];
+    const ownerOptions = Array.from(new Set(activeItems.map(i => i.responsible_name).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+    const groupHeading = { display: 'flex', alignItems: 'baseline', gap: 10, margin: '4px 0 8px' };
+    return (
+      <>
+        <div data-testid="schedule-oneline" style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 14 }}>
+          Your regular jobs and when each is due. They stay on this list all year. Do each job on the Tasks page.
+        </div>
+        {askOpen && aiOn && <AskCompliance items={items} sourcesByKey={sourcesByKey} onClose={() => setAskOpen(false)} />}
+        {nOpenQ > 0 && (
+          <div style={{ marginBottom: 12 }}>
+            <button type="button" className="btn" data-testid="questions-link" onClick={() => onNavigate && onNavigate('our_marae')} style={{ fontSize: 14 }}>
+              ❓ {nOpenQ} question{nOpenQ !== 1 ? 's' : ''} about your marae to answer on Our Marae →
+            </button>
+          </div>
+        )}
+        <div data-testid="schedule-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
+          {tiles.map(t => (
+            <div key={t.key} data-testid={'tile-' + t.key} style={{ padding: '12px 14px', borderRadius: 12, border: '2px solid ' + (t.accent ? '#1a4a3a' : 'var(--border)'), background: t.accent ? '#e8f4ef' : 'var(--surface)' }}>
+              <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: t.accent ? '#1a4a3a' : 'var(--text1)' }}>{t.n}</div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{t.label}</div>
+              <div style={{ fontSize: 12, color: 'var(--text2)' }}>{t.hint}</div>
+            </div>
+          ))}
+        </div>
+
+        <SearchBox value={itemSearch} onChange={setItemSearch} placeholder="🔍 Search jobs or people"
+          label="Search jobs" shown={filteredItems.length} total={activeItems.length} />
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+          <select aria-label="Filter by owner" className="form-input" value={ownerFilter} onChange={e => setOwnerFilter(e.target.value)}
+            style={{ width: 'auto', fontSize: 14, padding: '6px 12px', borderRadius: 20 }}>
+            <option value="all">Everyone</option>
+            {ownerOptions.map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <select aria-label="Filter by area" className="form-input" value={catFilter} onChange={e => setCatFilter(e.target.value)}
+            style={{ width: 'auto', fontSize: 14, padding: '6px 12px', borderRadius: 20 }}>
+            <option value="all">All kinds of job</option>
+            {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
+          </select>
+          {entities.length > 1 && (
+            <select aria-label="Filter by entity" className="form-input" value={entityFilter} onChange={e => setEntityFilter(e.target.value)}
+              style={{ width: 'auto', fontSize: 14, padding: '6px 12px', borderRadius: 20 }}>
+              <option value="all">All Entities</option>
+              {entities.map(ent => <option key={ent.id} value={ent.id}>{ent.name}</option>)}
+            </select>
+          )}
+        </div>
+
+        <style>{LIST_ROW_RESPONSIVE_CSS}</style>
+
+        {filteredItems.length === 0 && searchingItems ? (
+          <div className="empty-state">
+            <div className="emoji">🔍</div>
+            <div>No job matches “{itemSearch.trim()}”.</div>
+            <button type="button" className="btn-primary" style={{ marginTop: 12 }}
+              onClick={() => { setEditItem(null); setItemForm({ ...EMPTY_ITEM, name: itemSearch.trim() }); setItemFile(null); setItemError(''); setShowItemModal(true); }}>
+              + Add “{itemSearch.trim()}” as a new job
+            </button>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="empty-state"><div className="emoji">✅</div><div>No jobs match these choices</div></div>
+        ) : (
+          <>
+            {dated.length > 0 && (
+              <div style={{ marginBottom: 16 }}>
+                <div style={groupHeading}>
+                  <div data-testid="dated-heading" style={{ fontSize: 16, fontWeight: 700 }}>Next due first</div>
+                  <span style={{ fontSize: 14, color: 'var(--text2)' }}>{dated.length} job{dated.length !== 1 ? 's' : ''}</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {shownDated.map(renderScheduleRow)}
+                  {!searchingItems && dated.length > SCHEDULE_PAGE && (
+                    <button type="button" className="btn" data-testid="show-all-dated" onClick={() => setShowAllDated(v => !v)} style={{ fontSize: 14 }}>
+                      {showAllDated ? 'Show fewer' : 'Show all ' + dated.length}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {noDate.length > 0 && (
+              <div data-testid="no-date-group" style={{ marginBottom: 16 }}>
+                <div style={groupHeading}>
+                  <div style={{ fontSize: 16, fontWeight: 700 }}>No date yet</div>
+                  <span style={{ fontSize: 14, color: 'var(--text2)' }}>{noDate.length} job{noDate.length !== 1 ? 's' : ''}</span>
+                </div>
+                <div data-testid="no-date-explainer" style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 8 }}>
+                  These jobs have no date, so the app cannot say when they are due. Open one and add when it was last done.
+                </div>
+                {!searchingItems && (
+                  <button type="button" className="btn" data-testid="no-date-toggle" aria-expanded={noDateShown} onClick={() => setShowNeverAssessed(v => !v)} style={{ fontSize: 14, marginBottom: 8 }}>
+                    {noDateShown ? 'Hide these jobs' : 'Show ' + noDate.length}
+                  </button>
+                )}
+                {noDateShown && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {noDate.map(item => (
+                      <div key={item.id}>
+                        {renderScheduleRow(item)}
+                        {needsApplicabilityAnswer(item) && (
+                          <div data-testid="applicability-question" style={{ fontSize: 13, color: 'var(--text2)', padding: '4px 2px' }}>
+                            {applicabilityQuestion(item)}{' '}
+                            <button type="button" data-testid="mark-applies" onClick={() => handleAppliesYes(item)}
+                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, color: 'var(--brand)', textDecoration: 'underline', fontFamily: 'DM Sans, sans-serif' }}>
+                              Yes, this applies to us
+                            </button>
+                            {applicabilityPlain(item) && applicabilityPlain(item).why && (
+                              <div data-testid="applicability-why" style={{ marginTop: 4, fontSize: 12, lineHeight: 1.5 }}><strong>Why we ask:</strong> {applicabilityPlain(item).why}</div>
+                            )}
+                            {applicabilityHelp(item) && (
+                              <div data-testid="applicability-help" style={{ marginTop: 4, fontSize: 12, lineHeight: 1.5 }}><strong>How to find out:</strong> {applicabilityHelp(item)}</div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        <div data-testid="schedule-footer" style={{ fontSize: 13, color: 'var(--text2)', marginTop: 8 }}>
+          A job does not apply to you? Open it and choose "Does not apply to us". A job is missing? Use "+ Add job".
+        </div>
+      </>
+    );
+  }
+
   // ── INCIDENT ARCHIVE SPLIT ─────────────────────────────────────────────────
   const INCIDENT_ARCHIVE_THRESHOLD = 50;
   const resolvedIncidents  = incidents.filter(i => i.resolved);
@@ -1408,10 +1678,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {section === 'items' ? (
             <div style={{ fontSize: 18, fontWeight: 700 }}>📋 {COMPLIANCE_LABEL === 'Compliance' ? 'Compliance Items' : COMPLIANCE_LABEL}
-              {TASK_CYCLE_ON && (
-                <button type="button" data-testid="howto-help" aria-label="How this works" aria-expanded={howOpen} onClick={toggleHow}
-                  style={{ marginLeft: 8, width: 24, height: 24, borderRadius: '50%', border: '1px solid var(--border)', background: 'var(--surface2)', cursor: 'pointer', fontSize: 14, fontWeight: 700, lineHeight: 1 }}>?</button>
-              )}
             </div>
           ) : (
             <>
@@ -1419,14 +1685,27 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
               <div style={{ fontSize: 18, fontWeight: 700 }}>{section === 'history' ? '🛠 Maintenance History' : '⚠️ Incident Register'}</div>
             </>
           )}
-          {historyAvailable && section !== 'history' && (
+          {!(TASK_CYCLE_ON && section === 'items') && historyAvailable && section !== 'history' && (
             <button type="button" className="btn" onClick={() => setSection('history')} style={{ fontSize: 14 }}>🛠 Maintenance History</button>
           )}
-          {section !== 'incidents' && (
+          {!(TASK_CYCLE_ON && section === 'items') && section !== 'incidents' && (
             <button type="button" className="btn" onClick={() => setSection('incidents')} style={{ fontSize: 14 }}>⚠️ Incident Register</button>
           )}
         </div>
-        {section === 'items' && (
+        {section === 'items' && TASK_CYCLE_ON && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <MoreMenu entries={[
+              aiOn ? { label: '💬 Ask a question', onClick: () => setAskOpen(true) } : null,
+              historyAvailable ? { label: '🛠 Maintenance History', onClick: () => setSection('history') } : null,
+              { label: '⚠️ Incident Register', onClick: () => setSection('incidents') },
+              KEY_AUDIT ? { label: '✔ Key items audit', onClick: () => setShowAudit(true) } : null,
+            ]} />
+            <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
+              + Add job
+            </button>
+          </div>
+        )}
+        {section === 'items' && !TASK_CYCLE_ON && (
           <div style={{ display: 'flex', gap: 8 }}>
             {KEY_AUDIT && <button className="btn" onClick={() => setShowAudit(true)} style={{ fontSize: 14 }}>✔ Key items audit</button>}
             <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
@@ -1458,9 +1737,9 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
       )}
 
       {/* ── COMPLIANCE ITEMS SECTION ─────────────────────────────────────── */}
-      {section === 'items' && (
+      {section === 'items' && TASK_CYCLE_ON && renderScheduleScreen()}
+      {section === 'items' && !TASK_CYCLE_ON && (
         <>
-          {TASK_CYCLE_ON && <MaintenanceHowItWorks open={howOpen} onToggle={toggleHow} />}
           <AskCompliance items={items} sourcesByKey={sourcesByKey} />
           {/* Setup questions and "what to do next" fold into one line until tapped */}
           {(() => {

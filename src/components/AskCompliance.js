@@ -13,9 +13,12 @@ function niceDate(iso) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export default function AskCompliance({ items, sourcesByKey }) {
+export default function AskCompliance({ items, sourcesByKey, onClose }) {
   const [ai, setAi] = useState({ id: null, enabled: false });
-  const [shown, toggleShown] = usePersistedOpen('ask_box', false);
+  const [shownStored, toggleStored] = usePersistedOpen('ask_box', false);
+  // Opened from the More menu (onClose given): always open, and the button closes it.
+  const shown = onClose ? true : shownStored;
+  const toggleShown = onClose || toggleStored;
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [sources, setSources] = useState([]);
@@ -52,7 +55,7 @@ export default function AskCompliance({ items, sourcesByKey }) {
       <ConsentModal />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 700, fontSize: 15 }}>💬 Ask a question</div>
-        <button type="button" data-testid="ask-toggle" aria-expanded={shown} onClick={toggleShown} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, color: 'var(--text3)' }}>{shown ? '▲ Hide' : '▼ Show'}</button>
+        <button type="button" data-testid="ask-toggle" aria-expanded={shown} onClick={toggleShown} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, color: 'var(--text3)' }}>{onClose ? '✕ Close' : shown ? '▲ Hide' : '▼ Show'}</button>
       </div>
       {shown && (<>
       <div style={{ fontSize: 13, color: 'var(--text2)', margin: '4px 0 6px' }}>
