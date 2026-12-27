@@ -411,9 +411,14 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
   async function loadOpenTaskIds() {
     if (!TASK_CYCLE_ON) return;
     try {
-      const { data } = await supabase.from('tasks').select('description').like('description', '%[source_type:compliance]%').in('status', ['open', 'in-progress']);
+      // Overdue tasks carry only a source id; due-soon and set-up tasks also carry a source type. So go by the title prefix.
+      const { data } = await supabase.from('tasks').select('title, description').like('description', '%[source_id:%').in('status', ['open', 'in-progress']);
       const ids = new Set();
-      (Array.isArray(data) ? data : []).forEach(t => { const m = ((t && t.description) || '').match(/\[source_id:([^\]]+)\]/); if (m) ids.add(m[1]); });
+      (Array.isArray(data) ? data : []).forEach(t => {
+        if (!t || !['OVERDUE: ', 'UPCOMING: ', 'SET UP: '].some(p => (t.title || '').startsWith(p))) return;
+        const m = (t.description || '').match(/\[source_id:([^\]]+)\]/);
+        if (m) ids.add(m[1]);
+      });
       setOpenTaskIds(ids);
     } catch (e) {
       console.warn('[ComplianceTracker] could not read open tasks:', e?.message);

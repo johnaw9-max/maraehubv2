@@ -51,7 +51,10 @@ const EP_MARKER = { ...BASE, id: 'ep1', category: 'emergency_preparedness', name
 const OVERDUE = { ...BASE, id: 's1', name: 'Oven service', due_date: daysFromToday(-10), renewal_months: 12, responsible_name: 'Alice Owner' };
 const LATER = { ...BASE, id: 's3', name: 'Insurance renewal', due_date: daysFromToday(200), last_checked_date: '2026-09-01', renewal_months: 6, responsible_name: null };
 const NO_DATE = { ...BASE, id: 's4', name: 'Water assessment', due_date: null, renewal_months: null, responsible_name: null };
-const ON_TASK = [{ id: 'tk1', description: 'Do it. [source_type:compliance] [source_id:s1]' }];
+// The real shapes: an overdue task carries only a source id; a due-soon task also carries a source type.
+const ON_TASK = [{ id: 'tk1', title: 'OVERDUE: Oven service', description: 'Compliance item overdue. Arrange renewal immediately. [source_id:s1]' }];
+const UPCOMING_TASK = [{ id: 'tk2', title: 'UPCOMING: Insurance renewal — due in 12 days', description: 'Due soon. [source_type:compliance] [source_id:s3]' }];
+const OTHER_TASK = [{ id: 'tk3', title: 'ACTION: Ring the builder', description: 'From the hui. [source_type:minutes] [source_id:s3]' }];
 
 let containers = [];
 beforeEach(() => { localStorage.clear(); });
@@ -106,6 +109,13 @@ describe('the Maintenance Schedule screen', () => {
     expect(q(c, 'tile-ontasks').textContent).toContain('On Tasks');
     expect(q(c, 'tile-later').textContent.startsWith('2')).toBe(true);
     expect(q(c, 'tile-nodate').textContent.startsWith('1')).toBe(true);
+  });
+
+  test('a due-soon task and a set-up task also give the label, but another kind of task does not', async () => {
+    const withUpcoming = await renderScreen([EP_MARKER, LATER], { tasks: UPCOMING_TASK });
+    expect(rowOf(withUpcoming, 'Insurance renewal').querySelector('[data-testid="on-tasks"]')).not.toBeNull();
+    const withOther = await renderScreen([EP_MARKER, LATER], { tasks: OTHER_TASK });
+    expect(rowOf(withOther, 'Insurance renewal').querySelector('[data-testid="on-tasks"]')).toBeNull();
   });
 
   test('dates stay plain: the schedule never says overdue', async () => {
