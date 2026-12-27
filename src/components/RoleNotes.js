@@ -446,8 +446,6 @@ export default function RoleNotes({ isAdmin = false }) {
   }
 
   const shownRoles = roles;
-  const officeTitle = t => roles.some(r => { const re = titleMatchFor(r.key, r.label); return re && re.test(t.title || ''); });
-  const otherTrustees = trustees.filter(t => !officeTitle(t));
   const packRole = packKey ? roles.find(r => r.key === packKey) : null;
 
   const packPanel = packRole ? (
@@ -554,26 +552,6 @@ export default function RoleNotes({ isAdmin = false }) {
           onPack={k => { setPackPerson(null); setPackKey(k); }}
         />
       ))}
-
-      {otherTrustees.length > 0 && (
-        <div data-testid="other-trustees" style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px', marginBottom: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Other trustees</div>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>Not on a role yet. Pick one.</div>
-          {otherTrustees.map(t => {
-            const name = t.full_name.trim();
-            const extra = (t.title || '').trim();
-            return (
-              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #f1f1f1', flexWrap: 'wrap' }}>
-                <span style={{ flex: '1 1 160px', fontSize: 14 }}>{name}{extra && !/^trustee$/i.test(extra) ? ` — ${extra}` : ''}</span>
-                <select className="form-input" aria-label={`Pick a role for ${name}`} value="" disabled={!isAdmin} style={{ width: 'auto', minWidth: 150 }} onChange={e => { if (e.target.value) onAssign(e.target.value, t.id); }}>
-                  <option value="">Pick a role…</option>
-                  {roles.filter(r => r.key !== UNASSIGNED).map(r => <option key={r.key} value={r.key}>{optionLabel(r)}</option>)}
-                </select>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       {setupKey && (
         <RoleSetupModal
