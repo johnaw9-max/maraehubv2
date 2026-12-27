@@ -448,7 +448,7 @@ export default function RoleNotes({ isAdmin = false }) {
   const shownRoles = roles;
   const officeTitle = t => roles.some(r => { const re = titleMatchFor(r.key, r.label); return re && re.test(t.title || ''); });
   const otherTrustees = trustees.filter(t => !officeTitle(t));
-  const packRole = packKey === 'other' ? { key: 'other', label: 'Trustee' } : packKey ? roles.find(r => r.key === packKey) : null;
+  const packRole = packKey ? roles.find(r => r.key === packKey) : null;
 
   const packPanel = packRole ? (
     <HandoverPackPanel
@@ -558,7 +558,7 @@ export default function RoleNotes({ isAdmin = false }) {
       {otherTrustees.length > 0 && (
         <div data-testid="other-trustees" style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px', marginBottom: 10 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Other trustees</div>
-          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>Not on a role yet. Pick one, or open their pack.</div>
+          <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>Not on a role yet. Pick one.</div>
           {otherTrustees.map(t => {
             const name = t.full_name.trim();
             const extra = (t.title || '').trim();
@@ -569,11 +569,9 @@ export default function RoleNotes({ isAdmin = false }) {
                   <option value="">Pick a role…</option>
                   {roles.filter(r => r.key !== UNASSIGNED).map(r => <option key={r.key} value={r.key}>{optionLabel(r)}</option>)}
                 </select>
-                <button className="btn-secondary" type="button" aria-label={`Handover pack for ${name}`} onClick={() => { setPackPerson(name); setPackKey('other'); }}>Handover pack</button>
               </div>
             );
           })}
-          {packKey === 'other' && packPanel}
         </div>
       )}
 
