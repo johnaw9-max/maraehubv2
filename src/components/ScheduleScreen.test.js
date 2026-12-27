@@ -190,32 +190,26 @@ describe('the Maintenance Schedule screen', () => {
   });
 });
 
-describe('the More menu', () => {
-  test('holds History and Incident Register, and the page has no buttons for them', async () => {
+describe('the shortcut buttons under the intro line', () => {
+  test('History and Incident Register are always showing, with no menu to open', async () => {
     const c = await renderScreen([EP_MARKER, OVERDUE], { compliance_completions: [] });
-    const buttons = () => Array.from(c.querySelectorAll('button')).map(b => b.textContent);
-    expect(buttons().some(t => t.includes('Incident Register'))).toBe(false);
-    await click(q(c, 'more-toggle'));
-    expect(buttons().some(t => t.includes('Incident Register'))).toBe(true);
-    const inc = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Incident Register'));
-    await click(inc);
+    expect(q(c, 'more-toggle')).toBeNull();
+    expect(q(c, 'shortcut-history').textContent).toContain('Maintenance History');
+    expect(q(c, 'shortcut-incidents').textContent).toContain('Incident Register');
+    await click(q(c, 'shortcut-incidents'));
     expect(c.textContent).toContain('← Compliance Items');
   });
 
-  test('Ask a question is not offered when AI is off', async () => {
+  test('Ask a question is not shown when AI is off', async () => {
     const c = await renderScreen([EP_MARKER, OVERDUE]);
-    await click(q(c, 'more-toggle'));
-    expect(Array.from(c.querySelectorAll('button')).some(b => b.textContent.includes('Ask a question'))).toBe(false);
+    expect(q(c, 'shortcut-ask')).toBeNull();
     expect(q(c, 'ask-compliance')).toBeNull();
   });
 
-  test('Ask a question is offered when AI is on, opens straight away, and closes', async () => {
+  test('Ask a question is shown when AI is on, opens straight away, and closes', async () => {
     const c = await renderScreen([EP_MARKER, OVERDUE], { marae_settings: [{ id: 'ms1', ai_drafting_enabled: true }] });
     expect(q(c, 'ask-compliance')).toBeNull();
-    await click(q(c, 'more-toggle'));
-    const ask = Array.from(c.querySelectorAll('button')).find(b => b.textContent.includes('Ask a question'));
-    expect(ask).toBeTruthy();
-    await click(ask);
+    await click(q(c, 'shortcut-ask'));
     expect(q(c, 'ask-compliance')).not.toBeNull();
     expect(c.textContent).toContain('Type your question in plain words');
     await click(q(c, 'ask-toggle'));

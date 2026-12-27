@@ -31,32 +31,6 @@ const SCHEDULE_NO_DONE = process.env.REACT_APP_SCHEDULE_NO_DONE === 'on';
 // Marae that use the task cycle: the schedule only lists the recurring jobs and feeds the Task Board. REACT_APP_TASK_CYCLE=on.
 const TASK_CYCLE_ON = process.env.REACT_APP_TASK_CYCLE === 'on';
 
-// "More" menu on the Maintenance Schedule: the things most trustees open rarely (history, incidents, ask a question).
-function MoreMenu({ entries }) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    function onOutside(e) { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); }
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, [open]);
-  const list = entries.filter(Boolean);
-  if (list.length === 0) return null;
-  return (
-    <span ref={wrapRef} style={{ position: 'relative' }}>
-      <button type="button" className="btn" data-testid="more-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)} style={{ fontSize: 14 }}>
-        More {open ? '▲' : '▼'}
-      </button>
-      {open && (
-        <div style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 960, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: '0 6px 24px rgba(0,0,0,0.16)', minWidth: 220, overflow: 'hidden', padding: '4px 0' }}>
-          {list.map(e => <CMenuItem key={e.label} label={e.label} onClick={() => { e.onClick(); setOpen(false); }} />)}
-        </div>
-      )}
-    </span>
-  );
-}
-
 // Name of the recurring-items screen. Default 'Compliance'; set REACT_APP_COMPLIANCE_LABEL (e.g. 'Maintenance Schedule') per app.
 const COMPLIANCE_LABEL = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
 
@@ -1477,6 +1451,12 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         <div data-testid="schedule-oneline" style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 14 }}>
           Your regular jobs and when each is due. They stay on this list all year. Do each job on the Tasks page.
         </div>
+        <div data-testid="schedule-shortcuts" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+          {historyAvailable && <button type="button" className="btn" data-testid="shortcut-history" onClick={() => setSection('history')} style={{ fontSize: 14 }}>🛠 Maintenance History</button>}
+          <button type="button" className="btn" data-testid="shortcut-incidents" onClick={() => setSection('incidents')} style={{ fontSize: 14 }}>⚠️ Incident Register</button>
+          {aiOn && <button type="button" className="btn" data-testid="shortcut-ask" onClick={() => setAskOpen(true)} style={{ fontSize: 14 }}>💬 Ask a question</button>}
+          {KEY_AUDIT && <button type="button" className="btn" data-testid="shortcut-audit" onClick={() => setShowAudit(true)} style={{ fontSize: 14 }}>✔ Key items audit</button>}
+        </div>
         {askOpen && aiOn && <AskCompliance items={items} sourcesByKey={sourcesByKey} onClose={() => setAskOpen(false)} />}
         {nOpenQ > 0 && (
           <div style={{ marginBottom: 12 }}>
@@ -1694,12 +1674,6 @@ export default function ComplianceTracker({ onStartWorkflow, onCreateRisk, initi
         </div>
         {section === 'items' && TASK_CYCLE_ON && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <MoreMenu entries={[
-              aiOn ? { label: '💬 Ask a question', onClick: () => setAskOpen(true) } : null,
-              historyAvailable ? { label: '🛠 Maintenance History', onClick: () => setSection('history') } : null,
-              { label: '⚠️ Incident Register', onClick: () => setSection('incidents') },
-              KEY_AUDIT ? { label: '✔ Key items audit', onClick: () => setShowAudit(true) } : null,
-            ]} />
             <button className="btn-primary" onClick={openAddItem} style={{ fontSize: 14 }}>
               + Add job
             </button>
