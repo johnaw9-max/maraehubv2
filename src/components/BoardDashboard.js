@@ -2329,7 +2329,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                   return (
                     <div key={c.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: overdue ? '9px 12px' : '7px 10px', background: bg, borderRadius: 7, borderLeft: `${overdue ? 4 : 3}px solid ${dot}`, gap: 8 }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text1)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{c.name}</div>
                         <div style={{ fontSize: 14, color: overdue ? dot : 'var(--text3)', marginTop: 1 }}>
                           {overdue ? `${Math.abs(daysLeft)}d overdue` : daysLeft === 0 ? 'Due today' : `Due in ${daysLeft}d`} · {fmt(c.due_date)}
                         </div>
@@ -2379,7 +2379,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                     {panelNeverAssessedCompliance.map(c => (
                       <div key={c.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', background: '#f5f0e8', borderRadius: 7, borderLeft: '3px solid #7a7268', gap: 8 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{c.name}</div>
                           <div style={{ fontSize: 14, color: 'var(--text3)', marginTop: 1 }}>No due date set · never checked</div>
                           <OwnerLine owner={c.responsible_name} color="var(--text3)" navTo="compliance" onNavigate={onNavigate} />
                         </div>
@@ -2407,7 +2407,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                       <div style={{ fontWeight: 700, color: 'var(--text2)', marginBottom: 4 }}>Coming up</div>
                       {upcoming.map(u => (
                         <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '3px 0', color: 'var(--text2)' }}>
-                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</span>
+                          <span style={{ minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{u.name}</span>
                           <span style={{ whiteSpace: 'nowrap' }}>Due {fmt(u.due_date)}{u.last_done ? ` · last done ${fmt(u.last_done)}` : ' · nothing recorded yet'}</span>
                         </div>
                       ))}
@@ -2466,7 +2466,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                   <div key={g.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 10px', background: bg, borderRadius: 7, borderLeft: `3px solid ${dot}` }}>
                     <div style={{ width: 8, height: 8, borderRadius: '50%', background: dot, flexShrink: 0, marginTop: 4 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</div>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{g.name}</div>
                       {g.target_date && <div style={{ fontSize: 14, color: 'var(--text3)', marginTop: 2 }}>Target: {fmt(g.target_date)}</div>}
                       <OwnerLine owner={g.responsible_name} color={dot} navTo="goals" onNavigate={onNavigate} />
                     </div>
@@ -2544,7 +2544,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
             {panelHighOpenRisks.slice(0, 3).map(r => (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', background: '#faeae7', borderRadius: 7, borderLeft: '3px solid #d9534f', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                     ⚠️ {showFullRisks ? stripUrls(r.risk_description) : truncate(stripUrls(r.risk_description))}
                   </div>
                   <div style={{ fontSize: 14, color: 'var(--text3)', marginTop: 1 }}>
@@ -2661,7 +2661,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
             return (
               <div key={g.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--cream2)', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{g.name}</div>
                   <div style={{ fontSize: 14, color: urgent ? 'var(--warning)' : 'var(--text3)' }}>
                     {g.funder}{g.amount && ` · ${fmtMoney(g.amount)}`}
                     {g.deadline && ` · ${urgent ? `⚠️ ${daysLeft}d left` : `Due ${fmt(g.deadline)}`}`}
