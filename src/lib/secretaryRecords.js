@@ -216,6 +216,7 @@ export const SECRETARY_JOB_SENTENCES = [
   ...Object.values(RECORD_JOBS).map((j) => j.sentence),
   'close or change a job already on Tasks (just type what you want, for example "the van job is done")',
   'answer a compliance question (type your question and end it with a ?)',
+  'draft the minutes from rough notes of a hui (paste your notes, then choose the hui)',
 ];
 
 // Draft rows. Anything already in the app starts unticked, so it is never added twice.

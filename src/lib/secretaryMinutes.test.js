@@ -1,0 +1,31 @@
+import { draftToRows, resolutionPayload, actionPayload, newMeetingPayload, sameText } from './secretaryMinutes';
+
+describe('secretaryMinutes', () => {
+  const draft = {
+    minutes: 'x',
+    resolutions: [{ description: 'Buy a new urn' }, { description: '  ' }, { description: 'Repaint the wharekai' }],
+    actions: [{ description: 'Get three quotes', assigned_to: 'Aroha', due_date: '2027-02-01' }, { description: 'Call the council', assigned_to: null, due_date: 'soon' }],
+  };
+  it('drops empty rows, keeps real ones ticked', () => {
+    const r = draftToRows(draft);
+    expect(r.resolutions.map((x) => x.description)).toEqual(['Buy a new urn', 'Repaint the wharekai']);
+    expect(r.resolutions.every((x) => x.tick && !x.there)).toBe(true);
+    expect(r.actions[0]).toMatchObject({ assigned_to: 'Aroha', due_date: '2027-02-01', tick: true });
+    expect(r.actions[1]).toMatchObject({ assigned_to: '', due_date: null });
+  });
+  it('starts anything already on the hui unticked, so it is never doubled', () => {
+    const r = draftToRows(draft, [{ description: 'buy a  NEW urn' }], [{ description: 'Get three quotes' }]);
+    expect(r.resolutions[0]).toMatchObject({ there: true, tick: false });
+    expect(r.resolutions[1]).toMatchObject({ there: false, tick: true });
+    expect(r.actions[0]).toMatchObject({ there: true, tick: false });
+  });
+  it('builds the same rows the Minutes screen saves', () => {
+    expect(resolutionPayload('m1', { description: 'A' })).toEqual({ meeting_id: 'm1', resolution_number: null, description: 'A', date_passed: null, status: 'Open', notes: null, linked_document_id: null });
+    expect(actionPayload('m1', { description: 'B', assigned_to: '', due_date: null })).toEqual({ meeting_id: 'm1', description: 'B', assigned_to: null, due_date: null, status: 'Open', resolution_id: null });
+    expect(newMeetingPayload({ title: '', date: '2027-01-10' })).toEqual({ title: 'Trustee Meeting', meeting_type: 'Trustee Meeting', meeting_date: '2027-01-10' });
+  });
+  it('sameText ignores case and spacing but never matches empty', () => {
+    expect(sameText('A  b', 'a b')).toBe(true);
+    expect(sameText('', '')).toBe(false);
+  });
+});

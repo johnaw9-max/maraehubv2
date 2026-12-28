@@ -3,6 +3,7 @@ import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { buildAskContext, buildAskSources } from '../lib/complianceCheck';
 import { indexSources } from '../lib/itemSources';
 import { AskSources } from './AskCompliance';
+import SecretaryMinutes from './SecretaryMinutes';
 import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
@@ -61,6 +62,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 
   const [howOpen, toggleHow] = usePersistedOpen('secretary_howto', true);
   const [text, setText] = useState('');
+  const [minutesMode, setMinutesMode] = useState(false); // rough hui notes -> draft minutes
   const [qa, setQa] = useState(null); // { answer, sources } for a compliance question
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -79,7 +81,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [proofQueue, setProofQueue] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false);
   }
 
   async function read() {
@@ -231,7 +233,13 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       <div className="panel" style={{ marginBottom: 20 }}>
         <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 18, fontWeight: 600, marginBottom: 6 }}>Secretary</div>
 
-        {added !== null ? (
+        {minutesMode && added === null ? (
+          <SecretaryMinutes
+            maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent}
+            onBack={() => { setMinutesMode(false); }}
+            onDone={(a) => { setMinutesMode(false); setAdded(a); }}
+          />
+        ) : added !== null ? (
           <>
             <div className="alert alert-success" data-testid="secretary-done">
               {added.text || `Added ${added.n} ${added.noun} to ${added.where}.`}
@@ -272,6 +280,9 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
             {unknown && (
               <div className="alert alert-error" style={{ marginTop: 10 }} data-testid="secretary-unknown">
                 I could not tell what this is. For now, the Secretary can: {SECRETARY_JOBS.join('; ')}.
+                <div style={{ marginTop: 8 }}>
+                  <button className="btn-secondary" style={{ fontSize: 13 }} onClick={() => setMinutesMode(true)} data-testid="secretary-minutes-start">These are rough notes from a hui: draft the minutes</button>
+                </div>
               </div>
             )}
             {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}

@@ -23,9 +23,12 @@ jest.mock('../lib/supabase', () => {
       select: () => b,
       eq: (c, v) => { b._id = v; return b; },
       in: () => b,
+      order: () => b,
+      limit: () => b,
+      like: () => b,
       update: (payload) => { b._update = payload; return b; },
       single: () => Promise.resolve({ data: table === 'marae_settings' ? { id: 'ent-1', marae_name: 'Test Marae', ai_drafting_enabled: state.aiEnabled } : table === 'tasks' ? (state.fresh[b._id] || null) : null, error: null }),
-      insert: (rows) => { state.inserted.push({ table, rows }); return Promise.resolve({ error: null }); },
+      insert: (rows) => { state.inserted.push({ table, rows }); const r = Promise.resolve({ error: null }); r.select = () => Promise.resolve({ data: [{ id: `new-${state.inserted.length}`, ...(Array.isArray(rows) ? rows[0] : rows) }], error: null }); return r; },
       then: (resolve) => { if (b._update) { state.updated.push({ table, id: b._id, payload: b._update }); return resolve({ error: null }); } return resolve({ data: table === 'meetings' ? state.meetings : table === 'calendar_events' ? state.events : (state.tables[table] || []), error: null }); },
     };
     return b;
@@ -34,7 +37,7 @@ jest.mock('../lib/supabase', () => {
     __state: state,
     supabase: {
       from: (t) => builder(t),
-      functions: { invoke: (name, opts) => { state.invoked.push({ name, body: opts.body }); return Promise.resolve({ data: state.reply, error: null }); } },
+      functions: { invoke: (name, opts) => { state.invoked.push({ name, body: opts.body }); return Promise.resolve({ data: (state.replies && state.replies[name]) || state.reply, error: null }); } },
       auth: { getUser: () => Promise.resolve({ data: { user: { email: 't@example.com' } } }) },
     },
   };
@@ -56,7 +59,7 @@ async function pasteAndRead(text) {
   await flush();
 }
 
-beforeEach(() => { __state.invoked = []; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.tables = {}; __state.aiEnabled = true; __state.updated = []; __state.fresh = {}; logAudit.mockClear(); onTaskCompleted.mockClear(); });
+beforeEach(() => { __state.invoked = []; __state.replies = {}; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.tables = {}; __state.aiEnabled = true; __state.updated = []; __state.fresh = {}; logAudit.mockClear(); onTaskCompleted.mockClear(); });
 afterEach(() => { if (root) { act(() => root.unmount()); container.remove(); root = null; } });
 
 describe('Secretary screen', () => {
@@ -141,6 +144,34 @@ describe('Secretary screen', () => {
     expect(isQuestion('Sunday 14 March\nSunday 11 April?')).toBe(false);
     expect(isQuestion('Sunday 14 March')).toBe(false);
     expect(isQuestion('x'.repeat(501) + '?')).toBe(false);
+  });
+
+  it('drafts minutes from rough notes, saves only what is ticked, to the chosen hui', async () => {
+    __state.reply = { job: 'unknown', items: [], skipped: 0 };
+    __state.replies['draft-minutes'] = { draft: { minutes: 'Trustees met.', resolutions: [{ description: 'Buy an urn' }], actions: [{ description: 'Get quotes', assigned_to: 'Aroha', due_date: '2027-02-01' }, { description: 'Ring the council', assigned_to: null, due_date: null }] } };
+    __state.meetings = [{ id: 'm1', title: 'Trustee Meeting', meeting_date: '2026-12-05', minutes: null }];
+    await mount();
+    await pasteAndRead('we met and agreed to buy an urn, Aroha to get quotes');
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-minutes-start"]')); });
+    await flush();
+    const sel = container.querySelector('[data-testid="secretary-minutes-hui"]');
+    await act(async () => { sel.value = 'm1'; Simulate.change(sel, { target: sel }); });
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-minutes-draft"]')); });
+    await flush();
+    expect(__state.invoked.map((i) => i.name)).toEqual(['secretary-read', 'draft-minutes']);
+    expect(__state.invoked[1].body.roughNotes).toBe('we met and agreed to buy an urn, Aroha to get quotes');
+    expect(__state.inserted).toHaveLength(0); // nothing saved yet
+    const acts = container.querySelectorAll('[data-testid="secretary-minutes-act"]');
+    expect(acts).toHaveLength(2);
+    await act(async () => { Simulate.change(acts[1], { target: { checked: false } }); });
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-minutes-save"]')); });
+    await flush();
+    const tables = __state.inserted.map((i) => i.table);
+    expect(tables).toContain('resolutions');
+    expect(tables.filter((t) => t === 'meeting_actions')).toHaveLength(1);
+    expect(__state.inserted.find((i) => i.table === 'meeting_actions').rows).toMatchObject({ meeting_id: 'm1', description: 'Get quotes', assigned_to: 'Aroha', due_date: '2027-02-01' });
+    expect(__state.updated.find((u) => u.table === 'meetings').payload).toEqual({ minutes: 'Trustees met.' });
+    expect(container.textContent).toContain('Saved to Minutes for Trustee Meeting');
   });
 
   it('the instructions can be hidden and shown again, and the privacy line stays', async () => {
