@@ -10,7 +10,8 @@ export function todayNZ(now = new Date()) {
 }
 
 const day = (d) => String(d || '').slice(0, 10);
-const key = (title, type, date) => `${String(title || '').trim()}|${type}|${day(date)}`;
+// Same name on the same day counts as the same entry, whether it is a meeting or a calendar event.
+const key = (title, date) => `${String(title || '').trim().toLowerCase()}|${day(date)}`;
 
 // What a meeting is called when the pasted text gave no name: its kind.
 export function titleFor(row, type) {
@@ -19,11 +20,12 @@ export function titleFor(row, type) {
 
 // Draft rows from the AI's suggestions. A date that has passed, or a meeting already in the app
 // (same name, kind and date), starts unticked so it is never added by accident.
-export function draftRows(items, existingMeetings, today, defaultType = DEFAULT_TYPE) {
-  const taken = new Set((existingMeetings || []).map((m) => key(m.title, m.meeting_type, m.meeting_date)));
+// `existing` is a list of { title, date } already on the Calendar.
+export function draftRows(items, existing, today, defaultType = DEFAULT_TYPE) {
+  const taken = new Set((existing || []).map((m) => key(m.title, m.date)));
   return (items || []).map((it, i) => {
     const type = it.meeting_type || defaultType;
-    const exists = taken.has(key(titleFor(it, type), type, it.date));
+    const exists = taken.has(key(titleFor(it, type), it.date));
     const past = day(it.date) < today;
     return {
       id: `${i}-${it.date}`,
@@ -41,17 +43,18 @@ export function draftRows(items, existingMeetings, today, defaultType = DEFAULT_
 
 // The rows to save: only ticked rows with a real date. A repeat of the same meeting, or one already
 // in the app, is left out. Each is a plain meeting with no minutes, like a repeat meeting.
-export function rowsToSave(rows, defaultType, existingMeetings) {
-  const taken = new Set((existingMeetings || []).map((m) => key(m.title, m.meeting_type, m.meeting_date)));
+// These go on the Calendar only (calendar_events). They are not added to Minutes.
+export function rowsToSave(rows, defaultType, existing) {
+  const taken = new Set((existing || []).map((m) => key(m.title, m.date)));
   const out = [];
   for (const r of rows) {
     if (!r.tick || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
     const type = r.itemType || defaultType;
     const title = titleFor(r, type);
-    const k = key(title, type, r.date);
+    const k = key(title, r.date);
     if (taken.has(k)) continue;
     taken.add(k);
-    out.push({ title, meeting_type: type, meeting_date: r.date, entity_id: null });
+    out.push({ title, event_date: r.date, note: null });
   }
   return out;
 }

@@ -6,7 +6,8 @@ import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 
 // The Secretary is switched on per app with REACT_APP_AI_SECRETARY=on (the test app first).
-export const AI_SECRETARY_ON = process.env.REACT_APP_AI_SECRETARY === 'on';
+// Its dates go on the Calendar as events, so the app's Calendar events switch must be on too.
+export const AI_SECRETARY_ON = process.env.REACT_APP_AI_SECRETARY === 'on' && process.env.REACT_APP_CALENDAR_EVENTS === 'on';
 
 const fmt = (ds) => {
   const [y, m, d] = ds.split('-').map(Number);
@@ -16,7 +17,7 @@ const fmt = (ds) => {
 
 // What the Secretary can do today. The screen reads this list, so a new job added here shows up
 // in the "It can" line and in the "could not tell" message without any other change.
-export const SECRETARY_JOBS = ['add a list of meeting dates'];
+export const SECRETARY_JOBS = ['add a list of meeting dates to the Calendar'];
 
 // One place for the secretary's work. Paste what you have; the Secretary works out the job, shows a
 // draft, and a trustee ticks what is right. Nothing is saved until the trustee presses Add.
@@ -69,11 +70,19 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     }
     if (data?.error) { setLoading(false); setError(data.error); return; }
     if (data?.job !== 'dates') { setLoading(false); setUnknown(true); setRows(null); return; }
-    const { data: meetings } = await supabase.from('meetings').select('title, meeting_type, meeting_date');
+    // What is already on the Calendar: meetings and events, so nothing shows twice.
+    const [{ data: meetings }, { data: events }] = await Promise.all([
+      supabase.from('meetings').select('title, meeting_date'),
+      supabase.from('calendar_events').select('title, event_date'),
+    ]);
+    const already = [
+      ...(meetings || []).map((m) => ({ title: m.title, date: m.meeting_date })),
+      ...(events || []).map((e) => ({ title: e.title, date: e.event_date })),
+    ];
     setLoading(false);
-    setExisting(meetings || []);
+    setExisting(already);
     setSkipped(data.skipped || 0);
-    setRows(draftRows(data.items || [], meetings || [], todayNZ()));
+    setRows(draftRows(data.items || [], already, todayNZ()));
   }
 
   const setRow = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -82,12 +91,12 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   async function add() {
     if (!toSave.length) return;
     setSaving(true); setError('');
-    const { error: err } = await supabase.from('meetings').insert(toSave);
-    if (err) { setSaving(false); setError(err.message || 'Could not add the meetings.'); return; }
+    const { error: err } = await supabase.from('calendar_events').insert(toSave);
+    if (err) { setSaving(false); setError(err.message || 'Could not add the dates.'); return; }
     logAudit({
-      entityId, action: 'create', resourceType: 'meeting',
-      resourceName: `${toSave.length} meetings added by the Secretary`,
-      metadata: { source: 'secretary', dates: toSave.map((m) => m.meeting_date) },
+      entityId, action: 'create', resourceType: 'calendar_event',
+      resourceName: `${toSave.length} dates added to the Calendar by the Secretary`,
+      metadata: { source: 'secretary', dates: toSave.map((m) => m.event_date) },
     });
     setSaving(false); setAdded(toSave.length); setRows(null);
   }
@@ -101,7 +110,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
         {added !== null ? (
           <>
             <div className="alert alert-success" data-testid="secretary-done">
-              Added {added} meeting{added === 1 ? '' : 's'}. You will see them in Minutes and in the Calendar.
+              Added {added} date{added === 1 ? '' : 's'} to the Calendar.
             </div>
             <button className="btn-primary" style={{ fontSize: 13, marginTop: 12 }} onClick={startAgain}>Paste more</button>
           </>
@@ -192,7 +201,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
               {rows.length > 0 && (
                 <button className="btn-primary" style={{ fontSize: 13 }} onClick={add} disabled={saving || toSave.length === 0} data-testid="secretary-add">
-                  {saving ? 'Adding…' : `Add ${toSave.length} meeting${toSave.length === 1 ? '' : 's'}`}
+                  {saving ? 'Adding…' : `Add ${toSave.length} to the Calendar`}
                 </button>
               )}
               <button className="btn-secondary" style={{ fontSize: 13 }} onClick={startAgain} disabled={saving}>Start again</button>

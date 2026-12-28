@@ -5,19 +5,20 @@ import { act, Simulate } from 'react-dom/test-utils';
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 process.env.REACT_APP_AI_SECRETARY = 'on';
+process.env.REACT_APP_CALENDAR_EVENTS = 'on';
 const SecretaryScreen = require('./SecretaryScreen').default;
 const { AI_SECRETARY_ON } = require('./SecretaryScreen');
 const { __state } = require('../lib/supabase');
 
 jest.mock('../lib/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../lib/supabase', () => {
-  const state = { invoked: [], inserted: [], reply: null, meetings: [], aiEnabled: true };
+  const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], aiEnabled: true };
   function builder(table) {
     const b = {
       select: () => b,
       single: () => Promise.resolve({ data: table === 'marae_settings' ? { id: 'ent-1', marae_name: 'Test Marae', ai_drafting_enabled: state.aiEnabled } : null, error: null }),
       insert: (rows) => { state.inserted.push({ table, rows }); return Promise.resolve({ error: null }); },
-      then: (resolve) => resolve({ data: table === 'meetings' ? state.meetings : [], error: null }),
+      then: (resolve) => resolve({ data: table === 'meetings' ? state.meetings : table === 'calendar_events' ? state.events : [], error: null }),
     };
     return b;
   }
@@ -47,7 +48,7 @@ async function pasteAndRead(text) {
   await flush();
 }
 
-beforeEach(() => { __state.invoked = []; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.aiEnabled = true; });
+beforeEach(() => { __state.invoked = []; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.aiEnabled = true; });
 afterEach(() => { if (root) { act(() => root.unmount()); container.remove(); root = null; } });
 
 describe('Secretary screen', () => {
@@ -75,9 +76,11 @@ describe('Secretary screen', () => {
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
     await flush();
     expect(__state.inserted).toHaveLength(1);
-    expect(__state.inserted[0].table).toBe('meetings');
-    expect(__state.inserted[0].rows).toEqual([{ title: 'AGM', meeting_type: 'AGM', meeting_date: '2099-03-14', entity_id: null }]);
-    expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Added 1 meeting.');
+    expect(__state.inserted).toHaveLength(1);
+    expect(__state.inserted[0].table).toBe('calendar_events');
+    expect(__state.inserted[0].rows).toEqual([{ title: 'AGM', event_date: '2099-03-14', note: null }]);
+    expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Added 1 date to the Calendar.');
+    expect(__state.inserted.some((i) => i.table === 'meetings')).toBe(false);
   });
 
   it('saves nothing until the trustee presses Add', async () => {
@@ -96,6 +99,15 @@ describe('Secretary screen', () => {
     expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
   });
 
+  it('a date already on the Calendar as an event starts unticked too', async () => {
+    __state.events = [{ title: 'Trustee Meeting', event_date: '2099-02-14' }];
+    __state.reply = { job: 'dates', skipped: 0, items: [{ date: '2099-02-14', title: null, meeting_type: null, date_note: null, quote: 'x' }] };
+    await mount();
+    await pasteAndRead('14 February 2099');
+    expect(container.textContent).toContain('Already added');
+    expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
+  });
+
   it('says so plainly when it cannot tell what the text is, and saves nothing', async () => {
     __state.reply = { job: 'unknown', items: [], skipped: 0 };
     await mount();
@@ -107,7 +119,7 @@ describe('Secretary screen', () => {
   it('says what it can, cannot and never does, using its list of jobs', async () => {
     await mount();
     const t = container.querySelector('[data-testid="secretary-can"]').textContent;
-    expect(t).toContain('It can: add a list of meeting dates.');
+    expect(t).toContain('It can: add a list of meeting dates to the Calendar.');
     expect(t).toContain("It can't yet:");
     expect(t).toContain('It never: changes or deletes what you already have, or sends anything.');
   });

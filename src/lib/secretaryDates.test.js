@@ -26,8 +26,8 @@ describe('secretary dates', () => {
     expect(rows[2]).toMatchObject({ past: true, tick: false });
   });
 
-  it('a meeting already in the app starts unticked and is flagged', () => {
-    const rows = draftRows(items, [{ title: 'Trustee Meeting', meeting_type: 'Trustee Meeting', meeting_date: '2027-02-14T00:00:00' }], today);
+  it('a date already on the Calendar starts unticked and is flagged', () => {
+    const rows = draftRows(items, [{ title: 'Trustee Meeting', date: '2027-02-14T00:00:00' }], today);
     expect(rows[0]).toMatchObject({ exists: true, tick: false });
     expect(rows[1].exists).toBe(false);
   });
@@ -35,17 +35,18 @@ describe('secretary dates', () => {
   it('saves only ticked rows, with the kind applied and a plain title', () => {
     const rows = draftRows(items, [], today);
     const out = rowsToSave(rows, DEFAULT_TYPE, []);
+    // Calendar events only: a name and a date, nothing that would put them in Minutes.
     expect(out).toEqual([
-      { title: 'Trustee Meeting', meeting_type: 'Trustee Meeting', meeting_date: '2027-02-14', entity_id: null },
-      { title: 'AGM', meeting_type: 'AGM', meeting_date: '2027-03-14', entity_id: null },
+      { title: 'Trustee Meeting', event_date: '2027-02-14', note: null },
+      { title: 'AGM', event_date: '2027-03-14', note: null },
     ]);
   });
 
-  it('the chosen kind applies only where the text did not say one', () => {
+  it('the chosen name applies only where the text did not say one', () => {
     const rows = draftRows(items, [], today);
     const out = rowsToSave(rows, 'Committee Meeting', []);
-    expect(out[0].meeting_type).toBe('Committee Meeting');
-    expect(out[1].meeting_type).toBe('AGM');
+    expect(out[0].title).toBe('Committee Meeting');
+    expect(out[1].title).toBe('AGM');
   });
 
   it('an unticked row is not saved, and a trustee can tick a past one', () => {
@@ -53,7 +54,7 @@ describe('secretary dates', () => {
     rows[0].tick = false;
     rows[2].tick = true;
     const out = rowsToSave(rows, DEFAULT_TYPE, []);
-    expect(out.map((r) => r.meeting_date)).toEqual(['2027-03-14', '2026-11-01']);
+    expect(out.map((r) => r.event_date)).toEqual(['2027-03-14', '2026-11-01']);
   });
 
   it('never saves the same meeting twice, nor one already there', () => {
@@ -62,8 +63,8 @@ describe('secretary dates', () => {
       { id: 'b', date: '2027-05-09', title: '', itemType: null, tick: true },
       { id: 'c', date: '2027-06-13', title: '', itemType: null, tick: true },
     ];
-    const out = rowsToSave(rows, DEFAULT_TYPE, [{ title: 'Trustee Meeting', meeting_type: 'Trustee Meeting', meeting_date: '2027-06-13' }]);
-    expect(out.map((r) => r.meeting_date)).toEqual(['2027-05-09']);
+    const out = rowsToSave(rows, DEFAULT_TYPE, [{ title: 'Trustee Meeting', date: '2027-06-13' }]);
+    expect(out.map((r) => r.event_date)).toEqual(['2027-05-09']);
   });
 
   it('a row with a bad date is never saved', () => {
