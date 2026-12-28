@@ -96,7 +96,7 @@ export default function AssetDocuments({ asset }) {
     <div className="panel" style={{ marginBottom: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 16, fontWeight: 600 }}>Documents and proof</div>
-        {!adding && <button className="btn-accent" onClick={() => setAdding(true)} style={{ padding: '8px 15px', fontSize: 14 }}>+ Add document</button>}
+        {!adding && <button className="btn-accent" onClick={() => setAdding(true)} style={{ padding: '8px 15px', fontSize: 14 }}>+ Add Document</button>}
       </div>
       <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 12 }}>
         Service records, invoices, warranties, certificates and photos for {asset.name}. This is the evidence you show an insurer, council or funder.
