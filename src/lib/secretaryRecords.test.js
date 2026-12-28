@@ -11,6 +11,7 @@ describe('secretary records', () => {
   it('each job saves to exactly one table of its own', () => {
     expect(Object.fromEntries(Object.entries(RECORD_JOBS).map(([k, v]) => [k, v.table]))).toEqual({
       blocked_dates: 'blocked_dates', contacts: 'contacts', contractors: 'contractors', grants: 'grants', tasks: 'tasks',
+      assets: 'assets', interest_register: 'interest_register', goals: 'goals', risks: 'risk_register',
     });
   });
 
@@ -62,6 +63,33 @@ describe('secretary records', () => {
     const rows = draftRecordRows('tasks', [item({ title: '' }), item({ title: 'A', due_date: '5/3/2027' }), item({ title: 'B' }), item({ title: 'B' })], []);
     rows[2].tick = true;
     expect(recordsToSave('tasks', rows, []).map((r) => r.title)).toEqual(['B']);
+  });
+
+  it('assets: type defaults to Other, no entity is set', () => {
+    const rows = draftRecordRows('assets', [item({ name: 'Kitchen fridge', location: 'kitchen' })], []);
+    expect(recordsToSave('assets', rows, [])).toEqual([{ name: 'Kitchen fridge', category: 'Other', location: 'kitchen', notes: null }]);
+  });
+
+  it('interest register: only what was read, status left to the app default', () => {
+    const rows = draftRecordRows('interest_register', [item({ trustee_name: 'Rangi Ngata', nature_of_interest: 'brother owns the roofing company' })], []);
+    expect(recordsToSave('interest_register', rows, [])).toEqual([
+      { trustee_name: 'Rangi Ngata', nature_of_interest: 'brother owns the roofing company', related_matter: null, date_declared: null },
+    ]);
+  });
+
+  it('goals: focus area starts as General and the AI never picks it', () => {
+    const rows = draftRecordRows('goals', [item({ name: 'Fix the roof', focus_area: 'Cultural' })], []);
+    expect(rows[0].fields.focus_area).toBe('General');
+    expect(recordsToSave('goals', rows, [])[0]).toMatchObject({ name: 'Fix the roof', focus_area: 'General', status: 'not_started', progress: 0 });
+  });
+
+  it('risks: the Secretary never rates; a row stays unsaved until a trustee chooses both levels', () => {
+    const rows = draftRecordRows('risks', [item({ risk_description: 'Fire in the kitchen', likelihood: 'High', consequence: 'High' })], []);
+    expect(rows[0].fields.likelihood).toBe('');
+    expect(recordsToSave('risks', rows, [])).toEqual([]);
+    rows[0].fields.likelihood = 'Medium';
+    rows[0].fields.consequence = 'High';
+    expect(recordsToSave('risks', rows, [])[0]).toMatchObject({ risk_description: 'Fire in the kitchen', likelihood: 'Medium', consequence: 'High', risk_rating: 'High', status: 'Open' });
   });
 
   it('plural and single words', () => {

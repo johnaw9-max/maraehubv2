@@ -31,6 +31,10 @@ Jobs:
 4. "contractors": a list of tradespeople or businesses the marae uses (plumber, electrician and so on).
 5. "grants": funders or grants, or a funder's letter or guidelines for one grant (funder, amount, closing date).
 6. "tasks": jobs to be done, for example the actions in minutes, with who and by when if written.
+7. "assets": a list of things the marae owns (buildings, equipment, vehicles).
+8. "interest_register": trustees' declared interests or conflicts of interest.
+9. "goals": goals or aims the marae wants to reach.
+10. "risks": things that could go wrong (risks), with what is done about them if written.
 If the text is anything else (a question, a document, general notes, money figures), respond with job "unknown" and no items.
 
 RULES FOR EVERY JOB: copy words exactly as written. Never invent or work out a value. If a value is not written, use null. Every item needs "quote": the exact words from the text that this item came from (one line or sentence, copied exactly). Dates are day first (14/2 is 14 February). Write dates as YYYY-MM-DD. If the year is not written, give your best year; the app will check it. Every date needs its own quote field, named like the date field plus _quote, copied exactly from the text. Ignore times of day and places unless a field asks for them. Do not work a date out from words like "first Sunday of each month" or "every month"; only list dates that are written out.
@@ -41,6 +45,11 @@ Job "contacts": each item has: full_name, phone, email, notes (a role or short n
 Job "contractors": each item has: name, trade (one of ${RECORD_JOBS.contractors.fields.trade.values!.join(', ')}, only if the text says the trade, else null), company, phone, email, address, notes, quote.
 Job "grants": each item has: name (the grant or fund name; if none, the funder), funder, amount (a number with no symbols, only if written), deadline, deadline_quote, notes (what the funder asks for, only if written, short), quote.
 Job "tasks": each item has: title (a short job, using the text's own words), description (null unless more is written), assigned_to (a name only if written), due_date, due_date_quote, priority (High, Medium or Low only if the text says so, else null), quote.
+
+Job "assets": each item has: name, category (one of ${RECORD_JOBS.assets.fields.category.values!.join(', ')}, only if the text says so, else null), location, notes, quote.
+Job "interest_register": each item has: trustee_name, nature_of_interest, related_matter, date_declared, date_declared_quote, quote.
+Job "goals": each item has: name, description, responsible_name, target_date, target_date_quote, quote.
+Job "risks": each item has: risk_description, category (one of ${RECORD_JOBS.risks.fields.category.values!.join(', ')}, only if the text says so, else null), controls (what is done about it, only if written), owner, review_date, review_date_quote, quote. Never rate how likely or how serious a risk is; a trustee does that.
 
 Respond with ONLY valid JSON, no markdown fences, no commentary, in exactly this shape:
 { "job": "contacts", "items": [ { "full_name": "Hana Smith", "phone": "021 123 4567", "email": null, "notes": null, "quote": "Hana Smith 021 123 4567" } ] }

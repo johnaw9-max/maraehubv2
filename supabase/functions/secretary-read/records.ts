@@ -48,6 +48,54 @@ export const RECORD_JOBS: Record<string, JobSpec> = {
     },
     required: ['name'],
   },
+  assets: {
+    fields: {
+      name: { kind: 'text', max: 160 },
+      category: {
+        kind: 'enum',
+        values: ['Building', 'Equipment', 'Vehicle', 'Technology', 'Grounds', 'Inventory'],
+        words: {
+          Building: ['building'], Equipment: ['equipment'], Vehicle: ['vehicle', 'van ', 'bus ', 'truck', 'ute '],
+          Technology: ['computer', 'laptop', 'projector', 'wifi', 'technology'], Grounds: ['grounds', 'garden', 'lawn'], Inventory: ['inventory', 'stock'],
+        },
+      },
+      location: { kind: 'text', max: 160 },
+      notes: { kind: 'text', max: 300 },
+    },
+    required: ['name'],
+  },
+  interest_register: {
+    fields: {
+      trustee_name: { kind: 'text', max: 120 },
+      nature_of_interest: { kind: 'text', max: 300 },
+      related_matter: { kind: 'text', max: 300 },
+      date_declared: { kind: 'date' },
+    },
+    required: ['trustee_name'],
+  },
+  goals: {
+    fields: {
+      name: { kind: 'text', max: 160 },
+      description: { kind: 'text', max: 400 },
+      responsible_name: { kind: 'text', max: 120 },
+      target_date: { kind: 'date' },
+    },
+    required: ['name'],
+  },
+  risks: {
+    fields: {
+      risk_description: { kind: 'text', max: 400 },
+      category: {
+        kind: 'enum',
+        values: ['Health & Safety', 'Financial', 'Governance', 'Environmental', 'Reputational'],
+        words: { 'Health & Safety': ['health', 'safety'], Financial: ['financ', 'money'], Governance: ['governance'], Environmental: ['environment'], Reputational: ['reputation'] },
+      },
+      controls: { kind: 'text', max: 400 },
+      owner: { kind: 'text', max: 120 },
+      review_date: { kind: 'date' },
+    },
+    required: ['risk_description'],
+  },
   tasks: {
     fields: {
       title: { kind: 'text', max: 160 },

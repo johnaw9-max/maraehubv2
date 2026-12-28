@@ -84,3 +84,28 @@ Deno.test('the same record twice is listed once and the list is capped', () => {
   const item = { full_name: 'Hana Smith', phone: '021 123 4567', quote: 'Hana Smith 021 123 4567' };
   assertEquals(cleanRecords('contacts', { job: 'contacts', items: [item, item] }, text, today).items.length, 1);
 });
+
+Deno.test('assets: category only when the text says so', () => {
+  const text = 'Kitchen fridge - kitchen\nMinibus van, car park';
+  const out = cleanRecords('assets', { job: 'assets', items: [
+    { name: 'Kitchen fridge', category: 'Building', location: 'kitchen', quote: 'Kitchen fridge - kitchen' },
+    { name: 'Minibus', category: 'Vehicle', quote: 'Minibus van, car park' },
+  ] }, text, today);
+  assertEquals(out.items[0].fields, { name: 'Kitchen fridge', location: 'kitchen' });
+  assertEquals(out.items[1].fields.category, 'Vehicle');
+});
+
+Deno.test('interest register: name and matter must be written, declared date checked', () => {
+  const text = 'Rangi Ngata - brother owns the roofing company - declared 3 March 2026';
+  const out = cleanRecords('interest_register', { job: 'interest_register', items: [
+    { trustee_name: 'Rangi Ngata', nature_of_interest: 'brother owns the roofing company', related_matter: 'the roof quote', date_declared: '2026-03-03', date_declared_quote: '3 March 2026', quote: text },
+  ] }, text, today);
+  assertEquals(out.items[0].fields, { trustee_name: 'Rangi Ngata', nature_of_interest: 'brother owns the roofing company', date_declared: '2026-03-03' });
+});
+
+Deno.test('goals and risks: only written words are kept, no rating is ever read', () => {
+  const g = cleanRecords('goals', { job: 'goals', items: [{ name: 'Fix the roof', responsible_name: 'Hana', target_date: '2027-06-30', target_date_quote: '30 June 2027', quote: 'Fix the roof by 30 June 2027' }] }, 'Fix the roof by 30 June 2027', today);
+  assertEquals(g.items[0].fields, { name: 'Fix the roof', target_date: '2027-06-30' });
+  const r = cleanRecords('risks', { job: 'risks', items: [{ risk_description: 'Fire in the kitchen', category: 'Health & Safety', likelihood: 'High', controls: 'extinguisher checked yearly', quote: 'Fire in the kitchen - extinguisher checked yearly' }] }, 'Fire in the kitchen - extinguisher checked yearly', today);
+  assertEquals(r.items[0].fields, { risk_description: 'Fire in the kitchen', controls: 'extinguisher checked yearly' });
+});

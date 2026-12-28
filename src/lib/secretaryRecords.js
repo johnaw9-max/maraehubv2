@@ -3,6 +3,8 @@
 // anything: it turns the AI's suggestions into draft rows a trustee ticks, and ticked rows into
 // the rows for that job's own table.
 
+import { calcRating } from './riskRating';
+
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 const lower = (v) => clean(v).toLowerCase();
 const digits = (v) => clean(v).replace(/\D/g, '');
@@ -10,6 +12,10 @@ const day = (v) => clean(v).slice(0, 10);
 
 export const TRADES = ['Plumber', 'Electrician', 'Builder', 'Roofer', 'Painter', 'Landscaper', 'Cleaning', 'IT', 'Legal', 'Accounting', 'Other'];
 export const PRIORITIES = ['High', 'Medium', 'Low'];
+export const ASSET_CATEGORIES = ['Building', 'Equipment', 'Vehicle', 'Technology', 'Grounds', 'Inventory', 'Other'];
+export const FOCUS_AREAS = ['Cultural', 'Facilities', 'Health & Wellbeing', 'Rangatahi', 'Taonga preservation', 'General'];
+export const RISK_CATEGORIES = ['Health & Safety', 'Financial', 'Governance', 'Environmental', 'Reputational'];
+export const LEVELS = ['Low', 'Medium', 'High'];
 
 export const RECORD_JOBS = {
   blocked_dates: {
@@ -113,6 +119,95 @@ export const RECORD_JOBS = {
       due_date: day(f.due_date) || null, priority: PRIORITIES.includes(clean(f.priority)) ? clean(f.priority) : 'Medium', status: 'open',
     }),
   },
+  assets: {
+    sentence: 'add things the marae owns to Assets',
+    noun: ['asset', 'assets'],
+    where: 'Assets',
+    table: 'assets',
+    resourceType: 'asset',
+    existingSelect: 'name, location',
+    fields: [
+      { key: 'name', label: 'Name', type: 'text', required: true },
+      { key: 'category', label: 'Type', type: 'select', options: ASSET_CATEGORIES },
+      { key: 'location', label: 'Where', type: 'text' },
+      { key: 'notes', label: 'Note', type: 'text' },
+    ],
+    dupKey: (f) => `${lower(f.name)}|${lower(f.location)}`,
+    existingKey: (e) => `${lower(e.name)}|${lower(e.location)}`,
+    // No entity is chosen, which is the app's own default (it shows under every entity).
+    toPayload: (f) => ({
+      name: clean(f.name), category: ASSET_CATEGORIES.includes(clean(f.category)) ? clean(f.category) : 'Other',
+      location: clean(f.location) || null, notes: clean(f.notes) || null,
+    }),
+  },
+  interest_register: {
+    sentence: 'add declared interests to the Interest Register',
+    noun: ['declared interest', 'declared interests'],
+    where: 'the Interest Register',
+    table: 'interest_register',
+    resourceType: 'interest',
+    existingSelect: 'trustee_name, nature_of_interest',
+    fields: [
+      { key: 'trustee_name', label: 'Trustee', type: 'text', required: true },
+      { key: 'nature_of_interest', label: 'Interest', type: 'text' },
+      { key: 'related_matter', label: 'Matter', type: 'text' },
+      { key: 'date_declared', label: 'Declared', type: 'date' },
+    ],
+    dupKey: (f) => `${lower(f.trustee_name)}|${lower(f.nature_of_interest)}`,
+    existingKey: (e) => `${lower(e.trustee_name)}|${lower(e.nature_of_interest)}`,
+    toPayload: (f) => ({
+      trustee_name: clean(f.trustee_name), nature_of_interest: clean(f.nature_of_interest) || null,
+      related_matter: clean(f.related_matter) || null, date_declared: day(f.date_declared) || null,
+    }),
+  },
+  goals: {
+    sentence: 'add goals to Goals',
+    noun: ['goal', 'goals'],
+    where: 'Goals',
+    table: 'goals',
+    resourceType: 'goal',
+    existingSelect: 'name',
+    fields: [
+      { key: 'name', label: 'Goal', type: 'text', required: true },
+      { key: 'description', label: 'Detail', type: 'text' },
+      { key: 'responsible_name', label: 'Who', type: 'text' },
+      { key: 'target_date', label: 'By when', type: 'date' },
+      // The app needs a focus area. The AI does not choose it; it starts as the app's own default, General.
+      { key: 'focus_area', label: 'Focus area', type: 'select', options: FOCUS_AREAS, required: true, defaultValue: 'General', fromAi: false },
+    ],
+    dupKey: (f) => lower(f.name),
+    existingKey: (e) => lower(e.name),
+    toPayload: (f) => ({
+      name: clean(f.name), description: clean(f.description) || null, responsible_name: clean(f.responsible_name) || null,
+      target_date: day(f.target_date) || null, focus_area: FOCUS_AREAS.includes(clean(f.focus_area)) ? clean(f.focus_area) : 'General',
+      status: 'not_started', progress: 0,
+    }),
+  },
+  risks: {
+    sentence: 'add risks to the Risk Register (you choose how likely and how serious)',
+    noun: ['risk', 'risks'],
+    where: 'the Risk Register',
+    table: 'risk_register',
+    resourceType: 'risk',
+    existingSelect: 'risk_description',
+    fields: [
+      { key: 'risk_description', label: 'Risk', type: 'text', required: true },
+      { key: 'category', label: 'Type', type: 'select', options: RISK_CATEGORIES },
+      // The Secretary never rates a risk. A trustee chooses both, so each row stays unsaved until they do.
+      { key: 'likelihood', label: 'How likely', type: 'select', options: LEVELS, required: true, fromAi: false },
+      { key: 'consequence', label: 'How serious', type: 'select', options: LEVELS, required: true, fromAi: false },
+      { key: 'controls', label: 'What is done', type: 'text' },
+      { key: 'owner', label: 'Who', type: 'text' },
+      { key: 'review_date', label: 'Review', type: 'date' },
+    ],
+    dupKey: (f) => lower(f.risk_description),
+    existingKey: (e) => lower(e.risk_description),
+    toPayload: (f) => ({
+      risk_description: clean(f.risk_description), category: RISK_CATEGORIES.includes(clean(f.category)) ? clean(f.category) : null,
+      likelihood: clean(f.likelihood), consequence: clean(f.consequence), risk_rating: calcRating(clean(f.likelihood), clean(f.consequence)),
+      controls: clean(f.controls) || null, owner: clean(f.owner) || null, review_date: day(f.review_date) || null, status: 'Open',
+    }),
+  },
 };
 
 // What the Secretary can do, for the "It can" line. Dates is the first job and is handled by secretaryDates.js.
@@ -128,7 +223,7 @@ export function draftRecordRows(job, items, existing) {
   const taken = new Set((existing || []).map(spec.existingKey).filter(Boolean));
   return (items || []).map((it, i) => {
     const fields = {};
-    for (const f of spec.fields) fields[f.key] = it.fields?.[f.key] ?? '';
+    for (const f of spec.fields) fields[f.key] = f.fromAi === false ? (f.defaultValue ?? '') : (it.fields?.[f.key] ?? '');
     const exists = taken.has(spec.dupKey(fields));
     return { id: `r${i}`, fields, notes: it.notes || [], quote: it.quote || '', exists, tick: !exists };
   });

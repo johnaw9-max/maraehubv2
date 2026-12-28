@@ -131,6 +131,9 @@ describe('Secretary screen', () => {
     ['blocked_dates', { fields: { from_date: '2099-12-25', to_date: '2099-12-25' }, notes: [], quote: 'x' }, { from_date: '2099-12-25', to_date: '2099-12-25', reason: 'Blocked' }, 'Added 1 blocked date to the Calendar.'],
     ['grants', { fields: { name: 'Lotteries', amount: 25000 }, notes: [], quote: 'x' }, { name: 'Lotteries', funder: null, amount: 25000, deadline: null, notes: null, category: 'Other', status: 'researching' }, 'Added 1 grant to Grants.'],
     ['tasks', { fields: { title: 'Book the van', assigned_to: 'Hana' }, notes: [], quote: 'x' }, { title: 'Book the van', description: '', assigned_to: 'Hana', due_date: null, priority: 'Medium', status: 'open' }, 'Added 1 task to Tasks.'],
+    ['assets', { fields: { name: 'Kitchen fridge' }, notes: [], quote: 'x' }, { name: 'Kitchen fridge', category: 'Other', location: null, notes: null }, 'Added 1 asset to Assets.'],
+    ['interest_register', { fields: { trustee_name: 'Rangi Ngata', nature_of_interest: 'brother owns the roofing company' }, notes: [], quote: 'x' }, { trustee_name: 'Rangi Ngata', nature_of_interest: 'brother owns the roofing company', related_matter: null, date_declared: null }, 'Added 1 declared interest to the Interest Register.'],
+    ['goals', { fields: { name: 'Fix the roof' }, notes: [], quote: 'x' }, { name: 'Fix the roof', description: null, responsible_name: null, target_date: null, focus_area: 'General', status: 'not_started', progress: 0 }, 'Added 1 goal to Goals.'],
     ['contractors', { fields: { name: 'Rangi Plumbing', trade: 'Plumber' }, notes: [], quote: 'x' }, { name: 'Rangi Plumbing', trade: 'Plumber', company: null, phone: null, email: null, address: null, notes: null }, 'Added 1 contractor to Contractors.'],
   ])('%s: saves only to its own table, and says where', async (job, item, payload, message) => {
     __state.reply = { job, skipped: 0, items: [item] };
@@ -142,6 +145,21 @@ describe('Secretary screen', () => {
     expect(__state.inserted[0].table).toBe(job);
     expect(__state.inserted[0].rows).toEqual([payload]);
     expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain(message);
+  });
+
+  it('a risk cannot be added until a trustee chooses how likely and how serious, and goes to risk_register only', async () => {
+    __state.reply = { job: 'risks', skipped: 0, items: [{ fields: { risk_description: 'Fire in the kitchen' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead('Fire in the kitchen');
+    expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
+    const pick = async (label, value) => { const el = container.querySelector(`select[aria-label="${label}"]`); await act(async () => { el.value = value; Simulate.change(el, { target: el }); }); };
+    await pick('How likely', 'Medium');
+    await pick('How serious', 'High');
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+    await flush();
+    expect(__state.inserted).toHaveLength(1);
+    expect(__state.inserted[0].table).toBe('risk_register');
+    expect(__state.inserted[0].rows[0]).toMatchObject({ risk_description: 'Fire in the kitchen', likelihood: 'Medium', consequence: 'High', risk_rating: 'High', status: 'Open' });
   });
 
   it('a record already in the app starts unticked and is not added again', async () => {

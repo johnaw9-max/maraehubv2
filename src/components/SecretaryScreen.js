@@ -285,7 +285,7 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   {spec.fields.map((f) => (f.type === 'select' ? (
                     <select key={f.key} className="form-input" style={{ width: 'auto' }} value={r.fields[f.key] || ''} onChange={(e) => setRec(r.id, f.key, e.target.value)} aria-label={f.label}>
-                      <option value="">{f.label}</option>
+                      <option value="">{f.required ? `Choose: ${f.label}` : f.label}</option>
                       {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
                   ) : (
