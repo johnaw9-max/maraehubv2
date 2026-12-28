@@ -124,6 +124,17 @@ describe('Secretary screen', () => {
     expect(__state.inserted).toHaveLength(0);
   });
 
+  it('the instructions can be hidden and shown again, and the privacy line stays', async () => {
+    await mount();
+    const btn = container.querySelector('[data-testid="secretary-howto-toggle"]');
+    expect(container.querySelector('[data-testid="secretary-can"]')).not.toBeNull();
+    await act(async () => { btn.click(); });
+    expect(container.querySelector('[data-testid="secretary-can"]')).toBeNull();
+    expect(container.textContent).toContain('sent to Anthropic');
+    await act(async () => { btn.click(); });
+    expect(container.querySelector('[data-testid="secretary-can"]')).not.toBeNull();
+  });
+
   it('says what it can, cannot and never does, using its list of jobs', async () => {
     await mount();
     const t = container.querySelector('[data-testid="secretary-can"]').textContent;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
@@ -49,6 +50,7 @@ export default function SecretaryScreen() {
 function Secretary({ maraeName, entityId, aiEnabled }) {
   const { ConsentModal, requestConsent } = useAiDrafting(entityId, aiEnabled);
 
+  const [howOpen, toggleHow] = usePersistedOpen('secretary_howto', true);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -209,16 +211,27 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
           </>
         ) : rows === null && recRows === null && taskRows === null ? (
           <>
+            <div style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 16px', marginBottom: 12 }}>
+              <button type="button" data-testid="secretary-howto-toggle" aria-expanded={howOpen} onClick={toggleHow}
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', color: 'inherit' }}>
+                <strong style={{ fontSize: 14 }}>ℹ️ How this works</strong>
+                <span aria-hidden="true" style={{ fontSize: 14, color: 'var(--text3)' }}>{howOpen ? '▲ Hide' : '▼ Show'}</span>
+              </button>
+              {howOpen && (
+                <div style={{ marginTop: 8 }}>
             <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
-              Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. To close or change a job, just type what you want. Nothing is saved until you tick it and press the button.
-            </p>
-            <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }} data-testid="secretary-can">
-              <div><strong>It can:</strong></div>
-              <ul style={{ margin: '2px 0 4px 18px', padding: 0 }}>
-                {SECRETARY_JOBS.map((j) => <li key={j}>{j}</li>)}
-              </ul>
-              <div><strong>It can't yet:</strong> read anything else. More jobs are coming.</div>
-              <div><strong>It never:</strong> deletes anything, sends anything, or changes anything you did not tick.</div>
+                    Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. To close or change a job, just type what you want. Nothing is saved until you tick it and press the button.
+                  </p>
+                  <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }} data-testid="secretary-can">
+                    <div><strong>It can:</strong></div>
+                    <ul style={{ margin: '2px 0 4px 18px', padding: 0 }}>
+                      {SECRETARY_JOBS.map((j) => <li key={j}>{j}</li>)}
+                    </ul>
+                    <div><strong>It can't yet:</strong> read anything else. More jobs are coming.</div>
+                    <div><strong>It never:</strong> deletes anything, sends anything, or changes anything you did not tick.</div>
+                  </div>
+                </div>
+              )}
             </div>
             <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 0 }}>
               What you paste is sent to Anthropic's Claude service when you press Read it. Do not paste private whānau or money details.
