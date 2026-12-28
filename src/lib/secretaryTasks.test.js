@@ -45,6 +45,8 @@ describe('secretaryTasks', () => {
     const action = { status: 'open', title: 'ACTION: repair this tap', description: '[source_id:abc]' };
     expect(stillPlainAndOpen(action)).toBe(false);
     expect(stillPlainAndOpen(action, true)).toBe(true);
-    expect(stillPlainAndOpen({ ...action, description: '[source_type:compliance]' }, true)).toBe(false);
+    expect(stillPlainAndOpen({ ...action, description: '[source_type:compliance]' }, true)).toBe(true);
+    expect(stillPlainAndOpen({ ...action, workflow_instance_id: 'w' }, true)).toBe(false);
+    expect(stillPlainAndOpen({ ...action, parent_task_id: 'p' }, true)).toBe(false);
   });
 });

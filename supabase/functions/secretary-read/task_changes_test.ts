@@ -77,9 +77,9 @@ Deno.test('closing wins over other changes', () => {
   assert.deepEqual(r.items[0].changes, { done: true });
 });
 
-Deno.test('linked jobs are shown but flagged', () => {
-  const text = 'fire safety check is done';
-  const r = run([{ task_words: 'fire safety', done: true, quote: text }], text);
+Deno.test('linked jobs are flagged for other changes', () => {
+  const text = 'fire safety check due 5 March 2027';
+  const r = run([{ task_words: 'fire safety', due_date: '2027-03-05', due_date_quote: '5 March 2027', quote: text }], text);
   assert.equal(r.items[0].linked, true);
   assert.equal(isLinkedTask(tasks[0]), false);
 });
@@ -99,7 +99,7 @@ Deno.test('wrong shapes are safe', () => {
   assert.equal(matchTask('', tasks).task, null);
 });
 
-Deno.test('a job from minutes can be closed here but not otherwise changed', () => {
+Deno.test('every job the Tasks screen shows can be closed here, but not otherwise changed', () => {
   const t1 = 'the tap repair is done';
   const closed = run([{ task_words: 'tap repair', done: true, quote: t1 }], t1);
   assert.equal(closed.items[0].task_id, 't7');
@@ -107,4 +107,12 @@ Deno.test('a job from minutes can be closed here but not otherwise changed', () 
   const t2 = 'move the tap repair to 5 March 2027';
   const moved = run([{ task_words: 'tap repair', due_date: '2027-03-05', due_date_quote: '5 March 2027', quote: t2 }], t2);
   assert.equal(moved.items[0].linked, true);
+});
+
+Deno.test('a compliance job can be closed, a workflow job or subtask cannot', () => {
+  const t = 'fire safety check is done';
+  assert.equal(run([{ task_words: 'fire safety', done: true, quote: t }], t).items[0].linked, false);
+  const wf = [{ id: 'w1', title: 'Welcome new trustee', status: 'open', workflow_instance_id: 'i1' }];
+  const r = cleanTaskChanges({ job: 'task_changes', items: [{ task_words: 'welcome trustee', done: true, quote: 'welcome trustee done' }] }, 'welcome trustee done', wf, TODAY);
+  assert.equal(r.items[0].linked, true);
 });

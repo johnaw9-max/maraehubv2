@@ -6,7 +6,11 @@ import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
 import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen } from '../lib/secretaryTasks';
-import { onTaskCompleted } from '../lib/taskSync';
+import { onTaskCompleted, parseSourceType, parseSourceId } from '../lib/taskSync';
+import TaskProofPrompt from './TaskProofPrompt';
+
+// Same switch as the Tasks screen: after a compliance job is closed, offer to add proof.
+const TASK_COMPLETE_PROOF = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
 
 // The Secretary is switched on per app with REACT_APP_AI_SECRETARY=on (the test app first).
 // Its dates go on the Calendar as events, so the app's Calendar events switch must be on too.
@@ -60,6 +64,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [recExisting, setRecExisting] = useState([]);
   const [taskRows, setTaskRows] = useState(null);   // rows of a close-or-change review
   const [unmatched, setUnmatched] = useState([]);
+  const [proofQueue, setProofQueue] = useState([]);
 
   function startAgain() {
     setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null);
@@ -124,13 +129,18 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   async function changeTasks() {
     if (!taskToSave.length) return;
     setSaving(true); setError('');
-    let done = 0; let left = 0;
+    let done = 0; let left = 0; const proofs = [];
     for (const c of taskToSave) {
       const { data: fresh } = await supabase.from('tasks').select('*').eq('id', c.taskId).single();
       if (!stillPlainAndOpen(fresh, c.update.status === 'completed')) { left++; continue; }
       const { error: err } = await supabase.from('tasks').update(c.update).eq('id', c.taskId).in('status', ['open', 'in-progress']);
       if (err) { left++; continue; }
-      if (c.update.status === 'completed') await onTaskCompleted({ ...fresh, ...c.update });
+      if (c.update.status === 'completed') {
+        await onTaskCompleted({ ...fresh, ...c.update });
+        if (TASK_COMPLETE_PROOF && parseSourceType(fresh.description) === 'compliance' && parseSourceId(fresh.description)) {
+          proofs.push({ itemId: parseSourceId(fresh.description), itemName: String(fresh.title || '').replace(/^(OVERDUE|UPCOMING): /, '') });
+        }
+      }
       logAudit({
         entityId, action: 'update', resourceType: 'task', resourceId: c.taskId,
         resourceName: `${c.update.status === 'completed' ? 'Closed' : 'Changed'} by the Secretary: ${c.title}`,
@@ -139,6 +149,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       done++;
     }
     setSaving(false);
+    if (proofs.length) setProofQueue(proofs);
     if (done === 0) { setError('Nothing was changed. Those jobs may have been closed or changed already.'); return; }
     setAdded({ text: `Changed ${done} ${done === 1 ? 'job' : 'jobs'} on Tasks.${left ? ` ${left} could not be changed because they had already changed.` : ''}` });
     setTaskRows(null);
@@ -174,6 +185,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   return (
     <div>
       <ConsentModal />
+      {proofQueue[0] && <TaskProofPrompt itemId={proofQueue[0].itemId} itemName={proofQueue[0].itemName} onClose={() => setProofQueue((q) => q.slice(1))} />}
       <div className="panel" style={{ marginBottom: 20 }}>
         <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 18, fontWeight: 600, marginBottom: 6 }}>Secretary</div>
 
@@ -384,7 +396,7 @@ function TaskChangesReview({ rows, unmatched, skipped, saving, error, text, coun
             <div data-testid="secretary-change">{r.linked ? 'Not changed here.' : <>Change: <strong>{describeChange(r.changes, fmt)}</strong></>}</div>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
               {r.quote && <span data-testid="secretary-quote">You wrote: “{r.quote}”</span>}
-              {r.linked && ' · This job comes from another part of the app. Finish it on the Tasks screen.'}
+              {r.linked && ' · This job comes from another part of the app, so only closing it works here.'}
               {r.notes.map((n) => ` · ${n}`)}
             </div>
           </div>

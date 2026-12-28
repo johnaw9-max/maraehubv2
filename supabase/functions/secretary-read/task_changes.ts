@@ -39,17 +39,17 @@ export function keyWords(s: string): string[] {
 }
 const sameWord = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
 
-// A job the system made (compliance, risks, projects, service reminders, workflows, subtasks) does extra work
-// when it is finished, so it is shown but never changed from the Secretary.
+// A job the system made (compliance, risks, projects, service reminders, minutes actions, workflows, subtasks)
+// is shown but its date, person and priority are never changed here: that would leave it out of step with its source.
 export function isLinkedTask(t: OpenTask): boolean {
   const d = t.description || '';
   return !!t.parent_task_id || !!t.workflow_instance_id || /\[source_(id|type):/.test(d) || /^[A-Z]{3,}: /.test(t.title || '');
 }
 
-// A job made from minutes ("ACTION: ...") may be CLOSED here: finishing it only marks that action completed in
-// the minutes, which is what the Tasks screen does too. Changing its date or person would leave it out of step.
-export function isActionTask(t: OpenTask): boolean {
-  return /^ACTION: /.test(t.title || '') && !t.parent_task_id && !t.workflow_instance_id && !/\[source_type:/.test(t.description || '');
+// Any job the Tasks screen shows can be CLOSED here, because closing runs the same hook as the Tasks screen.
+// Jobs inside a workflow, and subtasks, are not on the Tasks screen (they are finished on the Workflows tab).
+export function canCloseHere(t: OpenTask): boolean {
+  return !t.parent_task_id && !t.workflow_instance_id;
 }
 
 // Every key word must be in the job's title. Exactly one job must fit, or an exact title wins.
@@ -114,7 +114,7 @@ export function cleanTaskChanges(raw: unknown, pastedText: string, tasks: OpenTa
     items.push({
       task_id: t.id, title: t.title,
       current: { status: t.status || 'open', assigned_to: t.assigned_to || null, due_date: t.due_date || null, priority: t.priority || null },
-      linked: isLinkedTask(t) && !(isActionTask(t) && changes.done === true), changes, notes, quote,
+      linked: changes.done === true ? !canCloseHere(t) : isLinkedTask(t), changes, notes, quote,
     });
     if (items.length >= MAX_CHANGES) break;
   }

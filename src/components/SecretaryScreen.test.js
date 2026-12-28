@@ -6,6 +6,7 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 process.env.REACT_APP_AI_SECRETARY = 'on';
 process.env.REACT_APP_CALENDAR_EVENTS = 'on';
+process.env.REACT_APP_TASK_COMPLETE_PROOF = 'on';
 const SecretaryScreen = require('./SecretaryScreen').default;
 const { AI_SECRETARY_ON } = require('./SecretaryScreen');
 const { __state } = require('../lib/supabase');
@@ -13,7 +14,8 @@ const { logAudit } = require('../lib/audit');
 const { onTaskCompleted } = require('../lib/taskSync');
 
 jest.mock('../lib/audit', () => ({ logAudit: jest.fn() }));
-jest.mock('../lib/taskSync', () => ({ onTaskCompleted: jest.fn(() => Promise.resolve()) }));
+jest.mock('../lib/taskSync', () => ({ ...jest.requireActual('../lib/taskSync'), onTaskCompleted: jest.fn(() => Promise.resolve()) }));
+jest.mock('./TaskProofPrompt', () => ({ __esModule: true, default: ({ itemName }) => <div data-testid="proof">{itemName}</div> }));
 jest.mock('../lib/supabase', () => {
   const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], tables: {}, aiEnabled: true, updated: [], fresh: {} };
   function builder(table) {
@@ -264,14 +266,14 @@ describe('Secretary screen', () => {
       expect(__state.updated).toHaveLength(0);
     });
 
-    it('a job made by another part of the app cannot be ticked or changed', async () => {
-      __state.reply = reply({ items: [{ task_id: 't5', title: 'OVERDUE: Fire safety check', current: { status: 'open' }, linked: true, changes: { done: true }, notes: [], quote: 'fire safety is done' }] });
+    it('a job made by another part of the app cannot be ticked when the change is not closing it', async () => {
+      __state.reply = reply({ items: [{ task_id: 't5', title: 'OVERDUE: Fire safety check', current: { status: 'open' }, linked: true, changes: { due_date: '2099-03-05' }, notes: [], quote: 'fire safety due 5 March 2099' }] });
       await mount();
-      await pasteAndRead('fire safety is done');
+      await pasteAndRead('fire safety due 5 March 2099');
       const box = container.querySelector('[data-testid="secretary-row"] input[type="checkbox"]');
       expect(box.disabled).toBe(true);
       expect(box.checked).toBe(false);
-      expect(container.textContent).toContain('Finish it on the Tasks screen');
+      expect(container.textContent).toContain('only closing it works here');
       expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
     });
 
@@ -310,6 +312,17 @@ describe('Secretary screen', () => {
       await flush();
       expect(__state.updated[0].payload.status).toBe('completed');
       expect(onTaskCompleted).toHaveBeenCalledWith(expect.objectContaining({ id: 't7', status: 'completed' }));
+    });
+
+    it('closing a compliance job runs the same hook and offers to add proof, like the Tasks screen', async () => {
+      __state.reply = reply({ items: [{ task_id: 't5', title: 'OVERDUE: Fire safety check', current: { status: 'open' }, linked: false, changes: { done: true }, notes: [], quote: 'fire safety is done' }] });
+      __state.fresh.t5 = { id: 't5', title: 'OVERDUE: Fire safety check', description: '[source_type:compliance] [source_id:ci-1]', status: 'open' };
+      await mount();
+      await pasteAndRead('fire safety is done');
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+      await flush();
+      expect(onTaskCompleted).toHaveBeenCalledWith(expect.objectContaining({ id: 't5' }));
+      expect(container.querySelector('[data-testid="proof"]').textContent).toBe('Fire safety check');
     });
   });
 });
