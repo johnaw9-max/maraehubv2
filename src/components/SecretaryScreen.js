@@ -219,7 +219,10 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               </button>
               {howOpen && (
                 <div style={{ marginTop: 8 }}>
-            <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
+                  <p style={{ fontSize: 13, color: 'var(--text1)', fontWeight: 600, marginTop: 0 }} data-testid="secretary-purpose">
+                    This is so you can do many jobs in one place. Paste or type what you need, and the Secretary sets it up for you to check.
+                  </p>
+                  <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
                     Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. To close or change a job, just type what you want. Nothing is saved until you tick it and press the button.
                   </p>
                   <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }} data-testid="secretary-can">
