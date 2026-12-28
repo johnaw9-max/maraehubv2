@@ -115,7 +115,7 @@ const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.
 const digits = (s: string) => s.replace(/\D/g, '');
 
 // A date field: needs its own quote (<field>_quote) that is in the text and states the date.
-function resolveDate(raw: Record<string, unknown>, field: string, text: string, today: Date) {
+export function resolveDate(raw: Record<string, unknown>, field: string, text: string, today: Date) {
   const iso = typeof raw[field] === 'string' ? (raw[field] as string) : '';
   const quote = str(raw[`${field}_quote`], 80);
   if (!iso || !quote || !text.includes(norm(quote))) return null;

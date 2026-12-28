@@ -9,16 +9,22 @@ process.env.REACT_APP_CALENDAR_EVENTS = 'on';
 const SecretaryScreen = require('./SecretaryScreen').default;
 const { AI_SECRETARY_ON } = require('./SecretaryScreen');
 const { __state } = require('../lib/supabase');
+const { logAudit } = require('../lib/audit');
+const { onTaskCompleted } = require('../lib/taskSync');
 
 jest.mock('../lib/audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../lib/taskSync', () => ({ onTaskCompleted: jest.fn(() => Promise.resolve()) }));
 jest.mock('../lib/supabase', () => {
-  const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], tables: {}, aiEnabled: true };
+  const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], tables: {}, aiEnabled: true, updated: [], fresh: {} };
   function builder(table) {
     const b = {
       select: () => b,
-      single: () => Promise.resolve({ data: table === 'marae_settings' ? { id: 'ent-1', marae_name: 'Test Marae', ai_drafting_enabled: state.aiEnabled } : null, error: null }),
+      eq: (c, v) => { b._id = v; return b; },
+      in: () => b,
+      update: (payload) => { b._update = payload; return b; },
+      single: () => Promise.resolve({ data: table === 'marae_settings' ? { id: 'ent-1', marae_name: 'Test Marae', ai_drafting_enabled: state.aiEnabled } : table === 'tasks' ? (state.fresh[b._id] || null) : null, error: null }),
       insert: (rows) => { state.inserted.push({ table, rows }); return Promise.resolve({ error: null }); },
-      then: (resolve) => resolve({ data: table === 'meetings' ? state.meetings : table === 'calendar_events' ? state.events : (state.tables[table] || []), error: null }),
+      then: (resolve) => { if (b._update) { state.updated.push({ table, id: b._id, payload: b._update }); return resolve({ error: null }); } return resolve({ data: table === 'meetings' ? state.meetings : table === 'calendar_events' ? state.events : (state.tables[table] || []), error: null }); },
     };
     return b;
   }
@@ -48,7 +54,7 @@ async function pasteAndRead(text) {
   await flush();
 }
 
-beforeEach(() => { __state.invoked = []; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.tables = {}; __state.aiEnabled = true; });
+beforeEach(() => { __state.invoked = []; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.tables = {}; __state.aiEnabled = true; __state.updated = []; __state.fresh = {}; logAudit.mockClear(); onTaskCompleted.mockClear(); });
 afterEach(() => { if (root) { act(() => root.unmount()); container.remove(); root = null; } });
 
 describe('Secretary screen', () => {
@@ -123,7 +129,8 @@ describe('Secretary screen', () => {
     expect(t).toContain('add a list of meeting dates to the Calendar');
     expect(t).toContain('add jobs to Tasks');
     expect(t).toContain("It can't yet:");
-    expect(t).toContain('It never: changes or deletes what you already have, or sends anything.');
+    expect(t).toContain('close or change a job already on Tasks');
+    expect(t).toContain('It never: deletes anything, sends anything, or changes anything you did not tick.');
   });
 
   it.each([
@@ -198,5 +205,97 @@ describe('Secretary screen', () => {
     expect(lines[1].textContent).toContain('No date picked up');
     expect(container.querySelector('[data-testid="secretary-original"]').textContent).toContain('Karakia to open every hui');
     expect(container.querySelector('[data-testid="secretary-quote"]').textContent).toContain('Sunday 14 February 2099');
+  });
+
+  describe('closing or changing a job', () => {
+    const reply = (extra = {}) => ({ job: 'task_changes', skipped: 0, unmatched: [], items: [
+      { task_id: 't1', title: 'Fix the van brakes', current: { status: 'open', assigned_to: 'Hemi', due_date: '2099-01-10', priority: 'Medium' }, linked: false, changes: { done: true }, notes: [], quote: 'van brakes job is done' },
+    ], ...extra });
+    const plain = { id: 't1', title: 'Fix the van brakes', description: null, status: 'open', assigned_to: 'Hemi', due_date: '2099-01-10', priority: 'Medium' };
+
+    it('shows the job it found beside your words and saves nothing until the button is pressed', async () => {
+      __state.reply = reply();
+      await mount();
+      await pasteAndRead('van brakes job is done');
+      expect(container.textContent).toContain('Fix the van brakes');
+      expect(container.querySelector('[data-testid="secretary-change"]').textContent).toContain('Mark as done');
+      expect(container.querySelector('[data-testid="secretary-quote"]').textContent).toContain('van brakes job is done');
+      expect(__state.updated).toHaveLength(0);
+      expect(container.querySelector('[data-testid="secretary-add"]').textContent).toBe('Change 1 on Tasks');
+    });
+
+    it('closes the job the same way the Tasks screen does, and records it', async () => {
+      __state.reply = reply();
+      __state.fresh.t1 = plain;
+      await mount();
+      await pasteAndRead('van brakes job is done');
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+      await flush();
+      expect(__state.updated).toHaveLength(1);
+      expect(__state.updated[0].table).toBe('tasks');
+      expect(__state.updated[0].id).toBe('t1');
+      expect(__state.updated[0].payload.status).toBe('completed');
+      expect(typeof __state.updated[0].payload.completed_at).toBe('string');
+      expect(Object.keys(__state.updated[0].payload).sort()).toEqual(['completed_at', 'status']);
+      expect(onTaskCompleted).toHaveBeenCalledTimes(1);
+      expect(logAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'update', resourceType: 'task', resourceId: 't1' }));
+      expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Changed 1 job on Tasks.');
+    });
+
+    it('changes only what was said', async () => {
+      __state.reply = reply({ items: [{ task_id: 't1', title: 'Fix the van brakes', current: { status: 'open' }, linked: false, changes: { due_date: '2099-03-05' }, notes: [], quote: 'move van brakes to 5 March 2099' }] });
+      __state.fresh.t1 = plain;
+      await mount();
+      await pasteAndRead('move van brakes to 5 March 2099');
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+      await flush();
+      expect(__state.updated[0].payload).toEqual({ due_date: '2099-03-05' });
+      expect(onTaskCompleted).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a job that was unticked', async () => {
+      __state.reply = reply();
+      __state.fresh.t1 = plain;
+      await mount();
+      await pasteAndRead('van brakes job is done');
+      const box = container.querySelector('[data-testid="secretary-row"] input[type="checkbox"]');
+      await act(async () => { Simulate.change(box, { target: { checked: false } }); });
+      expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
+      expect(__state.updated).toHaveLength(0);
+    });
+
+    it('a job made by another part of the app cannot be ticked or changed', async () => {
+      __state.reply = reply({ items: [{ task_id: 't5', title: 'OVERDUE: Fire safety check', current: { status: 'open' }, linked: true, changes: { done: true }, notes: [], quote: 'fire safety is done' }] });
+      await mount();
+      await pasteAndRead('fire safety is done');
+      const box = container.querySelector('[data-testid="secretary-row"] input[type="checkbox"]');
+      expect(box.disabled).toBe(true);
+      expect(box.checked).toBe(false);
+      expect(container.textContent).toContain('Finish it on the Tasks screen');
+      expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
+    });
+
+    it('a job that was closed since it was read is left alone', async () => {
+      __state.reply = reply();
+      __state.fresh.t1 = { ...plain, status: 'completed' };
+      await mount();
+      await pasteAndRead('van brakes job is done');
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+      await flush();
+      expect(__state.updated).toHaveLength(0);
+      expect(onTaskCompleted).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('Nothing was changed');
+    });
+
+    it('says plainly when it could not find one clear job', async () => {
+      __state.reply = reply({ items: [], unmatched: [{ quote: 'paint is done', why: 'several' }, { quote: 'roof is done', why: 'none' }] });
+      await mount();
+      await pasteAndRead('paint is done\nroof is done');
+      const u = container.querySelectorAll('[data-testid="secretary-unmatched"]');
+      expect(u).toHaveLength(2);
+      expect(u[0].textContent).toContain('More than one job fits');
+      expect(u[1].textContent).toContain('I could not find that job');
+      expect(container.querySelector('[data-testid="secretary-add"]')).toBeNull();
+    });
   });
 });

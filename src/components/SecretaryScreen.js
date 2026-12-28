@@ -5,6 +5,8 @@ import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
+import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen } from '../lib/secretaryTasks';
+import { onTaskCompleted } from '../lib/taskSync';
 
 // The Secretary is switched on per app with REACT_APP_AI_SECRETARY=on (the test app first).
 // Its dates go on the Calendar as events, so the app's Calendar events switch must be on too.
@@ -56,9 +58,11 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [recJob, setRecJob] = useState(null);    // a records job (contacts, grants...) when one is being reviewed
   const [recRows, setRecRows] = useState(null);
   const [recExisting, setRecExisting] = useState([]);
+  const [taskRows, setTaskRows] = useState(null);   // rows of a close-or-change review
+  const [unmatched, setUnmatched] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setRecRows(null); setRecJob(null); setSkipped(0); setUnknown(false); setError(''); setAdded(null);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null);
   }
 
   async function read() {
@@ -74,6 +78,13 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       return;
     }
     if (data?.error) { setLoading(false); setError(data.error); return; }
+    if (data?.job === 'task_changes') {
+      setLoading(false);
+      setSkipped(data.skipped || 0);
+      setUnmatched(data.unmatched || []);
+      setTaskRows(draftTaskRows(data.items || []));
+      return;
+    }
     if (RECORD_JOBS[data?.job]) {
       // A records job: what is already in that job's own table is read so nothing is added twice.
       const spec = RECORD_JOBS[data.job];
@@ -105,6 +116,33 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const setRec = (id, key, value) => setRecRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...(key === 'tick' ? { tick: value } : { fields: { ...r.fields, [key]: value } }) } : r)));
   const toSave = rows ? rowsToSave(rows, defaultType, existing) : [];
   const recToSave = recRows ? recordsToSave(recJob, recRows, recExisting) : [];
+  const taskToSave = taskRows ? taskChangesToSave(taskRows) : [];
+  const setTaskTick = (id, tick) => setTaskRows((rs) => rs.map((r) => (r.id === id ? { ...r, tick } : r)));
+
+  // Each change is checked again just before it is saved, so a job that was closed or changed
+  // since it was read is left alone. Finishing a job uses the same hook as the Tasks screen.
+  async function changeTasks() {
+    if (!taskToSave.length) return;
+    setSaving(true); setError('');
+    let done = 0; let left = 0;
+    for (const c of taskToSave) {
+      const { data: fresh } = await supabase.from('tasks').select('*').eq('id', c.taskId).single();
+      if (!stillPlainAndOpen(fresh)) { left++; continue; }
+      const { error: err } = await supabase.from('tasks').update(c.update).eq('id', c.taskId).in('status', ['open', 'in-progress']);
+      if (err) { left++; continue; }
+      if (c.update.status === 'completed') await onTaskCompleted({ ...fresh, ...c.update });
+      logAudit({
+        entityId, action: 'update', resourceType: 'task', resourceId: c.taskId,
+        resourceName: `${c.update.status === 'completed' ? 'Closed' : 'Changed'} by the Secretary: ${c.title}`,
+        metadata: { source: 'secretary', job: 'task_changes', before: { status: fresh.status, assigned_to: fresh.assigned_to, due_date: fresh.due_date, priority: fresh.priority }, changes: c.changes },
+      });
+      done++;
+    }
+    setSaving(false);
+    if (done === 0) { setError('Nothing was changed. Those jobs may have been closed or changed already.'); return; }
+    setAdded({ text: `Changed ${done} ${done === 1 ? 'job' : 'jobs'} on Tasks.${left ? ` ${left} could not be changed because they had already changed.` : ''}` });
+    setTaskRows(null);
+  }
 
   async function addRecords() {
     if (!recToSave.length) return;
@@ -142,14 +180,14 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
         {added !== null ? (
           <>
             <div className="alert alert-success" data-testid="secretary-done">
-              Added {added.n} {added.noun} to {added.where}.
+              {added.text || `Added ${added.n} ${added.noun} to ${added.where}.`}
             </div>
             <button className="btn-primary" style={{ fontSize: 13, marginTop: 12 }} onClick={startAgain}>Paste more</button>
           </>
-        ) : rows === null && recRows === null ? (
+        ) : rows === null && recRows === null && taskRows === null ? (
           <>
             <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
-              Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. Nothing is saved until you tick it and press Add.
+              Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. To close or change a job, just type what you want. Nothing is saved until you tick it and press the button.
             </p>
             <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }} data-testid="secretary-can">
               <div><strong>It can:</strong></div>
@@ -157,7 +195,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
                 {SECRETARY_JOBS.map((j) => <li key={j}>{j}</li>)}
               </ul>
               <div><strong>It can't yet:</strong> read anything else. More jobs are coming.</div>
-              <div><strong>It never:</strong> changes or deletes what you already have, or sends anything. It only adds what you tick.</div>
+              <div><strong>It never:</strong> deletes anything, sends anything, or changes anything you did not tick.</div>
             </div>
             <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 0 }}>
               What you paste is sent to Anthropic's Claude service when you press Read it. Do not paste private whānau or money details.
@@ -175,6 +213,11 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               </button>
             </div>
           </>
+        ) : taskRows !== null ? (
+          <TaskChangesReview
+            rows={taskRows} unmatched={unmatched} skipped={skipped} saving={saving} error={error} text={text}
+            count={taskToSave.length} onTick={setTaskTick} onApply={changeTasks} onStartAgain={startAgain}
+          />
         ) : recRows !== null ? (
           <RecordsReview
             job={recJob} rows={recRows} text={text} skipped={skipped} saving={saving} error={error}
@@ -310,6 +353,53 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
         {rows.length > 0 && (
           <button className="btn-primary" style={{ fontSize: 13 }} onClick={onAdd} disabled={saving || count === 0} data-testid="secretary-add">
             {saving ? 'Adding…' : `Add ${count} to ${spec.where}`}
+          </button>
+        )}
+        <button className="btn-secondary" style={{ fontSize: 13 }} onClick={onStartAgain} disabled={saving}>Start again</button>
+      </div>
+    </>
+  );
+}
+
+// Review step for closing or changing jobs: the job it found, what it will change, and your own words.
+function TaskChangesReview({ rows, unmatched, skipped, saving, error, text, count, onTick, onApply, onStartAgain }) {
+  const nowLine = (c) => [c.status === 'in-progress' ? 'In progress' : 'Open', c.due_date ? `by ${fmt(c.due_date)}` : null, c.assigned_to || null, c.priority || null].filter(Boolean).join(' · ');
+  return (
+    <>
+      <div className="alert" style={{ marginBottom: 12, fontSize: 13 }}>
+        <strong>Draft by AI. Check each one.</strong>{' '}
+        {rows.length === 0 ? 'I found no job to change.' : `I found ${rows.length} ${rows.length === 1 ? 'job' : 'jobs'} to change.`}
+        {skipped > 0 && ` ${skipped} could not be used.`}
+      </div>
+      <div style={{ fontSize: 13, marginBottom: 10 }} data-testid="secretary-original">
+        <div style={{ fontWeight: 600, marginBottom: 4 }}>What you wrote</div>
+        <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto' }}>{text}</div>
+      </div>
+      {rows.map((r) => (
+        <div key={r.id} data-testid="secretary-row" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderTop: '1px solid var(--border)', opacity: r.linked ? 0.6 : 1 }}>
+          <input type="checkbox" checked={r.tick} disabled={r.linked} onChange={(e) => onTick(r.id, e.target.checked)} aria-label={`Change ${r.title}`} style={{ marginTop: 4 }} />
+          <div style={{ flex: 1, fontSize: 13 }}>
+            <div style={{ fontWeight: 600 }}>{r.title}</div>
+            <div style={{ color: 'var(--text3)' }}>Now: {nowLine(r.current)}</div>
+            <div data-testid="secretary-change">{r.linked ? 'Not changed here.' : <>Change: <strong>{describeChange(r.changes, fmt)}</strong></>}</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
+              {r.quote && <span data-testid="secretary-quote">You wrote: “{r.quote}”</span>}
+              {r.linked && ' · This job comes from another part of the app. Finish it on the Tasks screen.'}
+              {r.notes.map((n) => ` · ${n}`)}
+            </div>
+          </div>
+        </div>
+      ))}
+      {unmatched.map((u, i) => (
+        <div key={i} data-testid="secretary-unmatched" style={{ fontSize: 13, padding: '8px 0', borderTop: '1px solid var(--border)', color: 'var(--text2)' }}>
+          {u.why === 'several' ? 'More than one job fits' : 'I could not find that job'}: “{u.quote}”. Change it on the Tasks screen.
+        </div>
+      ))}
+      {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+        {rows.length > 0 && (
+          <button className="btn-primary" style={{ fontSize: 13 }} onClick={onApply} disabled={saving || count === 0} data-testid="secretary-add">
+            {saving ? 'Changing…' : `Change ${count} on Tasks`}
           </button>
         )}
         <button className="btn-secondary" style={{ fontSize: 13 }} onClick={onStartAgain} disabled={saving}>Start again</button>

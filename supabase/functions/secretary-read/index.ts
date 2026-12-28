@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'https://esm.sh/@anthropic-ai/sdk@0.121.0';
 import { MEETING_TYPES, cleanDates } from './clean.ts';
 import { RECORD_JOBS, cleanRecords } from './records.ts';
+import { cleanTaskChanges } from './task_changes.ts';
 
 const ALLOWED_ORIGINS = [Deno.env.get('FRONTEND_URL') ?? '', 'http://localhost:3000'].filter(Boolean);
 
@@ -35,6 +36,7 @@ Jobs:
 8. "interest_register": trustees' declared interests or conflicts of interest.
 9. "goals": goals or aims the marae wants to reach.
 10. "risks": things that could go wrong (risks), with what is done about them if written.
+11. "task_changes": an instruction to close or change a job that already exists, for example "the van job is done", "move the insurance job to 5 March" or "give the roof job to Hemi". It is not a list of new jobs.
 If the text is anything else (a question, a document, general notes, money figures), respond with job "unknown" and no items.
 
 RULES FOR EVERY JOB: copy words exactly as written. Never invent or work out a value. If a value is not written, use null. Every item needs "quote": the exact words from the text that this item came from (one line or sentence, copied exactly). Dates are day first (14/2 is 14 February). Write dates as YYYY-MM-DD. If the year is not written, give your best year; the app will check it. Every date needs its own quote field, named like the date field plus _quote, copied exactly from the text. Ignore times of day and places unless a field asks for them. Do not work a date out from words like "first Sunday of each month" or "every month"; only list dates that are written out.
@@ -50,6 +52,7 @@ Job "assets": each item has: name, category (one of ${RECORD_JOBS.assets.fields.
 Job "interest_register": each item has: trustee_name, nature_of_interest, related_matter, date_declared, date_declared_quote, quote.
 Job "goals": each item has: name, description, responsible_name, target_date, target_date_quote, quote.
 Job "risks": each item has: risk_description, category (one of ${RECORD_JOBS.risks.fields.category.values!.join(', ')}, only if the text says so, else null), controls (what is done about it, only if written), owner, review_date, review_date_quote, quote. Never rate how likely or how serious a risk is; a trustee does that.
+Job "task_changes": each item has: task_words (only the words that name the job, copied exactly, for example "van brakes"), done (true only if the text says it is done, finished, complete or closed, else null), due_date, due_date_quote, assigned_to (a name only if written), priority (High, Medium or Low only if the text says so, else null), quote. Never guess which job is meant; copy only the words written.
 
 Respond with ONLY valid JSON, no markdown fences, no commentary, in exactly this shape:
 { "job": "contacts", "items": [ { "full_name": "Hana Smith", "phone": "021 123 4567", "email": null, "notes": null, "quote": "Hana Smith 021 123 4567" } ] }
@@ -136,9 +139,16 @@ serve(async (req) => {
     }
 
     const job = typeof parsed?.job === 'string' ? parsed.job : '';
-    const result = job === 'dates' ? cleanDates(parsed, text)
-      : RECORD_JOBS[job] ? cleanRecords(job, parsed, text)
-      : { job: 'unknown', items: [], skipped: 0 };
+    let result;
+    if (job === 'dates') result = cleanDates(parsed, text);
+    else if (RECORD_JOBS[job]) result = cleanRecords(job, parsed, text);
+    else if (job === 'task_changes') {
+      // The open jobs are read with the trustee's own login, so the marae's own rules decide what can be seen.
+      const { data: openTasks } = await callerClient.from('tasks')
+        .select('id, title, description, assigned_to, due_date, priority, status, parent_task_id, workflow_instance_id')
+        .in('status', ['open', 'in-progress']).limit(500);
+      result = cleanTaskChanges(parsed, text, openTasks ?? []);
+    } else result = { job: 'unknown', items: [], skipped: 0 };
     await log('ok', response.usage);
     return json(result);
 
