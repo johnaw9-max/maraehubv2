@@ -1,4 +1,4 @@
-import { draftToRows, resolutionPayload, actionPayload, newMeetingPayload, sameText } from './secretaryMinutes';
+import { findHuiDate, nextMeetingSnippet, looksLikeMinutes, draftToRows, resolutionPayload, actionPayload, newMeetingPayload, sameText } from './secretaryMinutes';
 
 describe('secretaryMinutes', () => {
   const draft = {
@@ -27,5 +27,23 @@ describe('secretaryMinutes', () => {
   it('sameText ignores case and spacing but never matches empty', () => {
     expect(sameText('A  b', 'a b')).toBe(true);
     expect(sameText('', '')).toBe(false);
+  });
+});
+
+describe('minutes helpers', () => {
+  it('finds the hui date only when written', () => {
+    expect(findHuiDate('Date: Sunday 18 October 2026     Venue: Terere Marae')).toBe('2026-10-18');
+    expect(findHuiDate('Date: 5 March 2027')).toBe('2027-03-05');
+    expect(findHuiDate('We met in October')).toBeNull();
+    expect(findHuiDate('Date: Sunday 40 October 2026')).toBeNull();
+  });
+  it('finds the next meeting line', () => {
+    expect(nextMeetingSnippet('10. Next Meeting\nSunday 15 November 2026, 1:00 pm, Terere Marae\nKarakia')).toBe('Sunday 15 November 2026, 1:00 pm, Terere Marae');
+    expect(nextMeetingSnippet('Action\nNext meeting Sunday 15 November 2026')).toBe('Sunday 15 November 2026');
+    expect(nextMeetingSnippet('no meeting named')).toBeNull();
+  });
+  it('knows minutes from a plain list', () => {
+    expect(looksLikeMinutes('Hui – Minutes\nApologies: A\nResolution: x')).toBe(true);
+    expect(looksLikeMinutes('Fix the roof\nCall Hemi')).toBe(false);
   });
 });

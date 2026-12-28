@@ -5,6 +5,7 @@ import { indexSources } from '../lib/itemSources';
 import { AskSources } from './AskCompliance';
 import { safeFileName } from '../lib/minutesHeader';
 import SecretaryMinutes from './SecretaryMinutes';
+import { nextMeetingSnippet, looksLikeMinutes } from '../lib/secretaryMinutes';
 import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
@@ -66,6 +67,9 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const fileRef = useRef();
   const [dragOver, setDragOver] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
+  const [memo, setMemo] = useState('');          // the paste the last job came from, so its other jobs can be offered
+  const [moreDone, setMoreDone] = useState([]);
+  const [asIs, setAsIs] = useState(false);
   const [minutesMode, setMinutesMode] = useState(false); // rough hui notes -> draft minutes
   const [qa, setQa] = useState(null); // { answer, sources } for a compliance question
   const [loading, setLoading] = useState(false);
@@ -85,7 +89,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [proofQueue, setProofQueue] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false);
   }
 
   // An uploaded PDF, Word or text file: its typed text is read on the server (the same reader the Minutes drop-in uses)
@@ -111,12 +115,14 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setText(data?.minutes || '');
   }
 
-  async function read() {
-    if (!text.trim()) { setError('Paste something first.'); return; }
+  async function read(overrideText) {
+    const txt = typeof overrideText === 'string' ? overrideText : text;
+    if (!txt.trim()) { setError('Paste something first.'); return; }
     const consented = await requestConsent();
     if (!consented) return;
     setLoading(true); setError(''); setUnknown(false); setAdded(null); setQa(null);
-    if (isQuestion(text)) {
+    if (typeof overrideText !== 'string') { setMemo(txt); setMoreDone([]); }
+    if (isQuestion(txt)) {
       // A question: answered from the marae's own compliance items and their sources, the same way as the Ask box on Compliance.
       const [itemsRes, srcRes] = await Promise.all([
         supabase.from('compliance_items').select('*'),
@@ -124,7 +130,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       ]);
       const items = itemsRes.data || [];
       const sourcesByKey = indexSources(srcRes && !srcRes.error ? srcRes.data : []);
-      const { data: qd, error: qerr } = await supabase.functions.invoke('ask-compliance', { body: { question: text.trim(), context: buildAskContext(items, sourcesByKey) } });
+      const { data: qd, error: qerr } = await supabase.functions.invoke('ask-compliance', { body: { question: txt.trim(), context: buildAskContext(items, sourcesByKey) } });
       setLoading(false);
       if (qerr) {
         const msg = await functionErrorMessage(qerr, 'Could not reach the AI service');
@@ -135,7 +141,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       setQa({ answer: qd?.answer || '', sources: buildAskSources(qd?.items, items, sourcesByKey) });
       return;
     }
-    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text } });
+    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text: txt } });
     if (err) {
       setLoading(false);
       const msg = await functionErrorMessage(err, 'Could not reach the AI service');
@@ -262,15 +268,39 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 
         {minutesMode && added === null ? (
           <SecretaryMinutes
-            maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent}
-            onBack={() => { setMinutesMode(false); }}
-            onDone={(a) => { setMinutesMode(false); setAdded(a); }}
+            maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent} asIs={asIs}
+            onBack={() => { setMinutesMode(false); setAsIs(false); }}
+            onDone={(a) => { setMinutesMode(false); setAsIs(false); setAdded(a); }}
           />
         ) : added !== null ? (
           <>
             <div className="alert alert-success" data-testid="secretary-done">
               {added.text || `Added ${added.n} ${added.noun} to ${added.where}.`}
             </div>
+            {(() => {
+              const next = !moreDone.includes('next') ? nextMeetingSnippet(memo) : null;
+              const mins = !moreDone.includes('minutes') && looksLikeMinutes(memo);
+              if (!next && !mins) return null;
+              return (
+                <div style={{ marginTop: 12, fontSize: 13 }} data-testid="secretary-more">
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>More in what you pasted</div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {next && (
+                      <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-next"
+                        onClick={() => { setMoreDone((d) => [...d, 'next']); setText(next); read(next); }}>
+                        Add the next meeting to the Calendar
+                      </button>
+                    )}
+                    {mins && (
+                      <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-minutes"
+                        onClick={() => { setMoreDone((d) => [...d, 'minutes']); setAsIs(true); setText(memo); setAdded(null); setMinutesMode(true); }}>
+                        Save these as the minutes of a hui
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
             <button className="btn-primary" style={{ fontSize: 13, marginTop: 12 }} onClick={startAgain}>Paste more</button>
           </>
         ) : rows === null && recRows === null && taskRows === null ? (
@@ -322,7 +352,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               <div className="alert alert-error" style={{ marginTop: 10 }} data-testid="secretary-unknown">
                 I could not tell what this is. For now, the Secretary can: {SECRETARY_JOBS.join('; ')}.
                 <div style={{ marginTop: 8 }}>
-                  <button className="btn-secondary" style={{ fontSize: 13 }} onClick={() => setMinutesMode(true)} data-testid="secretary-minutes-start">These are rough notes from a hui: draft the minutes</button>
+                  <button className="btn-secondary" style={{ fontSize: 13 }} onClick={() => { setAsIs(false); setMinutesMode(true); }} data-testid="secretary-minutes-start">These are rough notes from a hui: draft the minutes</button>
                 </div>
               </div>
             )}
@@ -335,7 +365,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               </div>
             )}
             <div style={{ marginTop: 12 }}>
-              <button className="btn-primary" style={{ fontSize: 13 }} onClick={read} disabled={loading} data-testid="secretary-read">
+              <button className="btn-primary" style={{ fontSize: 13 }} onClick={() => read()} disabled={loading} data-testid="secretary-read">
                 {loading ? (isQuestion(text) ? '⏳ Asking…' : '⏳ Reading…') : (isQuestion(text) ? 'Ask' : 'Read it')}
               </button>
             </div>

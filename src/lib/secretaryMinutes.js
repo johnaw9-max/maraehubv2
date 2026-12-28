@@ -37,3 +37,35 @@ export function actionPayload(meetingId, row) {
 export function newMeetingPayload({ title, date }) {
   return { title: (title || '').trim() || 'Trustee Meeting', meeting_type: 'Trustee Meeting', meeting_date: date };
 }
+
+const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+
+// The date of the hui, only if the minutes say it ("Date: Sunday 18 October 2026"). Never worked out.
+export function findHuiDate(text) {
+  const m = String(text || '').match(/\bdate\s*:\s*(?:[A-Za-z]+,?\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})/i);
+  if (!m) return null;
+  const mi = MONTHS.indexOf(m[2].toLowerCase());
+  if (mi < 0) return null;
+  const d = Number(m[1]);
+  if (d < 1 || d > 31) return null;
+  return `${m[3]}-${String(mi + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+// The line that names the next meeting, for the Calendar job. Only what is written; nothing else is sent to be read.
+export function nextMeetingSnippet(text) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  for (let i = 0; i < lines.length; i++) {
+    if (/^(\d+\.\s*)?next meeting\s*:?\s*$/i.test(lines[i]) && lines[i + 1] && /\d{4}/.test(lines[i + 1])) return lines[i + 1];
+  }
+  for (const l of lines) {
+    const m = l.match(/next meeting\s*:?\s+(.*\d{4}.*)$/i);
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+
+// Does this look like the minutes of a hui (not just a list)?
+export function looksLikeMinutes(text) {
+  const t = String(text || '');
+  return /minutes/i.test(t) && /(resolution|apologies|present\s*:|quorum)/i.test(t);
+}

@@ -4,11 +4,13 @@ import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { ensureTask } from '../lib/taskSync';
 import { actionTitle, fullActionNote } from '../lib/actionTitle';
-import { draftToRows, resolutionPayload, actionPayload, newMeetingPayload } from '../lib/secretaryMinutes';
+import { draftToRows, resolutionPayload, actionPayload, newMeetingPayload, findHuiDate } from '../lib/secretaryMinutes';
 
 // Secretary job: rough hui notes -> draft minutes. Uses the existing draft-minutes function.
 // The AI only drafts. Nothing is saved until the trustee ticks and presses the button.
-export default function SecretaryMinutes({ maraeName, entityId, notes, requestConsent, onBack, onDone }) {
+// asIs: the pasted text already IS the minutes. They are saved word for word; the AI only picks out the resolutions.
+// Actions are left to the Tasks job so nothing is added twice.
+export default function SecretaryMinutes({ maraeName, entityId, notes, requestConsent, onBack, onDone, asIs = false }) {
   const [meetings, setMeetings] = useState(null);
   const [pick, setPick] = useState('');
   const [newDate, setNewDate] = useState('');
@@ -22,8 +24,18 @@ export default function SecretaryMinutes({ maraeName, entityId, notes, requestCo
 
   useEffect(() => {
     supabase.from('meetings').select('id, title, meeting_date, minutes').order('meeting_date', { ascending: false }).limit(40)
-      .then(({ data }) => setMeetings(data || []));
-  }, []);
+      .then(({ data }) => {
+        const list = data || [];
+        setMeetings(list);
+        if (asIs) {
+          const d = findHuiDate(notes);
+          if (d) {
+            const hit = list.find((m) => String(m.meeting_date || '').slice(0, 10) === d);
+            if (hit) setPick(hit.id); else { setPick('new'); setNewDate(d); }
+          }
+        }
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chosen = (meetings || []).find((m) => m.id === pick) || null;
   const ready = pick === 'new' ? !!newDate : !!chosen;
@@ -50,7 +62,8 @@ export default function SecretaryMinutes({ maraeName, entityId, notes, requestCo
     }
     setLoading(false);
     const rows = draftToRows(data?.draft, haveRes, haveAct);
-    setMinutesText(data?.draft?.minutes || '');
+    if (asIs) rows.actions = [];
+    setMinutesText(asIs ? notes : (data?.draft?.minutes || ''));
     setSaveMinutes(!(chosen && String(chosen.minutes || '').trim()));
     setDraft({ ...rows, meeting: chosen });
   }
@@ -102,7 +115,7 @@ export default function SecretaryMinutes({ maraeName, entityId, notes, requestCo
     return (
       <div data-testid="secretary-minutes-pick">
         <div className="alert" style={{ marginBottom: 12, fontSize: 13 }}>
-          <strong>Draft minutes from your notes.</strong> Which hui are these notes from?
+          <strong>{asIs ? 'Save these as the minutes.' : 'Draft minutes from your notes.'}</strong> Which hui {asIs ? 'are these minutes from?' : 'are these notes from?'}
         </div>
         {meetings === null ? <div style={{ fontSize: 13 }}>Loading…</div> : (
           <>
@@ -121,7 +134,7 @@ export default function SecretaryMinutes({ maraeName, entityId, notes, requestCo
         )}
         {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
         <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-          <button className="btn-primary" style={{ fontSize: 13 }} onClick={makeDraft} disabled={!ready || loading} data-testid="secretary-minutes-draft">{loading ? '⏳ Drafting…' : 'Draft the minutes'}</button>
+          <button className="btn-primary" style={{ fontSize: 13 }} onClick={makeDraft} disabled={!ready || loading} data-testid="secretary-minutes-draft">{loading ? '⏳ Reading…' : (asIs ? 'Next' : 'Draft the minutes')}</button>
           <button className="btn-secondary" style={{ fontSize: 13 }} onClick={onBack}>Back</button>
         </div>
       </div>
@@ -132,7 +145,7 @@ export default function SecretaryMinutes({ maraeName, entityId, notes, requestCo
   return (
     <div data-testid="secretary-minutes-review">
       <div className="alert" style={{ marginBottom: 12, fontSize: 13 }}>
-        <strong>Draft by AI. Check each one.</strong> Edit the minutes if you need to. Nothing is saved until you press the button.
+        <strong>{asIs ? 'The minutes are saved word for word. The AI only picked out the resolutions: check each one.' : 'Draft by AI. Check each one. Edit the minutes if you need to.'}</strong> Nothing is saved until you press the button.
       </div>
       <label style={{ display: 'flex', gap: 8, fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
         <input type="checkbox" checked={saveMinutes} onChange={(e) => setSaveMinutes(e.target.checked)} data-testid="secretary-minutes-tick" />

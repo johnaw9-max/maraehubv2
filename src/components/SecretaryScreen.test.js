@@ -197,6 +197,45 @@ describe('Secretary screen', () => {
     expect(__state.uploaded).toHaveLength(0);
   });
 
+  it('after tasks are added it offers the next meeting and the minutes from the same paste', async () => {
+    const minutes = 'Hui – Minutes\nDate: Sunday 18 October 2026\nApologies: Kahu\nResolution: That the apologies be accepted.\n10. Next Meeting\nSunday 15 November 2026, 1:00 pm, Terere Marae';
+    __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead(minutes);
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+    await flush();
+    expect(container.querySelector('[data-testid="secretary-more"]')).not.toBeNull();
+    // next meeting: only that line is read, as a dates job
+    __state.reply = { job: 'dates', skipped: 0, items: [{ date: '2099-11-15', title: null, meeting_type: null, date_note: null, quote: 'Sunday 15 November 2026' }] };
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-more-next"]')); });
+    await flush();
+    const last = __state.invoked[__state.invoked.length - 1];
+    expect(last.name).toBe('secretary-read');
+    expect(last.body.text).toBe('Sunday 15 November 2026, 1:00 pm, Terere Marae');
+  });
+
+  it('saves pasted minutes word for word, picks the hui by the date written, and adds no actions', async () => {
+    const minutes = 'Hui – Minutes\nDate: Sunday 18 October 2026\nApologies: Kahu\nResolution: That the apologies be accepted.';
+    __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
+    __state.replies['draft-minutes'] = { draft: { minutes: 'AI REWRITE', resolutions: [{ description: 'Apologies accepted' }], actions: [{ description: 'Do a thing', assigned_to: null, due_date: null }] } };
+    __state.meetings = [];
+    await mount();
+    await pasteAndRead(minutes);
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+    await flush();
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-more-minutes"]')); });
+    await flush();
+    expect(container.querySelector('[data-testid="secretary-minutes-date"]').value).toBe('2026-10-18');
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-minutes-draft"]')); });
+    await flush();
+    expect(container.querySelectorAll('[data-testid="secretary-minutes-act"]')).toHaveLength(0);
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-minutes-save"]')); });
+    await flush();
+    expect(__state.inserted.find((i) => i.table === 'meetings').rows).toMatchObject({ meeting_date: '2026-10-18' });
+    expect(__state.updated.find((u) => u.table === 'meetings').payload).toEqual({ minutes });
+    expect(__state.inserted.filter((i) => i.table === 'meeting_actions')).toHaveLength(0);
+  });
+
   it('the instructions can be hidden and shown again, and the privacy line stays', async () => {
     await mount();
     const btn = container.querySelector('[data-testid="secretary-howto-toggle"]');
