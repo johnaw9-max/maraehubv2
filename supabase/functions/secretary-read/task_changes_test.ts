@@ -8,6 +8,7 @@ const tasks = [
   { id: 't3', title: 'Paint the wharekai', status: 'in-progress', assigned_to: 'Aroha', due_date: null, priority: 'Low' },
   { id: 't4', title: 'Paint the fence', status: 'open', assigned_to: null, due_date: null, priority: 'Low' },
   { id: 't5', title: 'OVERDUE: Fire safety check', status: 'open', description: '[source_type:compliance] [source_id:x]' },
+  { id: 't7', title: 'ACTION: repair this tap', status: 'open', description: '[source_id:abc]' },
   { id: 't6', title: 'Old finished job', status: 'completed' },
 ];
 const run = (items: unknown[], text: string) => cleanTaskChanges({ job: 'task_changes', items }, text, tasks, TODAY);
@@ -96,4 +97,14 @@ Deno.test('wrong shapes are safe', () => {
   assert.equal(cleanTaskChanges(null, 'x', tasks).job, 'unknown');
   assert.equal(cleanTaskChanges({ job: 'dates', items: [] }, 'x', tasks).job, 'unknown');
   assert.equal(matchTask('', tasks).task, null);
+});
+
+Deno.test('a job from minutes can be closed here but not otherwise changed', () => {
+  const t1 = 'the tap repair is done';
+  const closed = run([{ task_words: 'tap repair', done: true, quote: t1 }], t1);
+  assert.equal(closed.items[0].task_id, 't7');
+  assert.equal(closed.items[0].linked, false);
+  const t2 = 'move the tap repair to 5 March 2027';
+  const moved = run([{ task_words: 'tap repair', due_date: '2027-03-05', due_date_quote: '5 March 2027', quote: t2 }], t2);
+  assert.equal(moved.items[0].linked, true);
 });

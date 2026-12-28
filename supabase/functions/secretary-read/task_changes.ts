@@ -46,6 +46,12 @@ export function isLinkedTask(t: OpenTask): boolean {
   return !!t.parent_task_id || !!t.workflow_instance_id || /\[source_(id|type):/.test(d) || /^[A-Z]{3,}: /.test(t.title || '');
 }
 
+// A job made from minutes ("ACTION: ...") may be CLOSED here: finishing it only marks that action completed in
+// the minutes, which is what the Tasks screen does too. Changing its date or person would leave it out of step.
+export function isActionTask(t: OpenTask): boolean {
+  return /^ACTION: /.test(t.title || '') && !t.parent_task_id && !t.workflow_instance_id && !/\[source_type:/.test(t.description || '');
+}
+
 // Every key word must be in the job's title. Exactly one job must fit, or an exact title wins.
 export function matchTask(taskWords: string, tasks: OpenTask[]): { task: OpenTask | null; why: 'none' | 'several' } {
   const words = keyWords(taskWords);
@@ -108,7 +114,7 @@ export function cleanTaskChanges(raw: unknown, pastedText: string, tasks: OpenTa
     items.push({
       task_id: t.id, title: t.title,
       current: { status: t.status || 'open', assigned_to: t.assigned_to || null, due_date: t.due_date || null, priority: t.priority || null },
-      linked: isLinkedTask(t), changes, notes, quote,
+      linked: isLinkedTask(t) && !(isActionTask(t) && changes.done === true), changes, notes, quote,
     });
     if (items.length >= MAX_CHANGES) break;
   }

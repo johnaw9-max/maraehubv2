@@ -297,5 +297,19 @@ describe('Secretary screen', () => {
       expect(u[1].textContent).toContain('I could not find that job');
       expect(container.querySelector('[data-testid="secretary-add"]')).toBeNull();
     });
+
+    it('a job made from minutes can be closed, and the minutes hook runs', async () => {
+      __state.reply = reply({ items: [{ task_id: 't7', title: 'ACTION: repair this tap', current: { status: 'open' }, linked: false, changes: { done: true }, notes: [], quote: 'the tap repair is done' }] });
+      __state.fresh.t7 = { id: 't7', title: 'ACTION: repair this tap', description: '[source_id:abc]', status: 'open' };
+      await mount();
+      await pasteAndRead('the tap repair is done');
+      const box = container.querySelector('[data-testid="secretary-row"] input[type="checkbox"]');
+      expect(box.disabled).toBe(false);
+      expect(box.checked).toBe(true);
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+      await flush();
+      expect(__state.updated[0].payload.status).toBe('completed');
+      expect(onTaskCompleted).toHaveBeenCalledWith(expect.objectContaining({ id: 't7', status: 'completed' }));
+    });
   });
 });

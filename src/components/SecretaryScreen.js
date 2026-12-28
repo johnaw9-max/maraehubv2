@@ -127,7 +127,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     let done = 0; let left = 0;
     for (const c of taskToSave) {
       const { data: fresh } = await supabase.from('tasks').select('*').eq('id', c.taskId).single();
-      if (!stillPlainAndOpen(fresh)) { left++; continue; }
+      if (!stillPlainAndOpen(fresh, c.update.status === 'completed')) { left++; continue; }
       const { error: err } = await supabase.from('tasks').update(c.update).eq('id', c.taskId).in('status', ['open', 'in-progress']);
       if (err) { left++; continue; }
       if (c.update.status === 'completed') await onTaskCompleted({ ...fresh, ...c.update });

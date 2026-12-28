@@ -42,8 +42,10 @@ export function describeChange(c, fmtDate) {
 }
 
 // Said just before a change is saved: a job that was closed or turned into a linked one meanwhile is not touched.
-export function stillPlainAndOpen(task) {
+// A job made from minutes ("ACTION: ...") passes only when it is being closed.
+export function stillPlainAndOpen(task, closing = false) {
   if (!task || !OPEN.includes(task.status)) return false;
   const d = task.description || '';
+  if (closing && /^ACTION: /.test(task.title || '') && !task.parent_task_id && !task.workflow_instance_id && !/\[source_type:/.test(d)) return true;
   return !(task.parent_task_id || task.workflow_instance_id || /\[source_(id|type):/.test(d) || /^[A-Z]{3,}: /.test(task.title || ''));
 }
