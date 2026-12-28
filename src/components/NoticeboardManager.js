@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useSortPreference } from '../lib/useSortPreference';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { openOnClick, clickable } from '../lib/rowClick';
 
 const CATEGORIES = ['General', 'Urgent', 'Event', 'Maintenance'];
 const CAT_COLORS = {
@@ -182,7 +183,7 @@ export default function NoticeboardManager({ isTrustee, profile }) {
           {filtered.map(n => {
             const style = CAT_COLORS[n.category] || CAT_COLORS.General;
             return (
-              <div key={n.id} className="panel" style={{ borderLeft: `4px solid ${style.border}` }}>
+              <div key={n.id} className="panel" onClick={isTrustee ? openOnClick(() => { setForm({ title: n.title || '', body: n.body || '', category: n.category || 'General' }); setEditId(n.id); setError(''); setShowForm(true); }) : undefined} style={{ borderLeft: `4px solid ${style.border}`, ...(isTrustee ? clickable : {}) }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 15, fontWeight: 600 }}>{n.title}</span>

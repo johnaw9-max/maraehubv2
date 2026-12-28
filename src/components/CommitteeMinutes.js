@@ -23,6 +23,7 @@ import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { headerToForm, foundSummary } from '../lib/minutesHeader';
 import { REPEAT_OPTIONS, MAX_REPEATS, clampCount, buildRepeatDates } from '../lib/repeatMeetings';
 import { holdUpdates } from '../lib/updateGuard';
+import { openOnClick, clickable } from '../lib/rowClick';
 
 const MEETING_TYPES = ['Trustee Meeting', 'AGM', 'Special Meeting', 'Committee Meeting', 'Working Group Meeting'];
 
@@ -1029,7 +1030,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
               <div className="empty-state"><div className="emoji">📜</div><div>No resolutions yet</div></div>
             ) : (
               resolutions.map(r => (
-                <div key={r.id} className="panel" style={{ marginBottom: 10 }}>
+                <div key={r.id} className="panel" onClick={openOnClick(() => openEditRes(r))} style={{ marginBottom: 10, ...clickable }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                     <div style={{ flex: 1 }}>
                       {r.resolution_number && (
@@ -1092,7 +1093,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
                 const days = daysUntil(a.due_date);
                 const overdue = days !== null && days < 0 && a.status !== 'Completed';
                 return (
-                  <div key={a.id} className="panel" style={{ marginBottom: 10, borderLeft: overdue ? '3px solid var(--danger)' : '3px solid transparent' }}>
+                  <div key={a.id} className="panel" onClick={openOnClick(() => openEditAct(a))} style={{ marginBottom: 10, borderLeft: overdue ? '3px solid var(--danger)' : '3px solid transparent', ...clickable }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>{a.description}</div>
@@ -1708,7 +1709,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
               const isActive = i.status === 'Active';
               const entityName = i.entity_id ? entities.find(e => e.id === i.entity_id)?.name : null;
               return (
-                <div key={i.id} className="panel" style={{ marginBottom: 10, borderLeft: isActive ? '3px solid var(--info)' : '3px solid var(--border)' }}>
+                <div key={i.id} className="panel" onClick={openOnClick(() => { setEditInterest(i); setInterestError(''); setShowInterestForm(true); })} style={{ marginBottom: 10, borderLeft: isActive ? '3px solid var(--info)' : '3px solid var(--border)', ...clickable }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                     <div style={{ width: 44, height: 44, borderRadius: 10, background: ic.bg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <div style={{ fontSize: 9, fontWeight: 700, color: ic.color, textTransform: 'uppercase', letterSpacing: '0.02em', textAlign: 'center', lineHeight: 1.2 }}>
