@@ -7,6 +7,7 @@ import { readSavedTab, saveTab } from '../lib/tabMemory';
 import Header from '../components/Header';
 import NavSidebar from '../components/NavSidebar';
 import HealthyMaraeReport, { HEALTHY_REPORT_ON } from '../components/HealthyMaraeReport';
+import SecretaryScreen, { AI_SECRETARY_ON } from '../components/SecretaryScreen';
 import BookingsManager from '../components/BookingsManager';
 import ProjectsManager from '../components/ProjectsManager';
 import AssetsManager from '../components/AssetsManager';
@@ -47,6 +48,7 @@ const NAV_GROUPS = [
       { key: 'board',     label: 'Board View' },
       ...(HEALTHY_REPORT_ON ? [{ key: 'healthy', label: 'Healthy Marae' }] : []),
       { key: 'minutes',   label: 'Minutes' },
+      ...(AI_SECRETARY_ON ? [{ key: 'secretary', label: 'Secretary' }] : []),
       { key: 'goals',     label: 'Goals' },
     ],
   },
@@ -550,6 +552,9 @@ export default function TrusteeDashboard({ profile, onLogout }) {
 
         {/* ── HEALTHY MARAE REPORT (beside Board View, off unless REACT_APP_HEALTHY_REPORT=on) ── */}
         {activeTab === 'healthy' && HEALTHY_REPORT_ON && <HealthyMaraeReport onNavigate={goToTab} />}
+
+        {/* ── SECRETARY (one place for the secretary's work, off unless REACT_APP_AI_SECRETARY=on) ── */}
+        {activeTab === 'secretary' && AI_SECRETARY_ON && <SecretaryScreen />}
 
         {/* ── MINUTES ────────────────────────────────────────────────────── */}
         {activeTab === 'minutes' && (
