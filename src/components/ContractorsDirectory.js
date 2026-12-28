@@ -10,6 +10,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { openOnClick, clickable } from '../lib/rowClick';
 
 const TRADES = [
   'Plumber', 'Electrician', 'Builder', 'Roofer', 'Painter',
@@ -276,7 +277,8 @@ export default function ContractorsDirectory() {
               <div
                 key={c.id}
                 className="panel"
-                style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+                onClick={openOnClick(() => openEdit(c))}
+                style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...clickable }}
               >
                 {/* Card header */}
                 <div style={{ background: ts.bg, padding: '14px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>

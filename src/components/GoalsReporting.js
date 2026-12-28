@@ -614,6 +614,7 @@ export default function GoalsReporting() {
     return (
       <div key={goal.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
         <ListRow
+          onClick={() => openEdit(goal)}
           chip={
             <span style={{ fontSize: 12, background: tlCfg.bg, color: tlCfg.dot, borderRadius: 20, padding: '2px 9px', fontWeight: 600, flexShrink: 0, whiteSpace: 'nowrap' }}>
               ● {tlCfg.label}
@@ -627,7 +628,7 @@ export default function GoalsReporting() {
             goal.responsible_name ? (
               <span key="owner" title={goal.responsible_name} style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>👤 {goal.responsible_name}</span>
             ) : (
-              <span key="owner" style={{ flexShrink: 0 }}>
+              <span key="owner" style={{ flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                 <select aria-label={`Choose an owner for ${goal.name}`} data-testid="goal-owner-select" defaultValue="" onChange={e => handleSetOwner(goal, e.target.value)}
                   style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
                   <option value="">Choose an owner</option>
@@ -644,7 +645,7 @@ export default function GoalsReporting() {
             </span>,
           ]}
           menu={
-            <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+            <span style={{ display: 'flex', gap: 6, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
               <button onClick={() => openEdit(goal)} style={{ fontSize: 13, color: 'var(--brand)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', fontWeight: 600 }}>Edit</button>
               <button onClick={() => deleteGoal(goal)} style={{ fontSize: 13, color: '#c0392b', background: 'none', border: '1px solid #e8b4b0', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Delete</button>
             </span>

@@ -4,6 +4,7 @@ import { logAudit } from '../lib/audit';
 import { useSortPreference } from '../lib/useSortPreference';
 import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
+import { openOnClick, clickable } from '../lib/rowClick';
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -570,6 +571,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                     return (
                       <div key={u.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                         <ListRow
+                          onClick={() => openEditUser(u)}
                           chip={
                             <span style={{ fontSize: 11, borderRadius: 20, padding: '2px 9px', fontWeight: 600, background: isTrustee ? '#e8f4ef' : '#e8eef8', color: isTrustee ? '#1a4a3a' : '#1a4a8a', flexShrink: 0, whiteSpace: 'nowrap' }}>
                               {isTrustee ? 'Trustee' : 'Community'}
@@ -583,7 +585,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                             </span>,
                           ]}
                           menu={
-                            <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                            <span style={{ display: 'flex', gap: 6, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                               <button onClick={() => openEditUser(u)} style={{ fontSize: 13, color: 'var(--brand)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer' }}>Edit</button>
                               <button onClick={() => handleUpdateRole(u.id, isTrustee ? 'community' : 'trustee')} style={{ fontSize: 13, color: 'var(--text2)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer' }}>
                                 {isTrustee ? 'Make Community' : 'Make Trustee'}
@@ -600,7 +602,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                 const isTrustee = u.role === 'trustee';
                 const ini = u.full_name ? u.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : '?';
                 return (
-                  <div key={u.id} className="panel" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10, padding: '14px 16px' }}>
+                  <div key={u.id} className="panel" onClick={openOnClick(() => openEditUser(u))} style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10, padding: '14px 16px', ...clickable }}>
                     <div style={{ width: 40, height: 40, borderRadius: '50%', background: isTrustee ? 'var(--brand)' : 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 14, color: '#fff', flexShrink: 0 }}>
                       {ini}
                     </div>
@@ -644,7 +646,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                 {filteredContractors.map(c => {
                   const ts = TRADE_STYLE[c.trade] || TRADE_STYLE.Other;
                   return (
-                    <div key={c.id} className="panel" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                    <div key={c.id} className="panel" onClick={openOnClick(() => openEditContractor(c))} style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...clickable }}>
                       <div style={{ background: ts.bg, padding: '12px 14px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                         <div>
                           <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{c.name}</div>

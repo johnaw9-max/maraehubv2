@@ -346,7 +346,8 @@ export default function GrantsTracker() {
     return (
               <div key={g.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                 <ListRow
-                  chip={<StatusPill status={g.status} options={STATUSES} onStatusChange={s => handleStatusChange(g.id, s)} />}
+                  onClick={() => openEdit(g)}
+                  chip={<span onClick={e => e.stopPropagation()}><StatusPill status={g.status} options={STATUSES} onStatusChange={s => handleStatusChange(g.id, s)} /></span>}
                   title={g.name}
                   meta={[
                     <span key="funder" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
@@ -355,7 +356,7 @@ export default function GrantsTracker() {
                     g.owner ? (
                       <span key="owner" title={g.owner} style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>👤 {g.owner}</span>
                     ) : (
-                      <span key="owner" style={{ flexShrink: 0 }}>
+                      <span key="owner" style={{ flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                         <select aria-label={`Choose an owner for ${g.name}`} data-testid="grant-owner-select" defaultValue="" onChange={e => handleSetOwner(g, e.target.value)}
                           style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
                           <option value="">Choose an owner</option>
@@ -374,7 +375,7 @@ export default function GrantsTracker() {
                     ),
                   ]}
                   menu={
-                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                       <button onClick={() => openEdit(g)} style={{ fontSize: 13, color: 'var(--brand)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Edit</button>
                       <button onClick={() => handleDelete(g.id, g.name)} style={{ fontSize: 13, color: 'var(--danger)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Remove</button>
                     </span>

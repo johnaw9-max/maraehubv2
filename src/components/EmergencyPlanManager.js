@@ -7,6 +7,7 @@ import FormError from './FormError';
 import BuildingPlans from './BuildingPlans';
 import HostingCapacity from './HostingCapacity';
 import { CAPACITY_COLUMNS, capacityRows, capacityStatus } from '../lib/hostingCapacity';
+import { openOnClick, clickable } from '../lib/rowClick';
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -849,7 +850,7 @@ ${specialisedSection}
   function PersonRow({ person }) {
     const entityName = person.entity_id ? entities.find(e => e.id === person.entity_id)?.name : null;
     return (
-      <div className="panel" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div className="panel" onClick={openOnClick(() => openEditPerson(person))} style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, ...clickable }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           {person.skill_type && <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--brand)', marginRight: 10 }}>{person.skill_type}:</span>}
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text1)' }}>{person.full_name}</span>
@@ -989,7 +990,7 @@ ${specialisedSection}
       {section === 'hazards' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {hazards.map(hazard => (
-            <div key={hazard.id} className="panel" style={{ padding: '14px 16px' }}>
+            <div key={hazard.id} className="panel" onClick={openOnClick(() => openEditHazard(hazard))} style={{ padding: '14px 16px', ...clickable }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text1)', marginBottom: 6 }}>{hazard.hazard_type}</div>
@@ -1105,7 +1106,7 @@ ${specialisedSection}
                 const entityName = w.entity_id ? entities.find(e => e.id === w.entity_id)?.name : null;
                 const checker = w.checker_id ? people.find(p => p.id === w.checker_id) : null;
                 return (
-                  <div key={w.id} className="panel" style={{ padding: '14px 16px' }}>
+                  <div key={w.id} className="panel" onClick={openOnClick(() => openEditWelfare(w))} style={{ padding: '14px 16px', ...clickable }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                       <div style={{ flex: 1, minWidth: 220 }}>
                         <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text1)', marginBottom: 4 }}>

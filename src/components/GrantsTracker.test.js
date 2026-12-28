@@ -54,3 +54,13 @@ test('a grant with no owner shows Choose an owner', async () => {
   const c = await render();
   expect(c.querySelector('[data-testid="grant-owner-select"]')).toBeTruthy();
 });
+
+test('clicking a grant row opens it for editing, but its owner picker does not', async () => {
+  const c = await render();
+  const sel = c.querySelector('[data-testid="grant-owner-select"]');
+  await act(async () => { sel.click(); });
+  expect(c.querySelector('.modal')).toBeNull();
+  const row = Array.from(c.querySelectorAll('.list-row')).find(r => r.textContent.includes('Near grant'));
+  await act(async () => { row.click(); });
+  expect(c.textContent).toContain('Edit Grant');
+});

@@ -11,6 +11,7 @@ import CommentModal from './CommentModal';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import { matchesQuery } from '../lib/listSearch';
 import TaskProofPrompt from './TaskProofPrompt';
+import { openOnClick } from '../lib/rowClick';
 
 // After completing a compliance task, offer to add proof. Switched on per app with REACT_APP_TASK_COMPLETE_PROOF=on.
 const TASK_COMPLETE_PROOF = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
@@ -124,12 +125,13 @@ function TaskCard({ task, colIndex, onMove, onEdit, onDelete, onChangeStatus, co
   const displayTitle = source ? task.title.slice(source.prefix.length) : task.title;
 
   return (
-    <div style={{
+    <div onClick={openOnClick(() => onEdit(task))} style={{
       background: 'var(--surface)',
       border: '1px solid var(--border)',
       borderLeft: `4px solid ${PRIORITY_BORDER[task.priority] || PRIORITY_BORDER.Medium}`,
       borderRadius: '0 8px 8px 0',
       padding: '12px 12px 10px',
+      cursor: 'pointer',
     }}>
       {source && (
         <div style={{ marginBottom: 5 }}>
@@ -393,7 +395,7 @@ function StatusChip({ status, onChangeStatus }) {
           background: cfg.bg, color: cfg.color, fontFamily: 'DM Sans, sans-serif',
         }}
       >
-        {cfg.label}
+        {cfg.label} ▾
       </button>
 
       {open && (
@@ -435,6 +437,7 @@ function TaskListRow({ task, onEdit, onDelete, onChangeStatus, onOpenComments })
           type="checkbox"
           checked={isComplete}
           onChange={e => onChangeStatus(task, e.target.checked ? 'completed' : 'open')}
+          onClick={e => e.stopPropagation()}
           aria-label={isComplete ? 'Mark task incomplete' : 'Mark task complete'}
           style={{ width: 16, height: 16, flexShrink: 0, cursor: 'pointer' }}
         />
@@ -450,12 +453,13 @@ function TaskListRow({ task, onEdit, onDelete, onChangeStatus, onOpenComments })
         </span>
       )}
       title={displayTitle}
+      onClick={() => onEdit(task)}
       titleStyle={{
         textDecoration: isComplete ? 'line-through' : 'none',
         opacity: isComplete ? 0.6 : 1,
       }}
       meta={[
-        hasHuiSource(task) && <SourceHuiLink key="hui" meetingId={parseSourceMeeting(task.description)} actionId={huiActionId(task)} />,
+        hasHuiSource(task) && <span key="hui" onClick={e => e.stopPropagation()}><SourceHuiLink meetingId={parseSourceMeeting(task.description)} actionId={huiActionId(task)} /></span>,
         initials && (
           <span key="initials" title={task.assigned_to} style={{
             width: 24, height: 24, borderRadius: '50%', background: 'var(--surface2)',
