@@ -241,3 +241,27 @@ test('regression (14yhc7kw7dt): the status chip word is a real word boundary in 
   // component Compliance also uses; fixed there for both consumers.
   expect(row.textContent).toMatch(/(^|\s)Open(\s|$)/);
 });
+
+test('clicking a task row opens it for editing', async () => {
+  await renderBoard();
+  const row = findRowByText('Fix the roof');
+  await act(async () => { Simulate.click(row); });
+  expect(container.textContent).toContain('Edit Task');
+});
+
+test('the status pill, the tick box and the three dots do not open the editor', async () => {
+  await renderBoard();
+  const row = findRowByText('Fix the roof');
+  expect(getChipButton(row).textContent).toContain('▾');
+
+  await act(async () => { Simulate.click(getChipButton(row)); });
+  expect(container.textContent).not.toContain('Edit Task');
+
+  const box = row.querySelector('input[type="checkbox"]');
+  await act(async () => { Simulate.click(box); });
+  expect(container.textContent).not.toContain('Edit Task');
+
+  const dots = Array.from(row.querySelectorAll('button')).find(b => b.textContent.includes('···'));
+  await act(async () => { Simulate.click(dots); });
+  expect(container.textContent).not.toContain('Edit Task');
+});
