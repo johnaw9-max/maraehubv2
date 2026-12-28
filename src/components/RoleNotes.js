@@ -17,7 +17,7 @@ function day(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 // A handover pack for one role: what it looks after, the role note, then the open items that carry a name.

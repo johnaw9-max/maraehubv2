@@ -13,6 +13,7 @@ import { TRASH_RETENTION_DAYS, daysLeft, permanentlyDelete, purgeExpired } from 
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import DocumentReader from './DocumentReader';
 import { useAiDrafting } from '../lib/useAiDrafting';
+import { openOnClick, clickable } from '../lib/rowClick';
  
 const CATEGORIES = ['Governance', 'Finance', 'Legal', 'Health & Safety', 'Policies', 'Other'];
  
@@ -345,6 +346,7 @@ export default function DocumentsManager() {
             return (
               <div key={doc.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                 <ListRow
+                  onClick={doc.file_url ? openOnClick(() => openSignedUrl('documents', doc.file_url)) : undefined}
                   leading={<span style={{ fontSize: 16, flexShrink: 0 }}>{EXT_ICONS[ext] || '📄'}</span>}
                   chip={<span style={{ fontSize: 11, borderRadius: 20, padding: '2px 8px', fontWeight: 600, background: catStyle.bg, color: catStyle.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{doc.category}</span>}
                   title={doc.title}
@@ -386,7 +388,7 @@ export default function DocumentsManager() {
             const linkedItems = linkedCompliance[doc.id] || [];
             const linkedAssetItems = linkedAssets[doc.id] || [];
             return (
-              <div key={doc.id} className="panel" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div key={doc.id} className="panel" onClick={doc.file_url ? openOnClick(() => openSignedUrl('documents', doc.file_url)) : undefined} style={{ display: 'flex', alignItems: 'center', gap: 14, ...(doc.file_url ? clickable : {}) }}>
                 <div style={{ width: 44, height: 44, borderRadius: 8, background: 'var(--surface2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>
                   {EXT_ICONS[ext] || '📄'}
                 </div>
