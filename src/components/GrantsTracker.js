@@ -17,6 +17,7 @@ import ViewToggle from './ViewToggle';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { logAudit } from '../lib/audit';
+import { buildGrantDraftContext } from '../lib/grantDraft';
 import { GrantChecklist, FundingLinks, GRANT_CHECKLIST } from './GrantChecklist';
 
 const GRANT_URGENCY_OPTS = { dateField: 'deadline', dueSoonDays: 14, doneStatuses: ['approved', 'declined'] };
@@ -138,29 +139,6 @@ export default function GrantsTracker() {
   // investigation found them sparse-to-empty on both live projects anyway;
   // the explicit "none included" line tells the AI to placeholder that
   // section rather than silently omit or fabricate it.
-  function buildGrantDraftContext(grant, goal) {
-    return [
-      `MARAE: ${maraeSettings?.marae_name || 'not recorded'}`,
-      `LOCATION: ${maraeSettings?.location || 'not recorded'}`,
-      (maraeSettings?.iwi || maraeSettings?.hapu) ? `IWI/HAPŪ: ${[maraeSettings?.iwi, maraeSettings?.hapu].filter(Boolean).join(' / ')}` : `IWI/HAPŪ: not recorded`,
-      '',
-      'GRANT:',
-      `- Name: ${grant.name}`,
-      `- Funder: ${grant.funder}`,
-      `- Amount requested: ${grant.amount ? fmtMoney(grant.amount) : 'not recorded'}`,
-      `- Category: ${grant.category || 'not recorded'}`,
-      `- Deadline: ${grant.deadline ? fmt(grant.deadline) : 'not recorded'}`,
-      `- What this grant funds / eligibility notes (trustee-entered): ${grant.notes || 'not recorded — trustee has not entered this yet'}`,
-      '',
-      'GOAL / PROJECT THIS APPLICATION IS FOR (explicitly confirmed by a trustee, not an automatic match):',
-      `- Name: ${goal.name}`,
-      `- Description: ${goal.description || 'not recorded — trustee has not entered this yet'}`,
-      `- Focus area: ${goal.focus_area || 'not recorded'}`,
-      `- Target date: ${goal.target_date ? fmt(goal.target_date) : 'not recorded'}`,
-      '',
-      'SUPPORTING FINANCIAL OR ASSET DATA: none included in this draft. Do not infer or invent any -- use a bracketed placeholder for any section that would normally cite financial position or asset details.',
-    ].join('\n');
-  }
 
   async function generateGrantDraft(grant) {
     const goal = goals.find(x => x.id === draftGoalId);
@@ -170,7 +148,7 @@ export default function GrantsTracker() {
     setDraftLoading(true);
     setDraftError('');
     setDraftText('');
-    const context = buildGrantDraftContext(grant, goal);
+    const context = buildGrantDraftContext(grant, goal, maraeSettings);
     const { data, error } = await supabase.functions.invoke('generate-grant-draft', {
       body: { maraeName: maraeSettings?.marae_name || 'this marae', context },
     });

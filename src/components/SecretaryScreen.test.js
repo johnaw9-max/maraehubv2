@@ -27,6 +27,7 @@ jest.mock('../lib/supabase', () => {
       limit: () => b,
       like: () => b,
       update: (payload) => { b._update = payload; return b; },
+      maybeSingle: () => Promise.resolve({ data: table === 'marae_settings' ? { id: 'ent-1', marae_name: 'Test Marae', location: 'Rotorua' } : null, error: null }),
       single: () => Promise.resolve({ data: table === 'marae_settings' ? { id: 'ent-1', marae_name: 'Test Marae', ai_drafting_enabled: state.aiEnabled } : table === 'tasks' ? (state.fresh[b._id] || null) : null, error: null }),
       insert: (rows) => { state.inserted.push({ table, rows }); const r = Promise.resolve({ error: null }); r.select = () => Promise.resolve({ data: [{ id: `new-${state.inserted.length}`, ...(Array.isArray(rows) ? rows[0] : rows) }], error: null }); return r; },
       then: (resolve) => { if (b._update) { state.updated.push({ table, id: b._id, payload: b._update }); return resolve({ error: null }); } return resolve({ data: table === 'meetings' ? state.meetings : table === 'calendar_events' ? state.events : (state.tables[table] || []), error: null }); },
@@ -234,6 +235,27 @@ describe('Secretary screen', () => {
     expect(__state.inserted.find((i) => i.table === 'meetings').rows).toMatchObject({ meeting_date: '2026-10-18' });
     expect(__state.updated.find((u) => u.table === 'meetings').payload).toEqual({ minutes });
     expect(__state.inserted.filter((i) => i.table === 'meeting_actions')).toHaveLength(0);
+  });
+
+  it('a typed request to draft an application picks the grant by its words, needs a goal, and saves nothing', async () => {
+    __state.tables.grants = [{ id: 'g1', name: 'Lotteries Community Grant', funder: 'DIA', amount: 5000, category: 'Community', deadline: '2027-03-01', notes: 'roof' }, { id: 'g2', name: 'Pub Charity', funder: 'Pub Charity', amount: 100 }];
+    __state.tables.goals = [{ id: 'go1', name: 'Fix the roof', description: 'Roof repair', status: 'active' }];
+    __state.replies['generate-grant-draft'] = { draft: 'Dear funder.\nThis is an AI-generated first draft.' };
+    await mount();
+    await pasteAndRead('Draft the application for the Lotteries grant');
+    expect(__state.invoked).toHaveLength(0); // no paperwork reader is called
+    expect(container.querySelector('[data-testid="secretary-grant-pick"]').value).toBe('g1');
+    const btn = () => container.querySelector('[data-testid="secretary-grant-draft-btn"]');
+    expect(btn().disabled).toBe(true); // a goal must be chosen by the trustee
+    const sel = container.querySelector('[data-testid="secretary-goal-pick"]');
+    await act(async () => { sel.value = 'go1'; Simulate.change(sel, { target: sel }); });
+    await act(async () => { Simulate.click(btn()); });
+    await flush();
+    const call = __state.invoked.find((i) => i.name === 'generate-grant-draft');
+    expect(call.body.context).toContain('Name: Lotteries Community Grant');
+    expect(call.body.context).toContain('Name: Fix the roof');
+    expect(container.querySelector('[data-testid="secretary-grant-draft"]').textContent).toContain('Dear funder.');
+    expect(__state.inserted).toHaveLength(0);
   });
 
   it('the instructions can be hidden and shown again, and the privacy line stays', async () => {

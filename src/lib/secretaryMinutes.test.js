@@ -47,3 +47,19 @@ describe('minutes helpers', () => {
     expect(looksLikeMinutes('Fix the roof\nCall Hemi')).toBe(false);
   });
 });
+
+import { isGrantDraftRequest, pickGrantByWords } from './grantDraft';
+describe('grant draft request', () => {
+  it('only a short typed request counts', () => {
+    expect(isGrantDraftRequest('Draft the application for the Lotteries grant')).toBe(true);
+    expect(isGrantDraftRequest('please write a funding application')).toBe(true);
+    expect(isGrantDraftRequest('Draft minutes\nof the hui about grant')).toBe(false);
+    expect(isGrantDraftRequest('Fix the roof')).toBe(false);
+  });
+  it('picks a grant only when exactly one fits best', () => {
+    const grants = [{ id: 'a', name: 'Lotteries Community', funder: 'DIA' }, { id: 'b', name: 'Pub Charity', funder: 'Pub Charity' }];
+    expect(pickGrantByWords('draft the application for the lotteries grant', grants).id).toBe('a');
+    expect(pickGrantByWords('draft an application', grants)).toBeNull();
+    expect(pickGrantByWords('draft the community charity application', grants)).toBeNull();
+  });
+});

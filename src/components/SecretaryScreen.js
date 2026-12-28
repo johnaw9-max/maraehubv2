@@ -5,6 +5,8 @@ import { indexSources } from '../lib/itemSources';
 import { AskSources } from './AskCompliance';
 import { safeFileName } from '../lib/minutesHeader';
 import SecretaryMinutes from './SecretaryMinutes';
+import SecretaryGrant from './SecretaryGrant';
+import { isGrantDraftRequest } from '../lib/grantDraft';
 import { nextMeetingSnippet, looksLikeMinutes } from '../lib/secretaryMinutes';
 import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
@@ -70,6 +72,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [memo, setMemo] = useState('');          // the paste the last job came from, so its other jobs can be offered
   const [moreDone, setMoreDone] = useState([]);
   const [asIs, setAsIs] = useState(false);
+  const [grantMode, setGrantMode] = useState(false);
   const [minutesMode, setMinutesMode] = useState(false); // rough hui notes -> draft minutes
   const [qa, setQa] = useState(null); // { answer, sources } for a compliance question
   const [loading, setLoading] = useState(false);
@@ -89,7 +92,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [proofQueue, setProofQueue] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false); setGrantMode(false);
   }
 
   // An uploaded PDF, Word or text file: its typed text is read on the server (the same reader the Minutes drop-in uses)
@@ -122,6 +125,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     if (!consented) return;
     setLoading(true); setError(''); setUnknown(false); setAdded(null); setQa(null);
     if (typeof overrideText !== 'string') { setMemo(txt); setMoreDone([]); }
+    if (isGrantDraftRequest(txt)) { setLoading(false); setGrantMode(true); return; }
     if (isQuestion(txt)) {
       // A question: answered from the marae's own compliance items and their sources, the same way as the Ask box on Compliance.
       const [itemsRes, srcRes] = await Promise.all([
@@ -266,7 +270,9 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       <div className="panel" style={{ marginBottom: 20 }}>
         <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 18, fontWeight: 600, marginBottom: 6 }}>Secretary</div>
 
-        {minutesMode && added === null ? (
+        {grantMode ? (
+          <SecretaryGrant maraeName={maraeName} request={text} requestConsent={requestConsent} onBack={() => setGrantMode(false)} />
+        ) : minutesMode && added === null ? (
           <SecretaryMinutes
             maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent} asIs={asIs}
             onBack={() => { setMinutesMode(false); setAsIs(false); }}
