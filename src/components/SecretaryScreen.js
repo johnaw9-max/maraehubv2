@@ -14,6 +14,10 @@ const fmt = (ds) => {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 };
 
+// What the Secretary can do today. The screen reads this list, so a new job added here shows up
+// in the "It can" line and in the "could not tell" message without any other change.
+export const SECRETARY_JOBS = ['add a list of meeting dates'];
+
 // One place for the secretary's work. Paste what you have; the Secretary works out the job, shows a
 // draft, and a trustee ticks what is right. Nothing is saved until the trustee presses Add.
 // Job 1: a list of meeting dates. More jobs are added one at a time, each tested first.
@@ -106,13 +110,18 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
             <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
               Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. Nothing is saved until you tick it and press Add.
             </p>
+            <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }} data-testid="secretary-can">
+              <div><strong>It can:</strong> {SECRETARY_JOBS.join(', ')}.</div>
+              <div><strong>It can't yet:</strong> read anything else. More jobs are coming.</div>
+              <div><strong>It never:</strong> changes or deletes what you already have, or sends anything. It only adds what you tick.</div>
+            </div>
             <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 0 }}>
               What you paste is sent to Anthropic's Claude service when you press Read it. Do not paste private whānau or money details.
             </p>
             <textarea className="form-input" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here" data-testid="secretary-text" />
             {unknown && (
               <div className="alert alert-error" style={{ marginTop: 10 }} data-testid="secretary-unknown">
-                I could not tell what this is. For now, the Secretary can add a list of meeting dates.
+                I could not tell what this is. For now, the Secretary can {SECRETARY_JOBS.join(', ')}.
               </div>
             )}
             {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}

@@ -104,6 +104,14 @@ describe('Secretary screen', () => {
     expect(__state.inserted).toHaveLength(0);
   });
 
+  it('says what it can, cannot and never does, using its list of jobs', async () => {
+    await mount();
+    const t = container.querySelector('[data-testid="secretary-can"]').textContent;
+    expect(t).toContain('It can: add a list of meeting dates.');
+    expect(t).toContain("It can't yet:");
+    expect(t).toContain('It never: changes or deletes what you already have, or sends anything.');
+  });
+
   it('asks for text before it reads', async () => {
     await mount();
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-read"]')); });
