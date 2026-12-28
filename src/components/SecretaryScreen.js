@@ -4,6 +4,7 @@ import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
+import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
 
 // The Secretary is switched on per app with REACT_APP_AI_SECRETARY=on (the test app first).
 // Its dates go on the Calendar as events, so the app's Calendar events switch must be on too.
@@ -15,13 +16,14 @@ const fmt = (ds) => {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 };
 
-// What the Secretary can do today. The screen reads this list, so a new job added here shows up
-// in the "It can" line and in the "could not tell" message without any other change.
-export const SECRETARY_JOBS = ['add a list of meeting dates to the Calendar'];
+// What the Secretary can do today. The screen reads this list, so a new job shows up in the
+// "It can" lines and in the "could not tell" message without any other change.
+export const SECRETARY_JOBS = SECRETARY_JOB_SENTENCES;
 
 // One place for the secretary's work. Paste what you have; the Secretary works out the job, shows a
 // draft, and a trustee ticks what is right. Nothing is saved until the trustee presses Add.
-// Job 1: a list of meeting dates. More jobs are added one at a time, each tested first.
+// Each job saves ONLY to the module it belongs to (dates to the Calendar, tasks to Tasks, and so on).
+// Jobs are added one at a time, each tested first.
 export default function SecretaryScreen() {
   // The marae's settings are read first, so the AI consent step starts with the right answer
   // (the consent hook only looks at its starting value).
@@ -50,10 +52,13 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [unknown, setUnknown] = useState(false);
   const [defaultType, setDefaultType] = useState(DEFAULT_TYPE);
   const [saving, setSaving] = useState(false);
-  const [added, setAdded] = useState(null);     // number added, once saved
+  const [added, setAdded] = useState(null);     // { n, noun, where }, once saved
+  const [recJob, setRecJob] = useState(null);    // a records job (contacts, grants...) when one is being reviewed
+  const [recRows, setRecRows] = useState(null);
+  const [recExisting, setRecExisting] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setSkipped(0); setUnknown(false); setError(''); setAdded(null);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setSkipped(0); setUnknown(false); setError(''); setAdded(null);
   }
 
   async function read() {
@@ -69,6 +74,17 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       return;
     }
     if (data?.error) { setLoading(false); setError(data.error); return; }
+    if (RECORD_JOBS[data?.job]) {
+      // A records job: what is already in that job's own table is read so nothing is added twice.
+      const spec = RECORD_JOBS[data.job];
+      const { data: have } = await supabase.from(spec.table).select(spec.existingSelect);
+      setLoading(false);
+      setRecExisting(have || []);
+      setSkipped(data.skipped || 0);
+      setRecJob(data.job);
+      setRecRows(draftRecordRows(data.job, data.items || [], have || []));
+      return;
+    }
     if (data?.job !== 'dates') { setLoading(false); setUnknown(true); setRows(null); return; }
     // What is already on the Calendar: meetings and events, so nothing shows twice.
     const [{ data: meetings }, { data: events }] = await Promise.all([
@@ -86,7 +102,23 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   }
 
   const setRow = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const setRec = (id, key, value) => setRecRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...(key === 'tick' ? { tick: value } : { fields: { ...r.fields, [key]: value } }) } : r)));
   const toSave = rows ? rowsToSave(rows, defaultType, existing) : [];
+  const recToSave = recRows ? recordsToSave(recJob, recRows, recExisting) : [];
+
+  async function addRecords() {
+    if (!recToSave.length) return;
+    const spec = RECORD_JOBS[recJob];
+    setSaving(true); setError('');
+    const { error: err } = await supabase.from(spec.table).insert(recToSave);
+    if (err) { setSaving(false); setError(err.message || 'Could not add them.'); return; }
+    logAudit({
+      entityId, action: 'create', resourceType: spec.resourceType,
+      resourceName: `${recToSave.length} ${nounFor(recJob, recToSave.length)} added by the Secretary`,
+      metadata: { source: 'secretary', job: recJob, count: recToSave.length },
+    });
+    setSaving(false); setAdded({ n: recToSave.length, noun: nounFor(recJob, recToSave.length), where: spec.where }); setRecRows(null);
+  }
 
   async function add() {
     if (!toSave.length) return;
@@ -98,7 +130,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       resourceName: `${toSave.length} dates added to the Calendar by the Secretary`,
       metadata: { source: 'secretary', dates: toSave.map((m) => m.event_date) },
     });
-    setSaving(false); setAdded(toSave.length); setRows(null);
+    setSaving(false); setAdded({ n: toSave.length, noun: toSave.length === 1 ? 'date' : 'dates', where: 'the Calendar' }); setRows(null);
   }
 
   return (
@@ -110,17 +142,20 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
         {added !== null ? (
           <>
             <div className="alert alert-success" data-testid="secretary-done">
-              Added {added} date{added === 1 ? '' : 's'} to the Calendar.
+              Added {added.n} {added.noun} to {added.where}.
             </div>
             <button className="btn-primary" style={{ fontSize: 13, marginTop: 12 }} onClick={startAgain}>Paste more</button>
           </>
-        ) : rows === null ? (
+        ) : rows === null && recRows === null ? (
           <>
             <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
               Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. Nothing is saved until you tick it and press Add.
             </p>
             <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 10 }} data-testid="secretary-can">
-              <div><strong>It can:</strong> {SECRETARY_JOBS.join(', ')}.</div>
+              <div><strong>It can:</strong></div>
+              <ul style={{ margin: '2px 0 4px 18px', padding: 0 }}>
+                {SECRETARY_JOBS.map((j) => <li key={j}>{j}</li>)}
+              </ul>
               <div><strong>It can't yet:</strong> read anything else. More jobs are coming.</div>
               <div><strong>It never:</strong> changes or deletes what you already have, or sends anything. It only adds what you tick.</div>
             </div>
@@ -130,7 +165,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
             <textarea className="form-input" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here" data-testid="secretary-text" />
             {unknown && (
               <div className="alert alert-error" style={{ marginTop: 10 }} data-testid="secretary-unknown">
-                I could not tell what this is. For now, the Secretary can {SECRETARY_JOBS.join(', ')}.
+                I could not tell what this is. For now, the Secretary can: {SECRETARY_JOBS.join('; ')}.
               </div>
             )}
             {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
@@ -140,6 +175,11 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               </button>
             </div>
           </>
+        ) : recRows !== null ? (
+          <RecordsReview
+            job={recJob} rows={recRows} text={text} skipped={skipped} saving={saving} error={error}
+            count={recToSave.length} setRec={setRec} onAdd={addRecords} onStartAgain={startAgain}
+          />
         ) : (
           <>
             <div className="alert" style={{ marginBottom: 12, fontSize: 13 }}>
@@ -210,5 +250,70 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
         )}
       </div>
     </div>
+  );
+}
+
+// Review step for a records job: what was pasted beside the draft, each draft row ticked or not.
+function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec, onAdd, onStartAgain }) {
+  const spec = RECORD_JOBS[job];
+  return (
+    <>
+      <div className="alert" style={{ marginBottom: 12, fontSize: 13 }}>
+        <strong>Draft by AI. Check each one.</strong>{' '}
+        {rows.length === 0 ? `I found no ${spec.noun[1]}.` : `I found ${rows.length} ${nounFor(job, rows.length)}.`}
+        {skipped > 0 && ` ${skipped} could not be read. Add those by hand.`}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
+        <div data-testid="secretary-original">
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>What you pasted</div>
+          <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '4px 10px', maxHeight: 460, overflowY: 'auto' }}>
+            {pastedLines(text, rows).map((l) => (
+              <div key={l.id} data-testid="secretary-line" data-picked={l.picked ? 'yes' : 'no'} style={{ display: 'flex', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13, color: l.picked ? 'inherit' : 'var(--text3)' }}>
+                <span aria-hidden="true" style={{ width: 16 }}>{l.picked ? '✓' : '·'}</span>
+                <span style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{l.line}</span>
+                {!l.picked && <span style={{ fontSize: 11 }}>Nothing picked up</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Draft by AI</div>
+          {rows.map((r) => (
+            <div key={r.id} data-testid="secretary-row" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderTop: '1px solid var(--border)', opacity: r.exists ? 0.6 : 1 }}>
+              <input type="checkbox" checked={r.tick} onChange={(e) => setRec(r.id, 'tick', e.target.checked)} aria-label={`Add ${nounFor(job, 1)}`} style={{ marginTop: 10 }} />
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {spec.fields.map((f) => (f.type === 'select' ? (
+                    <select key={f.key} className="form-input" style={{ width: 'auto' }} value={r.fields[f.key] || ''} onChange={(e) => setRec(r.id, f.key, e.target.value)} aria-label={f.label}>
+                      <option value="">{f.label}</option>
+                      {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input key={f.key} type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'} className="form-input"
+                      style={f.type === 'date' || f.type === 'number' ? { width: 'auto' } : { flex: 1, minWidth: 140 }}
+                      value={r.fields[f.key] ?? ''} onChange={(e) => setRec(r.id, f.key, e.target.value)}
+                      placeholder={f.label} aria-label={f.label} />
+                  )))}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
+                  {r.quote && <span data-testid="secretary-quote">You wrote: “{r.quote}”</span>}
+                  {r.exists && ' · Already added'}
+                  {r.notes.map((n) => ` · ${n}`)}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+        {rows.length > 0 && (
+          <button className="btn-primary" style={{ fontSize: 13 }} onClick={onAdd} disabled={saving || count === 0} data-testid="secretary-add">
+            {saving ? 'Adding…' : `Add ${count} to ${spec.where}`}
+          </button>
+        )}
+        <button className="btn-secondary" style={{ fontSize: 13 }} onClick={onStartAgain} disabled={saving}>Start again</button>
+      </div>
+    </>
   );
 }

@@ -12,13 +12,13 @@ const { __state } = require('../lib/supabase');
 
 jest.mock('../lib/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../lib/supabase', () => {
-  const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], aiEnabled: true };
+  const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], tables: {}, aiEnabled: true };
   function builder(table) {
     const b = {
       select: () => b,
       single: () => Promise.resolve({ data: table === 'marae_settings' ? { id: 'ent-1', marae_name: 'Test Marae', ai_drafting_enabled: state.aiEnabled } : null, error: null }),
       insert: (rows) => { state.inserted.push({ table, rows }); return Promise.resolve({ error: null }); },
-      then: (resolve) => resolve({ data: table === 'meetings' ? state.meetings : table === 'calendar_events' ? state.events : [], error: null }),
+      then: (resolve) => resolve({ data: table === 'meetings' ? state.meetings : table === 'calendar_events' ? state.events : (state.tables[table] || []), error: null }),
     };
     return b;
   }
@@ -48,7 +48,7 @@ async function pasteAndRead(text) {
   await flush();
 }
 
-beforeEach(() => { __state.invoked = []; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.aiEnabled = true; });
+beforeEach(() => { __state.invoked = []; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.tables = {}; __state.aiEnabled = true; });
 afterEach(() => { if (root) { act(() => root.unmount()); container.remove(); root = null; } });
 
 describe('Secretary screen', () => {
@@ -119,9 +119,45 @@ describe('Secretary screen', () => {
   it('says what it can, cannot and never does, using its list of jobs', async () => {
     await mount();
     const t = container.querySelector('[data-testid="secretary-can"]').textContent;
-    expect(t).toContain('It can: add a list of meeting dates to the Calendar.');
+    expect(t).toContain('It can:');
+    expect(t).toContain('add a list of meeting dates to the Calendar');
+    expect(t).toContain('add jobs to Tasks');
     expect(t).toContain("It can't yet:");
     expect(t).toContain('It never: changes or deletes what you already have, or sends anything.');
+  });
+
+  it.each([
+    ['contacts', { fields: { full_name: 'Hana Smith', phone: '021 123 4567' }, notes: [], quote: 'Hana Smith 021 123 4567' }, { full_name: 'Hana Smith', phone: '021 123 4567', email: null, notes: null }, 'Added 1 contact to Contacts.'],
+    ['blocked_dates', { fields: { from_date: '2099-12-25', to_date: '2099-12-25' }, notes: [], quote: 'x' }, { from_date: '2099-12-25', to_date: '2099-12-25', reason: 'Blocked' }, 'Added 1 blocked date to the Calendar.'],
+    ['grants', { fields: { name: 'Lotteries', amount: 25000 }, notes: [], quote: 'x' }, { name: 'Lotteries', funder: null, amount: 25000, deadline: null, notes: null, category: 'Other', status: 'researching' }, 'Added 1 grant to Grants.'],
+    ['tasks', { fields: { title: 'Book the van', assigned_to: 'Hana' }, notes: [], quote: 'x' }, { title: 'Book the van', description: '', assigned_to: 'Hana', due_date: null, priority: 'Medium', status: 'open' }, 'Added 1 task to Tasks.'],
+    ['contractors', { fields: { name: 'Rangi Plumbing', trade: 'Plumber' }, notes: [], quote: 'x' }, { name: 'Rangi Plumbing', trade: 'Plumber', company: null, phone: null, email: null, address: null, notes: null }, 'Added 1 contractor to Contractors.'],
+  ])('%s: saves only to its own table, and says where', async (job, item, payload, message) => {
+    __state.reply = { job, skipped: 0, items: [item] };
+    await mount();
+    await pasteAndRead('some pasted text');
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+    await flush();
+    expect(__state.inserted).toHaveLength(1);
+    expect(__state.inserted[0].table).toBe(job);
+    expect(__state.inserted[0].rows).toEqual([payload]);
+    expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain(message);
+  });
+
+  it('a record already in the app starts unticked and is not added again', async () => {
+    __state.tables.contacts = [{ full_name: 'Hana Smith', phone: '021 123 4567' }];
+    __state.reply = { job: 'contacts', skipped: 0, items: [{ fields: { full_name: 'Hana Smith', phone: '021 123 4567' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead('Hana Smith 021 123 4567');
+    expect(container.textContent).toContain('Already added');
+    expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
+  });
+
+  it('a records job saves nothing until Add is pressed', async () => {
+    __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead('Book the van');
+    expect(__state.inserted).toHaveLength(0);
   });
 
   it('asks for text before it reads', async () => {

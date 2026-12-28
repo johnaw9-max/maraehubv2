@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import Anthropic from 'https://esm.sh/@anthropic-ai/sdk@0.121.0';
 import { MEETING_TYPES, cleanDates } from './clean.ts';
+import { RECORD_JOBS, cleanRecords } from './records.ts';
 
 const ALLOWED_ORIGINS = [Deno.env.get('FRONTEND_URL') ?? '', 'http://localhost:3000'].filter(Boolean);
 
@@ -19,24 +20,31 @@ function corsHeaders(req: Request) {
 }
 
 // The Secretary's front door. A trustee pastes text and this works out which job it is.
-// For now there is one job: a list of meeting dates. The AI only SUGGESTS. Nothing is saved here.
-// The app saves only what a named trustee ticks.
-const SYSTEM_PROMPT = `You are the secretary's assistant for a Māori marae trustee board in Aotearoa New Zealand. A trustee has pasted some text. Work out what it is.
+// The AI only SUGGESTS. Nothing is saved here. The app saves only what a named trustee ticks,
+// and each job saves only to the module it belongs to.
+const SYSTEM_PROMPT = `You are the secretary's assistant for a Māori marae trustee board in Aotearoa New Zealand. A trustee has pasted some text. Work out which ONE job it is and list what it contains.
 
-Right now you can do one job: "dates", which means the text is a list of dates when meetings (hui) are planned, for example a year's calendar of trustee meetings.
+Jobs:
+1. "dates": a list of dates when meetings (hui) are planned, for example a year's calendar of trustee meetings.
+2. "blocked_dates": dates or date ranges when the marae cannot be booked or is closed.
+3. "contacts": a list of people with names and phone numbers, emails or roles.
+4. "contractors": a list of tradespeople or businesses the marae uses (plumber, electrician and so on).
+5. "grants": funders or grants, or a funder's letter or guidelines for one grant (funder, amount, closing date).
+6. "tasks": jobs to be done, for example the actions in minutes, with who and by when if written.
+If the text is anything else (a question, a document, general notes, money figures), respond with job "unknown" and no items.
 
-If the text is a list of meeting dates, respond with job "dates" and one item per meeting. Fields for each item:
-- date: YYYY-MM-DD, the date of that meeting as the text states it. The text may write it in any style (for example "Sunday 14 February", "14/2/2027" or "2027-02-14"). Dates are day first (14/2 is 14 February). If the year is not written, give your best guess for the year; the app checks it.
-- date_quote: the exact words of that date as written in the text. Required.
-- title: the name of the meeting only if the text gives one for that line or heading, copied as written, else null.
-- meeting_type: one of ${MEETING_TYPES.join(', ')}, only if the text says which kind it is, else null.
+RULES FOR EVERY JOB: copy words exactly as written. Never invent or work out a value. If a value is not written, use null. Every item needs "quote": the exact words from the text that this item came from (one line or sentence, copied exactly). Dates are day first (14/2 is 14 February). Write dates as YYYY-MM-DD. If the year is not written, give your best year; the app will check it. Every date needs its own quote field, named like the date field plus _quote, copied exactly from the text. Ignore times of day and places unless a field asks for them. Do not work a date out from words like "first Sunday of each month" or "every month"; only list dates that are written out.
 
-Rules: copy words exactly as written. Never invent a date, a title or a type. Do not work out a date from words like "first Sunday of each month" or "every month"; only list dates that are written out. Ignore times of day and places. If a line has no clear date, leave it out.
-
-If the text is anything else (minutes, notes, a document, a question), respond with job "unknown" and no items.
+Job "dates": each item has: date, date_quote, title (the meeting's name only if the text gives one, else null), meeting_type (one of ${MEETING_TYPES.join(', ')}, only if the text says which kind, else null).
+Job "blocked_dates": each item has: from_date, from_date_quote, to_date (null for a single day), to_date_quote, reason (as written, else null), quote.
+Job "contacts": each item has: full_name, phone, email, notes (a role or short note only if written, else null), quote.
+Job "contractors": each item has: name, trade (one of ${RECORD_JOBS.contractors.fields.trade.values!.join(', ')}, only if the text says the trade, else null), company, phone, email, address, notes, quote.
+Job "grants": each item has: name (the grant or fund name; if none, the funder), funder, amount (a number with no symbols, only if written), deadline, deadline_quote, notes (what the funder asks for, only if written, short), quote.
+Job "tasks": each item has: title (a short job, using the text's own words), description (null unless more is written), assigned_to (a name only if written), due_date, due_date_quote, priority (High, Medium or Low only if the text says so, else null), quote.
 
 Respond with ONLY valid JSON, no markdown fences, no commentary, in exactly this shape:
-{ "job": "dates", "items": [ { "date": "2027-02-14", "date_quote": "Sunday 14 February", "title": null, "meeting_type": null } ] }`;
+{ "job": "contacts", "items": [ { "full_name": "Hana Smith", "phone": "021 123 4567", "email": null, "notes": null, "quote": "Hana Smith 021 123 4567" } ] }
+For "dates" use: { "job": "dates", "items": [ { "date": "2027-02-14", "date_quote": "Sunday 14 February", "title": null, "meeting_type": null } ] }`;
 
 serve(async (req) => {
   const cors = corsHeaders(req);
@@ -83,7 +91,7 @@ serve(async (req) => {
       .eq('feature', FEATURE).in('status', ['ok', 'unreadable'])
       .gte('created_at', monthStart.toISOString());
     if (!countError && (usedThisMonth ?? 0) >= DEFAULT_MONTHLY_LIMIT) {
-      return json({ error: 'This marae has used its Secretary reads for this month. You can still add meetings by hand.' }, 429);
+      return json({ error: 'This marae has used its Secretary reads for this month. You can still add things by hand.' }, 429);
     }
 
     const log = async (status: string, usage?: { input_tokens?: number; output_tokens?: number }) => {
@@ -98,7 +106,7 @@ serve(async (req) => {
     const anthropic = new Anthropic({ apiKey: anthropicKey });
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-5',
-      max_tokens: 4000,
+      max_tokens: 6000,
       thinking: { type: 'disabled' },
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: `Marae: ${maraeName}\n\nPasted text:\n${text}` }],
@@ -115,10 +123,13 @@ serve(async (req) => {
       // Size only: the reply is built from the pasted text, so it must never reach server logs.
       console.error('[secretary-read] AI response was not valid JSON, length:', raw.length, 'stop_reason:', response.stop_reason);
       await log('unreadable', response.usage);
-      return json({ error: 'The reply could not be read. You can add the meetings by hand.' }, 500);
+      return json({ error: 'The reply could not be read. You can add them by hand.' }, 500);
     }
 
-    const result = cleanDates(parsed, text);
+    const job = typeof parsed?.job === 'string' ? parsed.job : '';
+    const result = job === 'dates' ? cleanDates(parsed, text)
+      : RECORD_JOBS[job] ? cleanRecords(job, parsed, text)
+      : { job: 'unknown', items: [], skipped: 0 };
     await log('ok', response.usage);
     return json(result);
 
