@@ -11,6 +11,7 @@ import CommentModal from './CommentModal';
 import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import { matchesQuery } from '../lib/listSearch';
 import TaskProofPrompt from './TaskProofPrompt';
+import { openOnClick } from '../lib/rowClick';
 
 // After completing a compliance task, offer to add proof. Switched on per app with REACT_APP_TASK_COMPLETE_PROOF=on.
 const TASK_COMPLETE_PROOF = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
@@ -124,12 +125,13 @@ function TaskCard({ task, colIndex, onMove, onEdit, onDelete, onChangeStatus, co
   const displayTitle = source ? task.title.slice(source.prefix.length) : task.title;
 
   return (
-    <div style={{
+    <div onClick={openOnClick(() => onEdit(task))} style={{
       background: 'var(--surface)',
       border: '1px solid var(--border)',
       borderLeft: `4px solid ${PRIORITY_BORDER[task.priority] || PRIORITY_BORDER.Medium}`,
       borderRadius: '0 8px 8px 0',
       padding: '12px 12px 10px',
+      cursor: 'pointer',
     }}>
       {source && (
         <div style={{ marginBottom: 5 }}>

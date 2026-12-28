@@ -11,6 +11,7 @@ import { syncEntryForAmountChange, syncEntryForStatusChange, voidAllEntriesForRo
 import { getTrialBalance, getStatementOfPerformance, getStatementOfPosition } from '../lib/glReports';
 import { fetchXeroFinancials } from '../lib/xero';
 import XeroFinanceSummary from './XeroFinanceSummary';
+import { openOnClick, clickable } from '../lib/rowClick';
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -1265,7 +1266,7 @@ ${noActivity ? '<p style="font-size:12px;color:#a63020;font-style:italic">No led
                     const catC = INCOME_CAT_COLORS[row.category] || INCOME_CAT_COLORS.Other;
                     const entityName = row.entity_id ? entities.find(e => e.id === row.entity_id)?.name : null;
                     return (
-                      <tr key={row.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <tr key={row.id} onClick={openOnClick(() => openEditIncome(row))} style={{ borderBottom: '1px solid var(--border)', ...clickable }}>
                         <td style={{ padding: '10px 14px', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{fmt(row.date)}</td>
                         <td style={{ padding: '10px 14px', fontSize: 13, color: 'var(--text1)', maxWidth: 260 }}>
                           <div style={{ fontWeight: 500 }}>{row.description}</div>
@@ -1342,7 +1343,7 @@ ${noActivity ? '<p style="font-size:12px;color:#a63020;font-style:italic">No led
                     const catC = EXPENSE_CAT_COLORS[row.category] || EXPENSE_CAT_COLORS.Other;
                     const entityName = row.entity_id ? entities.find(e => e.id === row.entity_id)?.name : null;
                     return (
-                      <tr key={row.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <tr key={row.id} onClick={openOnClick(() => openEditExpense(row))} style={{ borderBottom: '1px solid var(--border)', ...clickable }}>
                         <td style={{ padding: '10px 14px', fontSize: 12, color: 'var(--text3)', whiteSpace: 'nowrap' }}>{fmt(row.date)}</td>
                         <td style={{ padding: '10px 14px', fontSize: 13, color: 'var(--text1)', maxWidth: 200 }}>
                           <div style={{ fontWeight: 500 }}>{row.description}</div>
