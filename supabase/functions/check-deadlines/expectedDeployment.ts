@@ -38,6 +38,7 @@ export const MASTER_FUNCTIONS: string[] = [
   "public-booking-request",
   "read-minutes-header",
   "reset-trustee-password",
+  "secretary-read",
   "send-notification",
   "stripe-webhook",
   "sync-hui-to-calendar",
@@ -78,6 +79,7 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
       "public-booking-request",
       "read-minutes-header",
       "reset-trustee-password",
+      "secretary-read",
       "send-notification",
       "stripe-webhook",
       "sync-hui-to-calendar",
@@ -172,6 +174,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
         "name": "extract-from-document",
         "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
         "clickup": "14yhc7m0khm"
+      },
+      {
+        "name": "secretary-read",
+        "reason": "Secretary pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7kzkcz"
       }
     ],
     "excluded_jobs": [
@@ -228,6 +235,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
         "name": "read-minutes-header",
         "reason": "Drop in minutes pilot: deployed to the test project only until the founder approves a wider release.",
         "clickup": "14yhc7m0khm"
+      },
+      {
+        "name": "secretary-read",
+        "reason": "Secretary pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7kzkcz"
       }
     ],
     "excluded_jobs": []
@@ -275,6 +287,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
         "name": "extract-from-document",
         "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
         "clickup": "14yhc7m0khm"
+      },
+      {
+        "name": "secretary-read",
+        "reason": "Secretary pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7kzkcz"
       }
     ],
     "excluded_jobs": []
@@ -329,6 +346,11 @@ export const EXPECTED_DEPLOYMENT: Record<string, {
         "name": "extract-from-document",
         "reason": "Document reader pilot: deployed to the test project only until the founder approves a wider release.",
         "clickup": "14yhc7m0khm"
+      },
+      {
+        "name": "secretary-read",
+        "reason": "Secretary pilot: deployed to the test project only until the founder approves a wider release.",
+        "clickup": "14yhc7kzkcz"
       }
     ],
     "excluded_jobs": []
