@@ -381,6 +381,7 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
     return (
               <div key={r.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                 <ListRow
+                  onClick={() => openEdit(r)}
                   chip={
                     <span style={{ ...rp, padding: '2px 9px', borderRadius: 20, fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
                       {r.risk_rating || '—'}
@@ -395,7 +396,7 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
                     r.owner ? (
                       <span key="owner" title={r.owner} style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>👤 {r.owner}</span>
                     ) : (
-                      <span key="owner" style={{ flexShrink: 0 }}>
+                      <span key="owner" style={{ flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                         <select aria-label={`Choose an owner for ${r.risk_description}`} data-testid="risk-owner-select" defaultValue="" onChange={e => handleSetOwner(r, e.target.value)}
                           style={{ fontSize: 13, padding: '4px 6px', borderRadius: 8, border: '1px solid var(--text3)', background: 'var(--surface)', color: 'var(--text2)', fontFamily: 'DM Sans, sans-serif', maxWidth: 140 }}>
                           <option value="">Choose an owner</option>
@@ -412,7 +413,7 @@ export default function RiskRegister({ pendingRisk, onPendingConsumed, onStartWo
                     </span>,
                   ]}
                   menu={
-                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                       <button className="btn-secondary" style={{ fontSize: 13, padding: '4px 10px' }} onClick={() => openEdit(r)}>Edit</button>
                       <button onClick={() => deleteRisk(r.id)} style={{ fontSize: 13, padding: '4px 10px', background: 'none', border: '1px solid var(--danger)', color: 'var(--danger)', borderRadius: 6, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 600 }}>Delete</button>
                     </span>

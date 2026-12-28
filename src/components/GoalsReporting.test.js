@@ -56,3 +56,13 @@ test('a goal with no owner shows Choose an owner', async () => {
   const c = await render();
   expect(c.querySelector('[data-testid="goal-owner-select"]')).toBeTruthy();
 });
+
+test('clicking a goal row opens it for editing, but its owner picker does not', async () => {
+  const c = await render();
+  const sel = c.querySelector('[data-testid="goal-owner-select"]');
+  await act(async () => { sel.click(); });
+  expect(c.textContent).not.toContain('Edit Goal');
+  const row = Array.from(c.querySelectorAll('.list-row')).find(r => r.textContent.includes('Behind goal'));
+  await act(async () => { row.click(); });
+  expect(c.textContent).toContain('Edit Goal');
+});

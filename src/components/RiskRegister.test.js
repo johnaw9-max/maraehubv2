@@ -53,3 +53,13 @@ test('a risk with no owner shows Choose an owner and a risk with no review date 
   expect(c.querySelector('[data-testid="risk-owner-select"]')).toBeTruthy();
   expect(c.textContent).toContain('No date');
 });
+
+test('clicking a risk row opens it for editing, but its owner picker does not', async () => {
+  const c = await render();
+  const sel = c.querySelector('[data-testid="risk-owner-select"]');
+  await act(async () => { sel.click(); });
+  expect(c.textContent).not.toContain('Edit Risk');
+  const row = Array.from(c.querySelectorAll('.list-row')).find(r => r.textContent.includes('High one'));
+  await act(async () => { row.click(); });
+  expect(c.textContent).toContain('Edit Risk');
+});

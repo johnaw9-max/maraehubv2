@@ -570,6 +570,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                     return (
                       <div key={u.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                         <ListRow
+                          onClick={() => openEditUser(u)}
                           chip={
                             <span style={{ fontSize: 11, borderRadius: 20, padding: '2px 9px', fontWeight: 600, background: isTrustee ? '#e8f4ef' : '#e8eef8', color: isTrustee ? '#1a4a3a' : '#1a4a8a', flexShrink: 0, whiteSpace: 'nowrap' }}>
                               {isTrustee ? 'Trustee' : 'Community'}
@@ -583,7 +584,7 @@ export default function ContactsManager({ onStartWorkflow }) {
                             </span>,
                           ]}
                           menu={
-                            <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                            <span style={{ display: 'flex', gap: 6, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                               <button onClick={() => openEditUser(u)} style={{ fontSize: 13, color: 'var(--brand)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer' }}>Edit</button>
                               <button onClick={() => handleUpdateRole(u.id, isTrustee ? 'community' : 'trustee')} style={{ fontSize: 13, color: 'var(--text2)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer' }}>
                                 {isTrustee ? 'Make Community' : 'Make Trustee'}
