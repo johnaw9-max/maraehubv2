@@ -31,6 +31,7 @@ export function draftRows(items, existingMeetings, today, defaultType = DEFAULT_
       title: it.title || '',
       itemType: it.meeting_type || null,
       note: it.date_note || null,
+      quote: it.quote || '',
       exists,
       past,
       tick: !exists && !past,
@@ -53,4 +54,19 @@ export function rowsToSave(rows, defaultType, existingMeetings) {
     out.push({ title, meeting_type: type, meeting_date: r.date, entity_id: null });
   }
   return out;
+}
+
+const squash = (s) => String(s || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+
+// The pasted text line by line, each marked as picked up (a draft row quotes words from that line) or
+// not. A trustee reads this beside the draft to see what was read and what was missed. Blank lines are left out.
+export function pastedLines(text, rows) {
+  const quotes = (rows || []).map((r) => squash(r.quote)).filter(Boolean);
+  return String(text || '').split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, i) => {
+      const s = squash(line);
+      return { id: i, line, picked: quotes.some((q) => s.includes(q)) };
+    });
 }

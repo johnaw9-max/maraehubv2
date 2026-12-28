@@ -110,4 +110,19 @@ describe('Secretary screen', () => {
     expect(container.textContent).toContain('Paste something first.');
     expect(__state.invoked).toHaveLength(0);
   });
+
+  it('shows what was pasted beside the draft, with the words each date came from and any line it missed', async () => {
+    __state.reply = { job: 'dates', skipped: 0, items: [
+      { date: '2099-02-14', title: null, meeting_type: null, date_note: null, quote: 'Sunday 14 February 2099' },
+    ] };
+    await mount();
+    await pasteAndRead('Sunday 14 February 2099\nKarakia to open every hui');
+    const lines = container.querySelectorAll('[data-testid="secretary-line"]');
+    expect(lines).toHaveLength(2);
+    expect(lines[0].getAttribute('data-picked')).toBe('yes');
+    expect(lines[1].getAttribute('data-picked')).toBe('no');
+    expect(lines[1].textContent).toContain('No date picked up');
+    expect(container.querySelector('[data-testid="secretary-original"]').textContent).toContain('Karakia to open every hui');
+    expect(container.querySelector('[data-testid="secretary-quote"]').textContent).toContain('Sunday 14 February 2099');
+  });
 });

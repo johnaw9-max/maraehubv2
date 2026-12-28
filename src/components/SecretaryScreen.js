@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
-import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave } from '../lib/secretaryDates';
+import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 
 // The Secretary is switched on per app with REACT_APP_AI_SECRETARY=on (the test app first).
 export const AI_SECRETARY_ON = process.env.REACT_APP_AI_SECRETARY === 'on';
@@ -130,14 +130,32 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               {skipped > 0 && ` ${skipped} could not be read. Add those by hand.`}
             </div>
 
-            {rows.length > 0 && (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 13 }}>
-                  <label htmlFor="secretary-type">Add as</label>
-                  <select id="secretary-type" className="form-input" style={{ width: 'auto' }} value={defaultType} onChange={(e) => setDefaultType(e.target.value)}>
-                    {MEETING_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
+              {/* Left: what the trustee pasted, line by line, so it can be checked against the draft. */}
+              <div data-testid="secretary-original">
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>What you pasted</div>
+                <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '4px 10px', maxHeight: 460, overflowY: 'auto' }}>
+                  {pastedLines(text, rows).map((l) => (
+                    <div key={l.id} data-testid="secretary-line" data-picked={l.picked ? 'yes' : 'no'} style={{ display: 'flex', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13, color: l.picked ? 'inherit' : 'var(--text3)' }}>
+                      <span aria-hidden="true" style={{ width: 16 }}>{l.picked ? '✓' : '·'}</span>
+                      <span style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{l.line}</span>
+                      {!l.picked && <span style={{ fontSize: 11 }}>No date picked up</span>}
+                    </div>
+                  ))}
                 </div>
+              </div>
+
+              {/* Right: the draft. Tick what is right. */}
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Draft by AI</div>
+                {rows.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 13 }}>
+                    <label htmlFor="secretary-type">Add as</label>
+                    <select id="secretary-type" className="form-input" style={{ width: 'auto' }} value={defaultType} onChange={(e) => setDefaultType(e.target.value)}>
+                      {MEETING_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div>
                   {rows.map((r) => (
                     <div key={r.id} data-testid="secretary-row" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderTop: '1px solid var(--border)', opacity: r.exists ? 0.6 : 1 }}>
@@ -148,6 +166,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
                           <input className="form-input" style={{ flex: 1, minWidth: 140 }} value={r.title} onChange={(e) => setRow(r.id, { title: e.target.value })} placeholder={r.itemType || defaultType} aria-label="Name" />
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
+                          {r.quote && <span data-testid="secretary-quote">You wrote: “{r.quote}” · </span>}
                           {fmt(r.date)}
                           {r.exists && ' · Already added'}
                           {r.past && !r.exists && ' · This date has passed'}
@@ -157,8 +176,8 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
                     </div>
                   ))}
                 </div>
-              </>
-            )}
+              </div>
+            </div>
 
             {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>

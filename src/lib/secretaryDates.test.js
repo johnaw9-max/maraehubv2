@@ -1,4 +1,4 @@
-import { todayNZ, titleFor, draftRows, rowsToSave, DEFAULT_TYPE } from './secretaryDates';
+import { todayNZ, titleFor, draftRows, rowsToSave, pastedLines, DEFAULT_TYPE } from './secretaryDates';
 
 const today = '2026-12-29';
 const items = [
@@ -69,5 +69,22 @@ describe('secretary dates', () => {
   it('a row with a bad date is never saved', () => {
     expect(rowsToSave([{ id: 'x', date: '', title: '', tick: true }], DEFAULT_TYPE, [])).toEqual([]);
     expect(rowsToSave([{ id: 'x', date: '14/2/2027', title: '', tick: true }], DEFAULT_TYPE, [])).toEqual([]);
+  });
+
+  it('keeps the words each date came from, so they can be shown beside the draft', () => {
+    const rows = draftRows([{ date: '2027-02-14', title: null, meeting_type: null, date_note: null, quote: 'Sunday 14 February' }], [], today);
+    expect(rows[0].quote).toBe('Sunday 14 February');
+  });
+
+  it('marks each pasted line as picked up or missed, and skips blank lines', () => {
+    const rows = [{ quote: 'Sunday 14 February' }, { quote: '11/4/2027' }];
+    const lines = pastedLines('Trustee hui 2027\n\nSunday  14 February\n11/4/2027 AGM\nKarakia at the start', rows);
+    expect(lines.map((l) => l.picked)).toEqual([false, true, true, false]);
+    expect(lines.map((l) => l.line)).toEqual(['Trustee hui 2027', 'Sunday  14 February', '11/4/2027 AGM', 'Karakia at the start']);
+  });
+
+  it('every line is missed when nothing was picked up', () => {
+    expect(pastedLines('a\nb', []).every((l) => !l.picked)).toBe(true);
+    expect(pastedLines('', [])).toEqual([]);
   });
 });
