@@ -99,14 +99,24 @@ Deno.test('wrong shapes are safe', () => {
   assert.equal(matchTask('', tasks).task, null);
 });
 
-Deno.test('every job the Tasks screen shows can be closed here, but not otherwise changed', () => {
+Deno.test('a minutes job can be closed and has its date and person changed (with the minutes action)', () => {
   const t1 = 'the tap repair is done';
   const closed = run([{ task_words: 'tap repair', done: true, quote: t1 }], t1);
   assert.equal(closed.items[0].task_id, 't7');
   assert.equal(closed.items[0].linked, false);
   const t2 = 'move the tap repair to 5 March 2027';
   const moved = run([{ task_words: 'tap repair', due_date: '2027-03-05', due_date_quote: '5 March 2027', quote: t2 }], t2);
-  assert.equal(moved.items[0].linked, true);
+  assert.equal(moved.items[0].linked, false);
+  assert.ok(moved.items[0].notes.some((n) => n.includes('minutes action')));
+});
+
+Deno.test('priority can change on any job; date and person stay with the source for other system jobs', () => {
+  const p = 'fire safety check is low priority';
+  assert.equal(run([{ task_words: 'fire safety', priority: 'Low', quote: p }], p).items[0].linked, false);
+  const d = 'fire safety check due 5 March 2027';
+  assert.equal(run([{ task_words: 'fire safety', due_date: '2027-03-05', due_date_quote: '5 March 2027', quote: d }], d).items[0].linked, true);
+  const w = 'give the fire safety check to Hana';
+  assert.equal(run([{ task_words: 'fire safety', assigned_to: 'Hana', quote: w }], w).items[0].linked, true);
 });
 
 Deno.test('a compliance job can be closed, a workflow job or subtask cannot', () => {

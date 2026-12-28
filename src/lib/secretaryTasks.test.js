@@ -1,4 +1,4 @@
-import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen } from './secretaryTasks';
+import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen, actionSync } from './secretaryTasks';
 
 const item = (o = {}) => ({ task_id: 't1', title: 'Fix the van', current: {}, linked: false, changes: { done: true }, notes: [], quote: 'q', ...o });
 
@@ -35,18 +35,26 @@ describe('secretaryTasks', () => {
     expect(describeChange({ assigned_to: 'Hana', priority: 'High' })).toBe('Who: Hana · Priority: High');
   });
 
-  it('only open plain jobs pass the last check', () => {
-    expect(stillPlainAndOpen({ status: 'open', title: 'Fix the van', description: null })).toBe(true);
-    expect(stillPlainAndOpen({ status: 'completed', title: 'Fix the van' })).toBe(false);
-    expect(stillPlainAndOpen({ status: 'open', title: 'GOAL: Learn', description: '' })).toBe(false);
-    expect(stillPlainAndOpen({ status: 'open', title: 'x', description: '[source_id:1]' })).toBe(false);
-    expect(stillPlainAndOpen({ status: 'open', title: 'x', parent_task_id: 'p' })).toBe(false);
+  it('the last check: closing and priority work on any job; date and person on plain and minutes jobs', () => {
+    const plain = { status: 'open', title: 'Fix the van', description: null };
+    const action = { status: 'open', title: 'ACTION: repair this tap', description: 'Due: 2026-08-28. [source_id:abc]' };
+    const comp = { status: 'open', title: 'OVERDUE: Fire safety', description: '[source_type:compliance] [source_id:x]' };
+    expect(stillPlainAndOpen(plain, false, { due_date: '2099-01-01' })).toBe(true);
+    expect(stillPlainAndOpen(action, false, { assigned_to: 'Hana' })).toBe(true);
+    expect(stillPlainAndOpen(comp, false, { due_date: '2099-01-01' })).toBe(false);
+    expect(stillPlainAndOpen(comp, false, { priority: 'Low' })).toBe(true);
+    expect(stillPlainAndOpen(comp, true)).toBe(true);
+    expect(stillPlainAndOpen({ ...comp, workflow_instance_id: 'w' }, true)).toBe(false);
+    expect(stillPlainAndOpen({ ...plain, parent_task_id: 'p' }, false, {})).toBe(false);
+    expect(stillPlainAndOpen({ ...plain, status: 'completed' })).toBe(false);
     expect(stillPlainAndOpen(null)).toBe(false);
-    const action = { status: 'open', title: 'ACTION: repair this tap', description: '[source_id:abc]' };
-    expect(stillPlainAndOpen(action)).toBe(false);
-    expect(stillPlainAndOpen(action, true)).toBe(true);
-    expect(stillPlainAndOpen({ ...action, description: '[source_type:compliance]' }, true)).toBe(true);
-    expect(stillPlainAndOpen({ ...action, workflow_instance_id: 'w' }, true)).toBe(false);
-    expect(stillPlainAndOpen({ ...action, parent_task_id: 'p' }, true)).toBe(false);
+  });
+
+  it('keeps the minutes action and the job text in step', () => {
+    const t = { description: 'Meeting action assigned. Due: 2026-08-28. [source_id:abc]' };
+    const r = actionSync(t, { due_date: '2027-03-05', assigned_to: 'Hana' });
+    expect(r.action).toEqual({ due_date: '2027-03-05', assigned_to: 'Hana' });
+    expect(r.patch.description).toBe('Meeting action assigned. Due: 2027-03-05. [source_id:abc]');
+    expect(actionSync(t, { priority: 'Low' }).action).toEqual({});
   });
 });

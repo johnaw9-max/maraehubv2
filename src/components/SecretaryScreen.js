@@ -5,7 +5,7 @@ import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
-import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen } from '../lib/secretaryTasks';
+import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen, isActionJob, actionSync } from '../lib/secretaryTasks';
 import { onTaskCompleted, parseSourceType, parseSourceId } from '../lib/taskSync';
 import TaskProofPrompt from './TaskProofPrompt';
 
@@ -132,8 +132,19 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     let done = 0; let left = 0; const proofs = [];
     for (const c of taskToSave) {
       const { data: fresh } = await supabase.from('tasks').select('*').eq('id', c.taskId).single();
-      if (!stillPlainAndOpen(fresh, c.update.status === 'completed')) { left++; continue; }
-      const { error: err } = await supabase.from('tasks').update(c.update).eq('id', c.taskId).in('status', ['open', 'in-progress']);
+      if (!stillPlainAndOpen(fresh, c.update.status === 'completed', c.update)) { left++; continue; }
+      // A minutes job has a minutes action behind it: that is changed first, so the two always agree.
+      let update = c.update;
+      const sourceId = parseSourceId(fresh.description);
+      if (c.update.status !== 'completed' && isActionJob(fresh) && sourceId) {
+        const sync = actionSync(fresh, c.update);
+        update = sync.patch;
+        if (Object.keys(sync.action).length) {
+          const { error: aErr } = await supabase.from('meeting_actions').update(sync.action).eq('id', sourceId);
+          if (aErr) { left++; continue; }
+        }
+      }
+      const { error: err } = await supabase.from('tasks').update(update).eq('id', c.taskId).in('status', ['open', 'in-progress']);
       if (err) { left++; continue; }
       if (c.update.status === 'completed') {
         await onTaskCompleted({ ...fresh, ...c.update });
@@ -396,7 +407,7 @@ function TaskChangesReview({ rows, unmatched, skipped, saving, error, text, coun
             <div data-testid="secretary-change">{r.linked ? 'Not changed here.' : <>Change: <strong>{describeChange(r.changes, fmt)}</strong></>}</div>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
               {r.quote && <span data-testid="secretary-quote">You wrote: “{r.quote}”</span>}
-              {r.linked && ' · This job comes from another part of the app, so only closing it works here.'}
+              {r.linked && ' · This job comes from another part of the app. Here you can close it or change its priority. Change its date or person where it comes from.'}
               {r.notes.map((n) => ` · ${n}`)}
             </div>
           </div>

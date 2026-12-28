@@ -42,10 +42,30 @@ export function describeChange(c, fmtDate) {
 }
 
 // Said just before a change is saved: a job that was closed or turned into a linked one meanwhile is not touched.
-// Closing: any job the Tasks screen shows (not a workflow step or subtask). Other changes: plain jobs only.
-export function stillPlainAndOpen(task, closing = false) {
+// Is this a job made from minutes? Its date and person live in the minutes action as well.
+export const isActionJob = (task) => !!task && /^ACTION: /.test(task.title || '') && !task.parent_task_id && !task.workflow_instance_id && !/\[source_type:/.test(task.description || '');
+
+// The last check before saving. Closing: any job the Tasks screen shows. Priority only: the same.
+// Date or person: plain jobs and minutes jobs only. Nothing in a workflow and no subtask, ever.
+export function stillPlainAndOpen(task, closing = false, update = {}) {
   if (!task || !OPEN.includes(task.status)) return false;
+  if (task.parent_task_id || task.workflow_instance_id) return false;
+  if (closing) return true;
+  const touchesSource = update.due_date !== undefined || update.assigned_to !== undefined;
+  if (!touchesSource) return true;
+  if (isActionJob(task)) return true;
   const d = task.description || '';
-  if (closing) return !task.parent_task_id && !task.workflow_instance_id;
-  return !(task.parent_task_id || task.workflow_instance_id || /\[source_(id|type):/.test(d) || /^[A-Z]{3,}: /.test(task.title || ''));
+  return !(/\[source_(id|type):/.test(d) || /^[A-Z]{3,}: /.test(task.title || ''));
+}
+
+// What to write to the minutes action and to the job's own text so the two agree.
+export function actionSync(task, update) {
+  const action = {};
+  if (update.due_date !== undefined) action.due_date = update.due_date;
+  if (update.assigned_to !== undefined) action.assigned_to = update.assigned_to;
+  const patch = { ...update };
+  if (update.due_date !== undefined && typeof task.description === 'string') {
+    patch.description = task.description.replace(/Due: (\d{4}-\d{2}-\d{2}|no due date)\./, `Due: ${update.due_date}.`);
+  }
+  return { action, patch };
 }

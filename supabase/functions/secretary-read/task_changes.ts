@@ -52,6 +52,23 @@ export function canCloseHere(t: OpenTask): boolean {
   return !t.parent_task_id && !t.workflow_instance_id;
 }
 
+// A job made from minutes ("ACTION: ...") has a minutes action behind it. Its date and person can be changed here
+// because the Secretary changes the minutes action at the same time, so the two always agree.
+export function isActionTask(t: OpenTask): boolean {
+  return /^ACTION: /.test(t.title || '') && !t.parent_task_id && !t.workflow_instance_id && !/\[source_type:/.test(t.description || '');
+}
+
+// Can this change be made here? Closing: any job the Tasks screen shows. Priority: any such job (no source holds it).
+// Date and person: plain jobs, and minutes actions (changed together with the action). Other system jobs are
+// changed in their own part of the app.
+export function changeBlocked(t: OpenTask, changes: TaskChange): boolean {
+  if (!canCloseHere(t)) return true;
+  if (changes.done === true) return false;
+  const touchesSource = changes.due_date !== undefined || changes.assigned_to !== undefined;
+  if (!touchesSource) return false;
+  return isLinkedTask(t) && !isActionTask(t);
+}
+
 // Every key word must be in the job's title. Exactly one job must fit, or an exact title wins.
 export function matchTask(taskWords: string, tasks: OpenTask[]): { task: OpenTask | null; why: 'none' | 'several' } {
   const words = keyWords(taskWords);
@@ -111,10 +128,11 @@ export function cleanTaskChanges(raw: unknown, pastedText: string, tasks: OpenTa
     if (changes.priority && changes.priority === t.priority) delete changes.priority;
     if (Object.keys(changes).length === 0) { skipped++; continue; }
 
+    if (isActionTask(t) && !changes.done && (changes.due_date || changes.assigned_to)) notes.push('The minutes action is changed too, so they match.');
     items.push({
       task_id: t.id, title: t.title,
       current: { status: t.status || 'open', assigned_to: t.assigned_to || null, due_date: t.due_date || null, priority: t.priority || null },
-      linked: changes.done === true ? !canCloseHere(t) : isLinkedTask(t), changes, notes, quote,
+      linked: changeBlocked(t, changes), changes, notes, quote,
     });
     if (items.length >= MAX_CHANGES) break;
   }

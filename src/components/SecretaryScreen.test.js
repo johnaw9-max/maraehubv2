@@ -273,7 +273,7 @@ describe('Secretary screen', () => {
       const box = container.querySelector('[data-testid="secretary-row"] input[type="checkbox"]');
       expect(box.disabled).toBe(true);
       expect(box.checked).toBe(false);
-      expect(container.textContent).toContain('only closing it works here');
+      expect(container.textContent).toContain('Change its date or person where it comes from');
       expect(container.querySelector('[data-testid="secretary-add"]').disabled).toBe(true);
     });
 
@@ -323,6 +323,30 @@ describe('Secretary screen', () => {
       await flush();
       expect(onTaskCompleted).toHaveBeenCalledWith(expect.objectContaining({ id: 't5' }));
       expect(container.querySelector('[data-testid="proof"]').textContent).toBe('Fire safety check');
+    });
+
+    it('changing a minutes job changes the minutes action first, so they match', async () => {
+      __state.reply = reply({ items: [{ task_id: 't7', title: 'ACTION: repair this tap', current: { status: 'open' }, linked: false, changes: { due_date: '2099-03-05', assigned_to: 'Hana' }, notes: [], quote: 'tap repair to Hana by 5 March 2099' }] });
+      __state.fresh.t7 = { id: 't7', title: 'ACTION: repair this tap', description: 'Meeting action assigned. Due: 2026-08-28. [source_id:act-9]', status: 'open' };
+      await mount();
+      await pasteAndRead('tap repair to Hana by 5 March 2099');
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+      await flush();
+      expect(__state.updated[0]).toEqual({ table: 'meeting_actions', id: 'act-9', payload: { due_date: '2099-03-05', assigned_to: 'Hana' } });
+      expect(__state.updated[1].table).toBe('tasks');
+      expect(__state.updated[1].payload).toEqual({ due_date: '2099-03-05', assigned_to: 'Hana', description: 'Meeting action assigned. Due: 2099-03-05. [source_id:act-9]' });
+      expect(onTaskCompleted).not.toHaveBeenCalled();
+    });
+
+    it('priority on a system job changes only the job', async () => {
+      __state.reply = reply({ items: [{ task_id: 't5', title: 'OVERDUE: Fire safety check', current: { status: 'open' }, linked: false, changes: { priority: 'Low' }, notes: [], quote: 'fire safety low' }] });
+      __state.fresh.t5 = { id: 't5', title: 'OVERDUE: Fire safety check', description: '[source_type:compliance] [source_id:ci-1]', status: 'open' };
+      await mount();
+      await pasteAndRead('fire safety low');
+      await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+      await flush();
+      expect(__state.updated).toHaveLength(1);
+      expect(__state.updated[0]).toEqual({ table: 'tasks', id: 't5', payload: { priority: 'Low' } });
     });
   });
 });
