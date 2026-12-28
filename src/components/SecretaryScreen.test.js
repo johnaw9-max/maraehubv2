@@ -17,7 +17,7 @@ jest.mock('../lib/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../lib/taskSync', () => ({ ...jest.requireActual('../lib/taskSync'), onTaskCompleted: jest.fn(() => Promise.resolve()) }));
 jest.mock('./TaskProofPrompt', () => ({ __esModule: true, default: ({ itemName }) => <div data-testid="proof">{itemName}</div> }));
 jest.mock('../lib/supabase', () => {
-  const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], tables: {}, aiEnabled: true, updated: [], fresh: {} };
+  const state = { invoked: [], inserted: [], reply: null, meetings: [], events: [], tables: {}, aiEnabled: true, updated: [], fresh: {}, uploaded: [], removed: [] };
   function builder(table) {
     const b = {
       select: () => b,
@@ -38,6 +38,7 @@ jest.mock('../lib/supabase', () => {
     supabase: {
       from: (t) => builder(t),
       functions: { invoke: (name, opts) => { state.invoked.push({ name, body: opts.body }); return Promise.resolve({ data: (state.replies && state.replies[name]) || state.reply, error: null }); } },
+      storage: { from: () => ({ upload: (path) => { state.uploaded.push(path); return Promise.resolve({ error: null }); }, remove: (paths) => { state.removed.push(...paths); return Promise.resolve({ error: null }); } }) },
       auth: { getUser: () => Promise.resolve({ data: { user: { email: 't@example.com' } } }) },
     },
   };
@@ -59,7 +60,7 @@ async function pasteAndRead(text) {
   await flush();
 }
 
-beforeEach(() => { __state.invoked = []; __state.replies = {}; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.tables = {}; __state.aiEnabled = true; __state.updated = []; __state.fresh = {}; logAudit.mockClear(); onTaskCompleted.mockClear(); });
+beforeEach(() => { __state.invoked = []; __state.uploaded = []; __state.removed = []; __state.replies = {}; __state.inserted = []; __state.reply = null; __state.meetings = []; __state.events = []; __state.tables = {}; __state.aiEnabled = true; __state.updated = []; __state.fresh = {}; logAudit.mockClear(); onTaskCompleted.mockClear(); });
 afterEach(() => { if (root) { act(() => root.unmount()); container.remove(); root = null; } });
 
 describe('Secretary screen', () => {
@@ -172,6 +173,28 @@ describe('Secretary screen', () => {
     expect(__state.inserted.find((i) => i.table === 'meeting_actions').rows).toMatchObject({ meeting_id: 'm1', description: 'Get quotes', assigned_to: 'Aroha', due_date: '2027-02-01' });
     expect(__state.updated.find((u) => u.table === 'meetings').payload).toEqual({ minutes: 'Trustees met.' });
     expect(container.textContent).toContain('Saved to Minutes for Trustee Meeting');
+  });
+
+  it('an uploaded file is read into the box, then removed, and nothing is saved', async () => {
+    __state.replies['read-minutes-header'] = { details: {}, minutes: 'Typed text from the file' };
+    await mount();
+    const input = container.querySelector('[data-testid="secretary-file"]');
+    const file = new File(['x'], 'minutes.pdf', { type: 'application/pdf' });
+    await act(async () => { Simulate.change(input, { target: { files: [file], value: '' } }); });
+    await flush();
+    expect(__state.invoked[0].name).toBe('read-minutes-header');
+    expect(__state.uploaded).toHaveLength(1);
+    expect(__state.removed).toEqual(__state.uploaded);
+    expect(container.querySelector('[data-testid="secretary-text"]').value).toBe('Typed text from the file');
+    expect(__state.inserted).toHaveLength(0);
+  });
+
+  it('refuses a file type it cannot read', async () => {
+    await mount();
+    const input = container.querySelector('[data-testid="secretary-file"]');
+    await act(async () => { Simulate.change(input, { target: { files: [new File(['x'], 'photo.jpg')], value: '' } }); });
+    expect(container.textContent).toContain('Only PDF, Word (.docx) and text files');
+    expect(__state.uploaded).toHaveLength(0);
   });
 
   it('the instructions can be hidden and shown again, and the privacy line stays', async () => {

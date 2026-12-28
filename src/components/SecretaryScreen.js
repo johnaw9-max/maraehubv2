@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { usePersistedOpen } from '../lib/usePersistedOpen';
 import { buildAskContext, buildAskSources } from '../lib/complianceCheck';
 import { indexSources } from '../lib/itemSources';
 import { AskSources } from './AskCompliance';
+import { safeFileName } from '../lib/minutesHeader';
 import SecretaryMinutes from './SecretaryMinutes';
 import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
@@ -62,6 +63,9 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 
   const [howOpen, toggleHow] = usePersistedOpen('secretary_howto', true);
   const [text, setText] = useState('');
+  const fileRef = useRef();
+  const [dragOver, setDragOver] = useState(false);
+  const [fileBusy, setFileBusy] = useState(false);
   const [minutesMode, setMinutesMode] = useState(false); // rough hui notes -> draft minutes
   const [qa, setQa] = useState(null); // { answer, sources } for a compliance question
   const [loading, setLoading] = useState(false);
@@ -82,6 +86,29 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 
   function startAgain() {
     setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false);
+  }
+
+  // An uploaded PDF, Word or text file: its typed text is read on the server (the same reader the Minutes drop-in uses)
+  // and put in the box so the trustee can see and fix it. The file itself is not kept.
+  async function readFile(file) {
+    if (!file) return;
+    if (!/\.(pdf|docx|txt)$/i.test(file.name)) { setError('Only PDF, Word (.docx) and text files can be read. You can paste the text instead.'); return; }
+    const consented = await requestConsent();
+    if (!consented) return;
+    setFileBusy(true); setError(''); setUnknown(false); setQa(null);
+    const path = `attachments/secretary-${Date.now()}-${safeFileName(file.name)}`;
+    const { error: upErr } = await supabase.storage.from('meeting-attachments').upload(path, file);
+    if (upErr) { setFileBusy(false); setError(`The file could not be uploaded${upErr.message ? ' (' + upErr.message + ')' : ''}. Please try again.`); return; }
+    const { data, error: err } = await supabase.functions.invoke('read-minutes-header', { body: { maraeName, path, fileName: file.name } });
+    await supabase.storage.from('meeting-attachments').remove([path]);
+    setFileBusy(false);
+    if (err) {
+      const msg = await functionErrorMessage(err, 'Could not reach the AI service');
+      setError(msg === 'ai_auth_or_billing' ? "The AI service isn't available right now. The founder has been notified." : msg);
+      return;
+    }
+    if (data?.error) { setError(data.error); return; }
+    setText(data?.minutes || '');
   }
 
   async function read() {
@@ -274,9 +301,23 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               )}
             </div>
             <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 0 }}>
-              What you paste is sent to Anthropic's Claude service when you press Read it. Do not paste private whānau or money details.
+              What you paste or upload is sent to Anthropic's Claude service. A file is not kept. Do not paste private whānau or money details.
             </p>
-            <textarea className="form-input" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here" data-testid="secretary-text" />
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); readFile(e.dataTransfer.files && e.dataTransfer.files[0]); }}
+              style={{ outline: dragOver ? '2px dashed var(--brand)' : 'none', borderRadius: 8 }}
+            >
+              <textarea className="form-input" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste here, or upload a file" data-testid="secretary-text" />
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" style={{ display: 'none' }} data-testid="secretary-file" onChange={(e) => { readFile(e.target.files && e.target.files[0]); e.target.value = ''; }} />
+              <button type="button" className="btn-secondary" style={{ fontSize: 13 }} onClick={() => fileRef.current && fileRef.current.click()} disabled={fileBusy} data-testid="secretary-upload">
+                {fileBusy ? '⏳ Reading the file…' : '📎 Upload a file'}
+              </button>
+              <span style={{ fontSize: 12, color: 'var(--text3)', marginLeft: 8 }}>PDF, Word or text. You can also drop a file on the box.</span>
+            </div>
             {unknown && (
               <div className="alert alert-error" style={{ marginTop: 10 }} data-testid="secretary-unknown">
                 I could not tell what this is. For now, the Secretary can: {SECRETARY_JOBS.join('; ')}.
