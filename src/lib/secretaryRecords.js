@@ -215,6 +215,7 @@ export const SECRETARY_JOB_SENTENCES = [
   'add a list of meeting dates to the Calendar',
   ...Object.values(RECORD_JOBS).map((j) => j.sentence),
   'close or change a job already on Tasks (just type what you want, for example "the van job is done")',
+  'answer a compliance question (type your question and end it with a ?)',
 ];
 
 // Draft rows. Anything already in the app starts unticked, so it is never added twice.

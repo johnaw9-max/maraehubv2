@@ -13,6 +13,36 @@ function niceDate(iso) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// The source line under an answer, built by the app (never by AI). Shared with the Secretary.
+export function AskSources({ sources }) {
+  const labels = [...new Set(sources.map(x => x.classLabel))];
+  const seen = new Map();
+  sources.forEach(x => x.sources.forEach(src => { if (!seen.has(src.name)) seen.set(src.name, src); }));
+  const list = [...seen.values()];
+  const dates = [...new Set(list.map(x => x.checkedOn).filter(Boolean))];
+  const oneDate = dates.length === 1 ? niceDate(dates[0]) : '';
+  return (
+    <div data-testid="ask-sources" style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)' }}>
+      {list.length === 0 ? (
+        <span>No source recorded in MaraeHub for this answer.</span>
+      ) : (
+        <span>
+          {labels.length > 0 && <span style={{ textTransform: 'capitalize' }}>{labels.join(' / ')}. </span>}
+          Sources:{' '}
+          {list.map((src, i) => (
+            <span key={src.name}>
+              {i > 0 ? ' · ' : ''}
+              {src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{src.name}</a> : src.name}
+              {!oneDate && src.checkedOn ? ` (checked ${niceDate(src.checkedOn)})` : ''}
+            </span>
+          ))}
+          {oneDate ? `. Checked ${oneDate}.` : ''}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function AskCompliance({ items, sourcesByKey, onClose }) {
   const [ai, setAi] = useState({ id: null, enabled: false });
   const [shownStored, toggleStored] = usePersistedOpen('ask_box', false);
@@ -78,34 +108,7 @@ export default function AskCompliance({ items, sourcesByKey, onClose }) {
       </div>
       {error && <div role="alert" style={{ marginTop: 10, fontSize: 13, color: 'var(--danger, #b00020)' }}>{error}</div>}
       {answer && <div data-testid="ask-answer" style={{ marginTop: 10, fontSize: 14, whiteSpace: 'pre-wrap' }}>{answer}</div>}
-      {answer && (() => {
-        const labels = [...new Set(sources.map(x => x.classLabel))];
-        const seen = new Map();
-        sources.forEach(x => x.sources.forEach(src => { if (!seen.has(src.name)) seen.set(src.name, src); }));
-        const list = [...seen.values()];
-        const dates = [...new Set(list.map(x => x.checkedOn).filter(Boolean))];
-        const oneDate = dates.length === 1 ? niceDate(dates[0]) : '';
-        return (
-          <div data-testid="ask-sources" style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)' }}>
-            {list.length === 0 ? (
-              <span>No source recorded in MaraeHub for this answer.</span>
-            ) : (
-              <span>
-                {labels.length > 0 && <span style={{ textTransform: 'capitalize' }}>{labels.join(' / ')}. </span>}
-                Sources:{' '}
-                {list.map((src, i) => (
-                  <span key={src.name}>
-                    {i > 0 ? ' · ' : ''}
-                    {src.url ? <a href={src.url} target="_blank" rel="noopener noreferrer">{src.name}</a> : src.name}
-                    {!oneDate && src.checkedOn ? ` (checked ${niceDate(src.checkedOn)})` : ''}
-                  </span>
-                ))}
-                {oneDate ? `. Checked ${oneDate}.` : ''}
-              </span>
-            )}
-          </div>
-        );
-      })()}
+      {answer && <AskSources sources={sources} />}
       {answer && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text2)' }}>Draft for the trustees to decide.</div>}
       </>)}
     </div>

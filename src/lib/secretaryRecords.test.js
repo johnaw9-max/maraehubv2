@@ -4,7 +4,7 @@ const item = (fields, quote = 'q') => ({ fields, notes: [], quote });
 
 describe('secretary records', () => {
   it('lists every job in plain words for the "It can" line', () => {
-    expect(SECRETARY_JOB_SENTENCES).toHaveLength(2 + Object.keys(RECORD_JOBS).length);
+    expect(SECRETARY_JOB_SENTENCES).toHaveLength(3 + Object.keys(RECORD_JOBS).length);
     expect(SECRETARY_JOB_SENTENCES[0]).toMatch(/meeting dates/);
   });
 

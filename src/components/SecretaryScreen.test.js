@@ -124,6 +124,25 @@ describe('Secretary screen', () => {
     expect(__state.inserted).toHaveLength(0);
   });
 
+  it('a typed question is answered from the compliance items, with the source line, and saves nothing', async () => {
+    __state.reply = { answer: 'You need a written plan.\nWhat to do: write it.', items: [] };
+    await mount();
+    await pasteAndRead('Do we need a written evacuation procedure?');
+    expect(__state.invoked[0].name).toBe('ask-compliance');
+    expect(__state.invoked[0].body.question).toBe('Do we need a written evacuation procedure?');
+    expect(container.querySelector('[data-testid="secretary-answer"]').textContent).toContain('You need a written plan.');
+    expect(container.querySelector('[data-testid="ask-sources"]')).not.toBeNull();
+    expect(__state.inserted).toHaveLength(0);
+  });
+
+  it('only a short single line ending in ? counts as a question', () => {
+    const { isQuestion } = require('./SecretaryScreen');
+    expect(isQuestion('Do we need a plan?')).toBe(true);
+    expect(isQuestion('Sunday 14 March\nSunday 11 April?')).toBe(false);
+    expect(isQuestion('Sunday 14 March')).toBe(false);
+    expect(isQuestion('x'.repeat(501) + '?')).toBe(false);
+  });
+
   it('the instructions can be hidden and shown again, and the privacy line stays', async () => {
     await mount();
     const btn = container.querySelector('[data-testid="secretary-howto-toggle"]');

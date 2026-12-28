@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { usePersistedOpen } from '../lib/usePersistedOpen';
+import { buildAskContext, buildAskSources } from '../lib/complianceCheck';
+import { indexSources } from '../lib/itemSources';
+import { AskSources } from './AskCompliance';
 import { supabase } from '../lib/supabase';
 import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
@@ -27,6 +30,12 @@ const fmt = (ds) => {
 // "It can" lines and in the "could not tell" message without any other change.
 export const SECRETARY_JOBS = SECRETARY_JOB_SENTENCES;
 
+// A short single question ending in ? goes to the compliance answer box, not the paperwork reader.
+export function isQuestion(t) {
+  const q = String(t || '').trim();
+  return q.length > 0 && q.length <= 500 && q.endsWith('?') && !q.includes('\n');
+}
+
 // One place for the secretary's work. Paste what you have; the Secretary works out the job, shows a
 // draft, and a trustee ticks what is right. Nothing is saved until the trustee presses Add.
 // Each job saves ONLY to the module it belongs to (dates to the Calendar, tasks to Tasks, and so on).
@@ -52,6 +61,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 
   const [howOpen, toggleHow] = usePersistedOpen('secretary_howto', true);
   const [text, setText] = useState('');
+  const [qa, setQa] = useState(null); // { answer, sources } for a compliance question
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [rows, setRows] = useState(null);       // null = nothing read yet
@@ -76,7 +86,26 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     if (!text.trim()) { setError('Paste something first.'); return; }
     const consented = await requestConsent();
     if (!consented) return;
-    setLoading(true); setError(''); setUnknown(false); setAdded(null);
+    setLoading(true); setError(''); setUnknown(false); setAdded(null); setQa(null);
+    if (isQuestion(text)) {
+      // A question: answered from the marae's own compliance items and their sources, the same way as the Ask box on Compliance.
+      const [itemsRes, srcRes] = await Promise.all([
+        supabase.from('compliance_items').select('*'),
+        supabase.from('legal_sources').select('key, name, provisions_read, version_and_date_read, status, url, notes, checked_on'),
+      ]);
+      const items = itemsRes.data || [];
+      const sourcesByKey = indexSources(srcRes && !srcRes.error ? srcRes.data : []);
+      const { data: qd, error: qerr } = await supabase.functions.invoke('ask-compliance', { body: { question: text.trim(), context: buildAskContext(items, sourcesByKey) } });
+      setLoading(false);
+      if (qerr) {
+        const msg = await functionErrorMessage(qerr, 'Could not reach the AI service');
+        setError(msg === 'ai_auth_or_billing' ? "The AI service isn't available right now. The founder has been notified." : msg);
+        return;
+      }
+      if (qd?.error) { setError(qd.error); return; }
+      setQa({ answer: qd?.answer || '', sources: buildAskSources(qd?.items, items, sourcesByKey) });
+      return;
+    }
     const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text } });
     if (err) {
       setLoading(false);
@@ -246,9 +275,16 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
               </div>
             )}
             {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
+            {qa && (
+              <div style={{ marginTop: 12 }} data-testid="secretary-answer">
+                <div style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{qa.answer}</div>
+                <AskSources sources={qa.sources} />
+                <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text2)' }}>Draft for the trustees to decide. Nothing was saved.</div>
+              </div>
+            )}
             <div style={{ marginTop: 12 }}>
               <button className="btn-primary" style={{ fontSize: 13 }} onClick={read} disabled={loading} data-testid="secretary-read">
-                {loading ? '⏳ Reading…' : 'Read it'}
+                {loading ? (isQuestion(text) ? '⏳ Asking…' : '⏳ Reading…') : (isQuestion(text) ? 'Ask' : 'Read it')}
               </button>
             </div>
           </>
