@@ -153,6 +153,7 @@ export default function NoticeboardManager({ isTrustee, profile }) {
             return (
               <div key={n.id} className="panel" style={{ padding: 0, overflow: 'visible' }}>
                 <ListRow
+                  onClick={isTrustee ? () => { setForm({ title: n.title || '', body: n.body || '', category: n.category || 'General' }); setEditId(n.id); setError(''); setShowForm(true); } : undefined}
                   chip={<span style={{ fontSize: 11, borderRadius: 20, padding: '2px 8px', fontWeight: 600, background: style.bg, color: style.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{n.category}</span>}
                   title={n.title}
                   meta={[
@@ -161,7 +162,7 @@ export default function NoticeboardManager({ isTrustee, profile }) {
                     </span>,
                   ]}
                   menu={isTrustee ? (
-                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <span style={{ display: 'flex', gap: 6, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                       <button
                         onClick={() => { setForm({ title: n.title || '', body: n.body || '', category: n.category || 'General' }); setEditId(n.id); setError(''); setShowForm(true); }}
                         style={{ fontSize: 13, color: 'var(--brand)', background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}
