@@ -104,7 +104,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
         ) : rows === null ? (
           <>
             <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 0 }}>
-              Paste what you have, such as a list of meeting dates. The Secretary reads it and shows you a draft. Nothing is saved until you tick what is right and press Add.
+              Paste the original document or list. The Secretary only uses what is written there, so nothing is made up. Nothing is saved until you tick it and press Add.
             </p>
             <p style={{ fontSize: 12, color: 'var(--text3)', marginTop: 0 }}>
               What you paste is sent to Anthropic's Claude service when you press Read it. Do not paste private whānau or money details.
