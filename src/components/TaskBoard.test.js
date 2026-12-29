@@ -265,3 +265,33 @@ test('the status pill, the tick box and the three dots do not open the editor', 
   await act(async () => { Simulate.click(dots); });
   expect(container.textContent).not.toContain('Edit Task');
 });
+
+test('"Needs an owner or date" filter shows open jobs missing an owner or a date, with tags', async () => {
+  __setTasks([
+    { id: 'a', title: 'Has both', status: 'open', priority: 'Medium', due_date: '2099-01-01', assigned_to: 'Alice Trustee' },
+    { id: 'b', title: 'No owner job', status: 'open', priority: 'Medium', due_date: '2099-01-01', assigned_to: '' },
+    { id: 'c', title: 'No date job', status: 'open', priority: 'Medium', due_date: null, assigned_to: 'Bob Example' },
+    { id: 'd', title: 'Finished with gaps', status: 'completed', priority: 'Low', due_date: null, assigned_to: '' },
+  ]);
+  await renderBoard();
+  const select = container.querySelector('select[aria-label="Filter tasks by person"]');
+  expect(Array.from(select.options).map(o => o.textContent)).toContain('Needs an owner or date (2 open)');
+  expect(Array.from(select.options).map(o => o.textContent).some(t => t.startsWith('Unassigned'))).toBe(false);
+
+  // Tags show on open jobs only
+  expect(findRowByText('No owner job').textContent).toContain('No owner');
+  expect(findRowByText('No date job').textContent).toContain('No date');
+  expect(findRowByText('Has both').textContent).not.toContain('No owner');
+  expect(findRowByText('Has both').textContent).not.toContain('No date');
+
+  await act(async () => { Simulate.change(select, { target: { value: '__needs__' } }); });
+  expect(findRowByText('No owner job')).toBeTruthy();
+  expect(findRowByText('No date job')).toBeTruthy();
+  expect(findRowByText('Has both')).toBeFalsy();
+  expect(findRowByText('Finished with gaps')).toBeFalsy();
+});
+
+test('the print button for the jobs report is off unless the app switches it on', async () => {
+  await renderBoard();
+  expect(container.textContent).not.toContain('Print jobs for the hui');
+});
