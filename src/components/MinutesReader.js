@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { groupByKind, saveSuggestion } from '../lib/minutesReader';
+import useProfiles from '../lib/useProfiles';
+import { needsOwnerOrDate, withEdits } from '../lib/secretaryGaps';
 
 // Reads the approved minutes of one hui and lists what a trustee may want to add.
 // The AI only suggests: each item shows the line it came from, and nothing is saved
@@ -36,6 +38,9 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(memory ? memory.done : {});     // _id -> true once saved
   const [failed, setFailed] = useState({}); // _id -> message
+  const profiles = useProfiles();
+  const [edits, setEdits] = useState({}); // _id -> { assigned_to, due_date } chosen by the trustee
+  const setEdit = (id, patch) => setEdits(e => ({ ...e, [id]: { ...(e[id] || {}), ...patch } }));
 
   async function run() {
     const consented = await requestConsent();
@@ -71,7 +76,7 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
 
   const groups = suggestions ? groupByKind(suggestions) : [];
   const tickedItems = suggestions
-    ? suggestions.map((s, i) => ({ ...s, _id: i })).filter(s => ticked[s._id] && !done[s._id])
+    ? suggestions.map((s, i) => withEdits({ ...s, _id: i }, edits[i], profiles)).filter(s => ticked[s._id] && !done[s._id])
     : [];
 
   async function saveTicked() {
@@ -146,7 +151,32 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
                         style={{ marginTop: 3 }}
                       />
                       <span style={{ flex: 1 }}>
-                        <span style={{ fontSize: 13, display: 'block' }}>{describe(s)}</span>
+                        <span style={{ fontSize: 13, display: 'block' }}>{describe(withEdits(s, edits[s._id], profiles))}</span>
+                        {s.kind === 'task' && !done[s._id] && canSave && (
+                          <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '6px 0 2px' }} onClick={e => e.preventDefault()}>
+                            <select
+                              className="form-input"
+                              style={{ fontSize: 12, padding: '4px 6px', width: 'auto' }}
+                              value={withEdits(s, edits[s._id], profiles).assigned_to || ''}
+                              onChange={e => setEdit(s._id, { assigned_to: e.target.value })}
+                              aria-label="Who is it for?"
+                            >
+                              <option value="">Who?</option>
+                              {profiles.map(p => <option key={p.full_name} value={p.full_name}>{p.full_name}</option>)}
+                            </select>
+                            <input
+                              type="date"
+                              className="form-input"
+                              style={{ fontSize: 12, padding: '4px 6px', width: 'auto' }}
+                              value={withEdits(s, edits[s._id], profiles).due_date || ''}
+                              onChange={e => setEdit(s._id, { due_date: e.target.value })}
+                              aria-label="By when?"
+                            />
+                            {needsOwnerOrDate(withEdits(s, edits[s._id], profiles)) && (
+                              <span style={{ fontSize: 12, color: 'var(--warning, #a65a00)' }}>Needs {needsOwnerOrDate(withEdits(s, edits[s._id], profiles))}</span>
+                            )}
+                          </span>
+                        )}
                         {s.kind === 'risk' && (
                           <span style={{ fontSize: 12, color: 'var(--text3)', display: 'block' }}>
                             {s.category} · likelihood {s.likelihood}, consequence {s.consequence} (the AI's estimate, check it){s.controls ? ' · Controls: ' + s.controls : ''}
@@ -170,7 +200,7 @@ export default function MinutesReader({ meeting, minutes, maraeName, requestCons
                 <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => { const all = {}; suggestions.forEach((s, i) => { if (!done[i]) all[i] = true; }); setTicked(all); }} disabled={!canSave || saving}>
                   Tick all
                 </button>
-                <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => { setSuggestions(null); setTicked({}); setDone({}); setFailed({}); }} disabled={saving}>
+                <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => { setSuggestions(null); setTicked({}); setDone({}); setFailed({}); setEdits({}); }} disabled={saving}>
                   Start again
                 </button>
               </div>
