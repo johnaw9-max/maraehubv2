@@ -208,6 +208,22 @@ describe('Secretary screen', () => {
     expect(boxes.map((b) => b.checked)).toEqual([false, true, true]);
   });
 
+  it('Who is matched to a real person only when exactly one fits; otherwise the trustee picks', async () => {
+    __state.tables.profiles = [
+      { full_name: 'Karaitiana Maxwell', role: 'trustee', notes: 'Also known as: CM' },
+      { full_name: 'Maude Maxwell', role: 'trustee', notes: null },
+    ];
+    __state.reply = { job: 'tasks', skipped: 0, items: [
+      { fields: { title: 'Add dates to the chat', assigned_to: 'CM' }, notes: [], quote: 'a' },
+      { fields: { title: 'Send the report', assigned_to: 'Maxwell' }, notes: [], quote: 'b' },
+    ] };
+    await mount();
+    await pasteAndRead('CM to add dates to the chat. Maxwell to send the report.');
+    const whos = [...container.querySelectorAll('select[aria-label="Who"]')].map((x) => x.value);
+    expect(whos).toEqual(['Karaitiana Maxwell', 'Maxwell']);
+    expect(container.textContent).toContain('is not clear');
+  });
+
   it('there is no extra check or doubled-jobs button after tasks are added', async () => {
     const minutes = 'Hui – Minutes\nDate: Sunday 20 December 2026\nApologies: nil\nBait stations done\nResolution: That the report be accepted.';
     __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };

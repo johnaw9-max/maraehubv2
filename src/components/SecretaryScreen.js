@@ -15,6 +15,7 @@ import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
+import { resolveWho } from '../lib/secretaryPeople';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
 import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen, isActionJob, actionSync } from '../lib/secretaryTasks';
 import { onTaskCompleted, parseSourceType, parseSourceId } from '../lib/taskSync';
@@ -90,6 +91,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [recJob, setRecJob] = useState(null);    // a records job (contacts, grants...) when one is being reviewed
   const [recRows, setRecRows] = useState(null);
   const [recExisting, setRecExisting] = useState([]);
+  const [people, setPeople] = useState([]);
   const [taskRows, setTaskRows] = useState(null);   // rows of a close-or-change review
   const [unmatched, setUnmatched] = useState([]);
   const [proofQueue, setProofQueue] = useState([]);
@@ -173,7 +175,14 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       setRecExisting(have || []);
       setSkipped(data.skipped || 0);
       setRecJob(data.job);
-      setRecRows(draftRecordRows(data.job, data.items || [], have || []));
+      let drafted = draftRecordRows(data.job, data.items || [], have || []);
+      if (data.job === 'tasks') {
+        // Who is matched to a real person only when exactly one fits; otherwise the trustee picks.
+        const ppl = await loadPeople();
+        setPeople(ppl);
+        drafted = resolveWho(drafted, ppl);
+      }
+      setRecRows(drafted);
       return;
     }
     if (data?.job !== 'dates') { setLoading(false); setUnknown(true); setRows(null); return; }
@@ -190,6 +199,17 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setExisting(already);
     setSkipped(data.skipped || 0);
     setRows(draftRows(data.items || [], already, todayNZ()));
+  }
+
+  // Trustees and community contacts, with the notes line that can list short names ("Also known as: CM").
+  async function loadPeople() {
+    try {
+      const [{ data: a, error: ea }, { data: b, error: eb }] = await Promise.all([
+        supabase.from('profiles').select('full_name, role, notes'),
+        supabase.from('contacts').select('full_name, role, notes'),
+      ]);
+      return [...(ea ? [] : a || []), ...(eb ? [] : b || [])].filter((x) => x && x.full_name);
+    } catch (_e) { return []; }
   }
 
   const setRow = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -390,6 +410,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
           />
         ) : recRows !== null ? (
           <RecordsReview
+            people={people}
             job={recJob} rows={recRows} text={text} skipped={skipped} saving={saving} error={error}
             count={recToSave.length} setRec={setRec} onAdd={addRecords} onStartAgain={startAgain}
           />
@@ -467,7 +488,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 }
 
 // Review step for a records job: what was pasted beside the draft, each draft row ticked or not.
-function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec, onAdd, onStartAgain }) {
+function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec, onAdd, onStartAgain, people = [] }) {
   const spec = RECORD_JOBS[job];
   return (
     <>
@@ -496,7 +517,13 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
               <input type="checkbox" checked={r.tick} onChange={(e) => setRec(r.id, 'tick', e.target.checked)} aria-label={`Add ${nounFor(job, 1)}`} style={{ marginTop: 10 }} />
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {spec.fields.map((f) => (f.type === 'select' ? (
+                  {spec.fields.map((f) => (job === 'tasks' && f.key === 'assigned_to' && people.length > 0 ? (
+                    <select key={f.key} className="form-input" style={{ width: 'auto' }} value={r.fields[f.key] || ''} onChange={(e) => setRec(r.id, f.key, e.target.value)} aria-label={f.label}>
+                      <option value="">{f.label}</option>
+                      {r.fields[f.key] && !people.some((x) => x.full_name === r.fields[f.key]) && <option value={r.fields[f.key]}>{r.fields[f.key]}</option>}
+                      {people.map((x) => <option key={x.full_name} value={x.full_name}>{x.full_name}</option>)}
+                    </select>
+                  ) : f.type === 'select' ? (
                     <select key={f.key} className="form-input" style={{ width: 'auto' }} value={r.fields[f.key] || ''} onChange={(e) => setRec(r.id, f.key, e.target.value)} aria-label={f.label}>
                       <option value="">{f.required ? `Choose: ${f.label}` : f.label}</option>
                       {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
