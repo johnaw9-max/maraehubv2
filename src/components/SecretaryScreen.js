@@ -293,9 +293,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
             {(() => {
               const next = !moreDone.includes('next') ? nextMeetingSnippet(memo) : null;
               const mins = !moreDone.includes('minutes') && looksLikeMinutes(memo);
-              const chk = !moreDone.includes('check') && looksLikeMinutes(memo);
-              const dbl = !moreDone.includes('doubles') && looksLikeMinutes(memo);
-              if (!next && !mins && !chk && !dbl) return null;
+              if (!next && !mins) return null;
               return (
                 <div style={{ marginTop: 12, fontSize: 13 }} data-testid="secretary-more">
                   <div style={{ fontWeight: 600, marginBottom: 6 }}>More in what you pasted</div>
@@ -310,18 +308,6 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
                       <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-minutes"
                         onClick={() => { setMoreDone((d) => [...d, 'minutes']); setAsIs(true); setText(memo); setAdded(null); setMinutesMode(true); }}>
                         Save these as the minutes of a hui
-                      </button>
-                    )}
-                    {chk && (
-                      <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-check"
-                        onClick={() => { setMoreDone((d) => [...d, 'check']); setText(memo); read(memo, 'minutes_check'); }}>
-                        Check what the minutes say is done
-                      </button>
-                    )}
-                    {dbl && (
-                      <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-doubles"
-                        onClick={() => { setMoreDone((d) => [...d, 'doubles']); setAdded(null); setDoublesMode(true); }}>
-                        Find doubled jobs
                       </button>
                     )}
                   </div>
@@ -524,7 +510,7 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
                   {r.quote && <span data-testid="secretary-quote">You wrote: “{r.quote}”</span>}
-                  {r.exists && ' · Already added'}
+                  {(r.exists || r.existsLabel) && ` · ${r.existsLabel || 'Already added'}`}
                   {r.notes.map((n) => ` · ${n}`)}
                 </div>
               </div>

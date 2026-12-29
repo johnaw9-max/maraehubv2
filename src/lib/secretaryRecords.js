@@ -4,6 +4,7 @@
 // the rows for that job's own table.
 
 import { calcRating } from './riskRating';
+import { similarity } from './secretaryDoubles';
 
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 const lower = (v) => clean(v).toLowerCase();
@@ -114,6 +115,19 @@ export const RECORD_JOBS = {
     ],
     dupKey: (f) => `${lower(f.title)}|${day(f.due_date)}`,
     existingKey: (e) => (['completed', 'cancelled'].includes(e.status) ? null : `${lower(e.title)}|${day(e.due_date)}`),
+    // A job worded a little differently can still be the same job (for example one the minutes already made).
+    // Returns 'open' or 'done' for a close match, else null. System jobs (compliance, risks and so on) are never matched.
+    matchExisting: (f, existing) => {
+      let found = null;
+      for (const e of existing || []) {
+        if (e.status === 'cancelled') continue;
+        if (/^[A-Z]{3,}: /.test(e.title || '') && !/^ACTION: /.test(e.title || '')) continue;
+        if (similarity(f.title, e.title) < 0.6) continue;
+        if (e.status !== 'completed') return 'open';
+        found = 'done';
+      }
+      return found;
+    },
     toPayload: (f) => ({
       title: clean(f.title), description: clean(f.description), assigned_to: clean(f.assigned_to),
       due_date: day(f.due_date) || null, priority: PRIORITIES.includes(clean(f.priority)) ? clean(f.priority) : 'Medium', status: 'open',
@@ -218,7 +232,7 @@ export const SECRETARY_JOB_SENTENCES = [
   'answer a compliance question (type your question and end it with a ?)',
   'draft the minutes from rough notes of a hui (paste your notes, then choose the hui)',
   'draft a funding application (type "draft the application for" and the grant, then choose the goal)',
-  'find jobs the minutes say are done, and find doubled jobs (type "find doubled jobs")',
+  'find jobs that are saved twice (type "find doubled jobs")',
 ];
 
 // Draft rows. Anything already in the app starts unticked, so it is never added twice.
@@ -229,8 +243,12 @@ export function draftRecordRows(job, items, existing) {
   return (items || []).map((it, i) => {
     const fields = {};
     for (const f of spec.fields) fields[f.key] = f.fromAi === false ? (f.defaultValue ?? '') : (it.fields?.[f.key] ?? '');
-    const exists = taken.has(spec.dupKey(fields));
-    return { id: `r${i}`, fields, notes: it.notes || [], quote: it.quote || '', exists, tick: !exists };
+    const exact = taken.has(spec.dupKey(fields));
+    const match = !exact && spec.matchExisting && clean(fields.title) ? spec.matchExisting(fields, existing) : null;
+    // A close match to a job that is still open starts unticked. One that was finished is only noted: the same job can come round again.
+    const exists = exact || match === 'open';
+    const existsLabel = exact ? 'Already added' : match === 'done' ? 'Done before' : match === 'open' ? 'Already on Tasks' : '';
+    return { id: `r${i}`, fields, notes: it.notes || [], quote: it.quote || '', exists, existsLabel, tick: !exists };
   });
 }
 

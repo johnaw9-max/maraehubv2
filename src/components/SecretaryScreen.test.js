@@ -190,21 +190,33 @@ describe('Secretary screen', () => {
     expect(__state.inserted).toHaveLength(0);
   });
 
-  it('after tasks are added, "check what the minutes say is done" reads the minutes in check mode and shows the jobs to close', async () => {
+  it('a job worded a little differently that is already on Tasks starts unticked and says so; a finished one is only noted', async () => {
+    __state.tables.tasks = [
+      { title: 'ACTION: Follow up on the deposit money for marae koha', due_date: null, status: 'open' },
+      { title: 'Paint the wharekai', due_date: null, status: 'completed' },
+    ];
+    __state.reply = { job: 'tasks', skipped: 0, items: [
+      { fields: { title: 'Follow up on the deposit money' }, notes: [], quote: 'a' },
+      { fields: { title: 'Paint the wharekai' }, notes: [], quote: 'b' },
+      { fields: { title: 'Book the van for the hui' }, notes: [], quote: 'c' },
+    ] };
+    await mount();
+    await pasteAndRead('Follow up on the deposit money. Paint the wharekai. Book the van for the hui.');
+    expect(container.textContent).toContain('Already on Tasks');
+    expect(container.textContent).toContain('Done before');
+    const boxes = [...container.querySelectorAll('[data-testid="secretary-row"] input[type="checkbox"]')];
+    expect(boxes.map((b) => b.checked)).toEqual([false, true, true]);
+  });
+
+  it('there is no extra check or doubled-jobs button after tasks are added', async () => {
     const minutes = 'Hui – Minutes\nDate: Sunday 20 December 2026\nApologies: nil\nBait stations done\nResolution: That the report be accepted.';
     __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
     await mount();
     await pasteAndRead(minutes);
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
     await flush();
-    __state.reply = { job: 'task_changes', skipped: 0, unmatched: [], items: [{ task_id: 't1', title: 'Bait stations', current: { status: 'open' }, changes: { done: true }, linked: false, notes: [], quote: 'Bait stations done' }] };
-    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-more-check"]')); });
-    await flush();
-    const call = __state.invoked[__state.invoked.length - 1];
-    expect(call.name).toBe('secretary-read');
-    expect(call.body.mode).toBe('minutes_check');
-    expect(container.textContent).toContain('I found 1 job to change.');
-    expect(container.textContent).toContain('Mark as done');
+    expect(container.querySelector('[data-testid="secretary-more-check"]')).toBeNull();
+    expect(container.querySelector('[data-testid="secretary-more-doubles"]')).toBeNull();
   });
 
   it('typing "find doubled jobs" shows doubled jobs, uses no AI, and cancels only the one not kept', async () => {
