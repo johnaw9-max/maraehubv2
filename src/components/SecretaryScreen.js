@@ -16,6 +16,7 @@ import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 import { resolveWho } from '../lib/secretaryPeople';
+import { emailJobGiven, jobEmailOn } from '../lib/jobEmail';
 import { buildRoleList, DEFAULT_ROLES } from '../lib/roleDuties';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
 import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen, isActionJob, actionSync } from '../lib/secretaryTasks';
@@ -93,6 +94,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [recRows, setRecRows] = useState(null);
   const [recExisting, setRecExisting] = useState([]);
   const [people, setPeople] = useState([]);
+  const [emailJobs, setEmailJobs] = useState(false); // off unless the trustee ticks it, same as AI-drafted actions in Minutes
   const [jobsNote, setJobsNote] = useState(''); // what was just added to Tasks, shown while the minutes step follows
   const [taskRows, setTaskRows] = useState(null);   // rows of a close-or-change review
   const [unmatched, setUnmatched] = useState([]);
@@ -285,6 +287,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setSaving(true); setError('');
     const { error: err } = await supabase.from(spec.table).insert(recToSave);
     if (err) { setSaving(false); setError(err.message || 'Could not add them.'); return; }
+    if (recJob === 'tasks' && emailJobs && jobEmailOn()) recToSave.forEach((j) => { if (j.assigned_to) emailJobGiven(j); });
     logAudit({
       entityId, action: 'create', resourceType: spec.resourceType,
       resourceName: `${recToSave.length} ${nounFor(recJob, recToSave.length)} added by the Secretary`,
@@ -442,6 +445,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
             people={people}
             job={recJob} rows={recRows} text={text} skipped={skipped} saving={saving} error={error}
             count={recToSave.length} setRec={setRec} onAdd={addRecords} onStartAgain={startAgain}
+            emailJobs={emailJobs} setEmailJobs={setEmailJobs}
           />
         ) : (
           <>
@@ -517,7 +521,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 }
 
 // Review step for a records job: what was pasted beside the draft, each draft row ticked or not.
-function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec, onAdd, onStartAgain, people = [] }) {
+function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec, onAdd, onStartAgain, people = [], emailJobs = false, setEmailJobs = () => {} }) {
   const spec = RECORD_JOBS[job];
   return (
     <>
@@ -575,6 +579,12 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
         </div>
       </div>
       {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
+      {job === 'tasks' && jobEmailOn() && rows.length > 0 && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 14 }}>
+          <input type="checkbox" checked={emailJobs} onChange={(e) => setEmailJobs(e.target.checked)} data-testid="secretary-email-jobs" />
+          Email each person their job
+        </label>
+      )}
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
         {rows.length > 0 && (
           <button className="btn-primary" style={{ fontSize: 13 }} onClick={onAdd} disabled={saving || count === 0} data-testid="secretary-add">

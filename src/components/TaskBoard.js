@@ -13,6 +13,7 @@ import { matchesQuery } from '../lib/listSearch';
 import TaskProofPrompt from './TaskProofPrompt';
 import { openOnClick } from '../lib/rowClick';
 import { buildJobsReportHtml } from '../lib/jobsReportExport';
+import { emailJobGiven, jobEmailOn, jobTextMessage } from '../lib/jobEmail';
 
 // One-page printed jobs report for the hui. Switched on per app with REACT_APP_JOBS_REPORT=on.
 const JOBS_REPORT = process.env.REACT_APP_JOBS_REPORT === 'on';
@@ -609,6 +610,7 @@ export default function TaskBoard({ myName = '' }) {
   // above (same hook, reused rather than duplicated). List is the default.
   const [viewMode, setViewMode] = useSortPreference('tasks_view', 'list');
   const [showListCompleted, setShowListCompleted] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
 
   useEffect(() => { fetchTasks(); fetchCommentCounts(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setTasks(prev => [...prev].sort(compareTasksByMode(sortMode))); }, [sortMode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -759,6 +761,9 @@ export default function TaskBoard({ myName = '' }) {
       due_date: form.due_date || null,
       priority: form.priority,
     };
+    // The person is emailed only when a job is new or its owner changed (and only where the app switches this on).
+    const before = editId ? (tasks.find(t => t.id === editId) || {}).assigned_to : '';
+    const newOwner = !!payload.assigned_to && payload.assigned_to !== (before || '').trim();
     if (editId) {
       const { error: err } = await supabase.from('tasks').update(payload).eq('id', editId);
       if (err) { setFormError(err.message); setSaving(false); return; }
@@ -766,6 +771,7 @@ export default function TaskBoard({ myName = '' }) {
       const { error: err } = await supabase.from('tasks').insert({ ...payload, status: 'open' });
       if (err) { setFormError(err.message); setSaving(false); return; }
     }
+    if (newOwner) emailJobGiven(payload);
     setSaving(false);
     closeForm();
     fetchTasks();
@@ -1114,6 +1120,19 @@ export default function TaskBoard({ myName = '' }) {
                 </span>
               ))}
             </div>
+
+            {jobEmailOn() && form.assigned_to.trim() && (
+              <div style={{ margin: '10px 0 0' }}>
+                <button type="button" className="btn-secondary" data-testid="copy-job-text" onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(jobTextMessage(form, { appUrl: window.location.origin }));
+                    setFormError('');
+                    setCopiedText(true); setTimeout(() => setCopiedText(false), 2500);
+                  } catch (e) { setFormError('Could not copy. Please try again.'); }
+                }}>{copiedText ? '✅ Copied' : '📋 Copy text message'}</button>
+                <span style={{ fontSize: 13, color: 'var(--text3)', marginLeft: 8 }}>For WhatsApp or text, if they do not read email.</span>
+              </div>
+            )}
 
             <div className="modal-actions">
               <button className="btn-secondary" onClick={closeForm}>Cancel</button>

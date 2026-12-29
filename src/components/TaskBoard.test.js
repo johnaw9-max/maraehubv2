@@ -295,3 +295,10 @@ test('the print button for the jobs report is off unless the app switches it on'
   await renderBoard();
   expect(container.textContent).not.toContain('Print jobs for the hui');
 });
+
+test('the copy-text button is off unless the app switches job emails on', async () => {
+  await renderBoard();
+  const addBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Add Task'));
+  await act(async () => { Simulate.click(addBtn); });
+  expect(container.querySelector('[data-testid="copy-job-text"]')).toBeNull();
+});
