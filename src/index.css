@@ -144,19 +144,19 @@ input, select, textarea {
 
 .sidebar-item {
   padding: 10px 18px 10px 22px;
-  font-size: 14px; color: rgba(255,255,255,0.6);
+  font-size: 14px; color: rgba(255,255,255,0.9);
   cursor: pointer; letter-spacing: 0.03em;
   border-left: 3px solid transparent;
   transition: color 0.2s, background 0.2s;
 }
 .sidebar-item.active { color: #fff; background: rgba(0,0,0,0.15); border-left-color: var(--accent-light); }
-.sidebar-item:hover { color: rgba(255,255,255,0.9); }
+.sidebar-item:hover { color: #fff; }
 
 .sidebar-group-label {
   display: flex; align-items: center; gap: 6px;
   margin: 18px 0 4px; padding: 0 18px;
-  font-size: 11px; font-weight: 700; line-height: 1.4;
-  color: var(--accent-light);
+  font-size: 12px; font-weight: 700; line-height: 1.4;
+  color: #f3d58f;
   letter-spacing: 0.08em; text-transform: uppercase;
   user-select: none;
 }
