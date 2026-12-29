@@ -22,7 +22,7 @@ export function asTaskChanges(parsed: unknown): unknown {
 
 // Pasted MINUTES are always read as the "tasks" job (the actions in them). The next meeting date is a separate step
 // the trustee chooses afterwards, and a date list is never guessed out of the dates written in minutes.
-export const MINUTES_TASKS_HINT = `\n\nThe pasted text is the MINUTES of a hui. The job is "tasks": list only the actions, jobs to be done or follow-ups that the minutes give to someone or say will happen, with who and by when only if written. Do not list the dates written in the minutes, and do not choose any other job.`;
+export const MINUTES_TASKS_HINT = `\n\nThe pasted text is the MINUTES of a hui. The job is "tasks": list only the actions, jobs to be done or follow-ups that the minutes give to someone or say will happen, with who and by when only if written. Copy each quote exactly as it is written, spelling mistakes and odd spacing included; never tidy it. Do not list a decision that was only agreed or endorsed unless a job to do is also said. Do not list the dates written in the minutes, and do not choose any other job.`;
 
 export function asTasks(parsed: unknown): unknown {
   if (!parsed || typeof parsed !== 'object') return { job: 'tasks', items: [] };

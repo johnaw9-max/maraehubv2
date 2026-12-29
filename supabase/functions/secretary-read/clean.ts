@@ -31,6 +31,9 @@ export function dateMatchesQuote(iso: string, quote: string) {
   const month = Number(iso.slice(5, 7));
   const day = Number(iso.slice(8, 10));
   const q = norm(quote);
+  // A short year such as 17/01/27 states the date too (day, month and year all written, in that order).
+  const yy = String(y).slice(2);
+  if (new RegExp(`(^|\\D)0?${day}[/.-]0?${month}[/.-]${yy}(\\D|$)`).test(q)) return true;
   if (!q.includes(String(y))) return false;
   if (!new RegExp(`(^|\\D)0?${day}(\\D|$)`).test(q.replace(String(y), ' '))) return false;
   const name = MONTHS[month - 1];

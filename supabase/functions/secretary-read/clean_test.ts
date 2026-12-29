@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cleanDates, MAX_ITEMS } from './clean.ts';
+import { cleanDates, MAX_ITEMS, dateMatchesQuote } from './clean.ts';
 
 // 29 Dec 2026 is "today" for these tests: a list for next year, written the way a secretary would.
 const today = new Date(Date.UTC(2026, 11, 29));
@@ -107,4 +107,10 @@ Deno.test('never returns more than the cap', () => {
   }
   const r = cleanDates({ job: 'dates', items }, lines.join('\n'), today);
   assert.equal(r.items.length, MAX_ITEMS);
+});
+
+Deno.test('a short year such as 17/01/27 states the date', () => {
+  assert.equal(dateMatchesQuote('2027-01-17', 'before 17/01/27'), true);
+  assert.equal(dateMatchesQuote('2026-01-17', 'before 17/01/27'), false);
+  assert.equal(dateMatchesQuote('2027-01-18', 'before 17/01/27'), false);
 });
