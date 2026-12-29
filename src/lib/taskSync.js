@@ -48,6 +48,27 @@ export function parseSourceType(description) {
   return m ? m[1] : null;
 }
 
+// A system job with no owner takes the owner last used for the same item (same source item, else same title).
+// Off unless REACT_APP_REMEMBER_OWNER=on. Never throws: no answer just means no owner, as before.
+export const rememberOwnerOn = () => process.env.REACT_APP_REMEMBER_OWNER === 'on';
+export async function rememberedOwner({ title, description, sourceId }) {
+  try {
+    if (!rememberOwnerOn()) return null;
+    const id = sourceId || parseSourceId(description);
+    const stripped = String(title || '').replace(/^(UPCOMING|OVERDUE): /, '').replace(/ — (due in|overdue by).*$/, '');
+    const pick = async (q) => {
+      const { data } = await q.not('assigned_to', 'is', null).neq('assigned_to', '').order('created_at', { ascending: false }).limit(1);
+      return data && data[0] ? String(data[0].assigned_to).trim() : null;
+    };
+    if (id) {
+      const bySource = await pick(supabase.from('tasks').select('assigned_to').like('description', `%[source_id:${id}]%`));
+      if (bySource) return bySource;
+    }
+    if (stripped) return await pick(supabase.from('tasks').select('assigned_to').like('title', `%${stripped.replace(/[%_]/g, '')}%`));
+    return null;
+  } catch (_e) { return null; }
+}
+
 // Creates an OVERDUE task only if no open/in-progress task with this exact title exists.
 // Also cancels any open UPCOMING task for the same source item so the board stays clean.
 export async function ensureTask({ title, description, assigned_to, due_date, priority }) {
@@ -84,10 +105,11 @@ export async function ensureTask({ title, description, assigned_to, due_date, pr
       .in('status', ['open', 'in-progress']);
   }
 
+  const owner = assigned_to || (await rememberedOwner({ title, description }));
   await supabase.from('tasks').insert({
     title,
     description: description || '',
-    assigned_to: assigned_to || null,
+    assigned_to: owner || null,
     due_date: due_date || null,
     priority: priority || 'High',
     status: 'open',
@@ -126,10 +148,11 @@ export async function ensureUpcomingTask({ sourceId, sourceType, name, descripti
   const suffix = days !== null ? ` — due in ${days} day${days !== 1 ? 's' : ''}` : '';
   const title = `UPCOMING: ${name}${suffix}`;
 
+  const owner = assigned_to || (await rememberedOwner({ title, sourceId }));
   await supabase.from('tasks').insert({
     title,
     description: `${description || ''} [source_type:${sourceType}] [source_id:${sourceId}]`.trim(),
-    assigned_to: assigned_to || null,
+    assigned_to: owner || null,
     due_date: due_date || null,
     priority: 'Medium',
     status: 'open',
