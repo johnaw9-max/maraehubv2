@@ -30,3 +30,22 @@ test('flag on: no earlier owner means no owner, and errors never throw', async (
   supabase.from.mockImplementation(() => { throw new Error('x'); });
   expect(await rememberedOwner({ title: 'GRANT: Roof' })).toBeNull();
 });
+
+test('a job from minutes never gets an owner it was not given', async () => {
+  process.env.REACT_APP_REMEMBER_OWNER = 'on';
+  const inserted = [];
+  supabase.from.mockImplementation(() => {
+    let existenceCheck = false;
+    const c = { select: () => c, like: () => c, not: () => c, neq: () => c, update: () => c, eq: () => c, order: () => c,
+      in: () => { existenceCheck = true; return c; },
+      // "does it exist already" checks find nothing; owner look-ups would find Hana Smith
+      limit: () => Promise.resolve({ data: existenceCheck ? [] : [{ assigned_to: 'Hana Smith' }] }),
+      insert: (row) => { inserted.push(row); return Promise.resolve({}); } };
+    return c;
+  });
+  const { ensureTask } = require('./taskSync');
+  await ensureTask({ title: 'ACTION: Get quotes', description: '[source_id:9]', assigned_to: null, keepOwnerBlank: true });
+  await ensureTask({ title: 'ACTION: Another', description: '[source_id:10]', assigned_to: null });
+  expect(inserted.length).toBe(2);
+  expect(inserted.every((r) => r.assigned_to === null)).toBe(true);
+});

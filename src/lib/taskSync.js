@@ -71,7 +71,7 @@ export async function rememberedOwner({ title, description, sourceId }) {
 
 // Creates an OVERDUE task only if no open/in-progress task with this exact title exists.
 // Also cancels any open UPCOMING task for the same source item so the board stays clean.
-export async function ensureTask({ title, description, assigned_to, due_date, priority }) {
+export async function ensureTask({ title, description, assigned_to, due_date, priority, keepOwnerBlank }) {
   const { data: existing } = await supabase
     .from('tasks')
     .select('id')
@@ -105,7 +105,9 @@ export async function ensureTask({ title, description, assigned_to, due_date, pr
       .in('status', ['open', 'in-progress']);
   }
 
-  const owner = assigned_to || (await rememberedOwner({ title, description }));
+  // Jobs from minutes keep exactly the owner they were given (blank stays blank for someone to pick).
+  const fromMinutes = keepOwnerBlank === true || String(title || '').startsWith('ACTION: ');
+  const owner = assigned_to || (fromMinutes ? null : await rememberedOwner({ title, description }));
   await supabase.from('tasks').insert({
     title,
     description: description || '',

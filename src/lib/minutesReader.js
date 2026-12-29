@@ -123,6 +123,7 @@ export async function saveSuggestion(item, meeting) {
   // A job also goes onto the Task Board, the same way a hui action does. No email is sent.
   if (item.kind === 'task') {
     await ensureTask({
+      keepOwnerBlank: true,
       title: actionTitle(payload.description),
       description: `Meeting action assigned. Hui: ${meeting.title}${meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''}. Due: ${payload.due_date || 'no due date'}.${fullActionNote(payload.description)}${item.quote ? ' From the minutes: \u201C' + item.quote + '\u201D.' : ''} [source_id:${saved.id}] [source_meeting:${meeting.id}]`,
       assigned_to: payload.assigned_to,

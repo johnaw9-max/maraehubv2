@@ -652,6 +652,7 @@ function MeetingDetail({ meeting, onBack, onEdit, onDelete, documents, onStartHu
     // creating a second, differently-tagged row (ClickUp 86d45fub4, F.1).
     if (!editActId && savedAction) {
       await ensureTask({
+        keepOwnerBlank: true,
         title: actionTitle(payload.description),
         description: `Meeting action assigned. Hui: ${meeting.title}${meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''}. Due: ${payload.due_date || 'no due date'}.${fullActionNote(payload.description)} [source_id:${savedAction.id}]`,
         assigned_to: payload.assigned_to,
@@ -1301,6 +1302,7 @@ export default function CommitteeMinutes({ onStartHuiMode, focusMeetingId, onFoc
     if (!overdueActions || !overdueActions.length) return;
     for (const a of overdueActions) {
       await ensureTask({
+        keepOwnerBlank: true,
         title: actionTitle(a.description),
         description: `Meeting action overdue.${a.meetings?.title ? ` Hui: ${a.meetings.title}${a.meetings.meeting_date ? ' (' + a.meetings.meeting_date + ')' : ''}.` : ''} Due: ${a.due_date}.${fullActionNote(a.description)} Follow up immediately. [source_id:${a.id}]`,
         assigned_to: a.assigned_to || null,
