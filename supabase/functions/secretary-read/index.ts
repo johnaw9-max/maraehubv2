@@ -4,6 +4,7 @@ import Anthropic from 'https://esm.sh/@anthropic-ai/sdk@0.121.0';
 import { MEETING_TYPES, cleanDates } from './clean.ts';
 import { RECORD_JOBS, cleanRecords } from './records.ts';
 import { cleanTaskChanges } from './task_changes.ts';
+import { MINUTES_CHECK_PROMPT, asTaskChanges } from './minutes_check.ts';
 
 const ALLOWED_ORIGINS = [Deno.env.get('FRONTEND_URL') ?? '', 'http://localhost:3000'].filter(Boolean);
 
@@ -87,6 +88,7 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const { maraeName } = body;
+    const checkMinutes = body.mode === 'minutes_check';
     const text: string = typeof body.text === 'string' ? body.text : '';
     if (typeof maraeName !== 'string' || !maraeName.trim()) return json({ error: 'maraeName is required' }, 400);
     if (!text.trim()) return json({ error: 'text is required' }, 400);
@@ -120,7 +122,7 @@ serve(async (req) => {
       model: 'claude-sonnet-5',
       max_tokens: 6000,
       thinking: { type: 'disabled' },
-      system: SYSTEM_PROMPT,
+      system: checkMinutes ? MINUTES_CHECK_PROMPT : SYSTEM_PROMPT,
       messages: [{ role: 'user', content: `Marae: ${maraeName}\n\nPasted text:\n${text}` }],
     });
 
@@ -138,7 +140,8 @@ serve(async (req) => {
       return json({ error: 'The reply could not be read. You can add them by hand.' }, 500);
     }
 
-    const job = typeof parsed?.job === 'string' ? parsed.job : '';
+    const job = checkMinutes ? 'task_changes' : (typeof parsed?.job === 'string' ? parsed.job : '');
+    if (checkMinutes) parsed = asTaskChanges(parsed);
     let result;
     if (job === 'dates') result = cleanDates(parsed, text);
     else if (RECORD_JOBS[job]) result = cleanRecords(job, parsed, text);

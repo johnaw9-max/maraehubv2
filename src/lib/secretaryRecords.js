@@ -218,6 +218,7 @@ export const SECRETARY_JOB_SENTENCES = [
   'answer a compliance question (type your question and end it with a ?)',
   'draft the minutes from rough notes of a hui (paste your notes, then choose the hui)',
   'draft a funding application (type "draft the application for" and the grant, then choose the goal)',
+  'find jobs the minutes say are done, and find doubled jobs (type "find doubled jobs")',
 ];
 
 // Draft rows. Anything already in the app starts unticked, so it is never added twice.

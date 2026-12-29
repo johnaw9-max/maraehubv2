@@ -190,6 +190,40 @@ describe('Secretary screen', () => {
     expect(__state.inserted).toHaveLength(0);
   });
 
+  it('after tasks are added, "check what the minutes say is done" reads the minutes in check mode and shows the jobs to close', async () => {
+    const minutes = 'Hui – Minutes\nDate: Sunday 20 December 2026\nApologies: nil\nBait stations done\nResolution: That the report be accepted.';
+    __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead(minutes);
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+    await flush();
+    __state.reply = { job: 'task_changes', skipped: 0, unmatched: [], items: [{ task_id: 't1', title: 'Bait stations', current: { status: 'open' }, changes: { done: true }, linked: false, notes: [], quote: 'Bait stations done' }] };
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-more-check"]')); });
+    await flush();
+    const call = __state.invoked[__state.invoked.length - 1];
+    expect(call.name).toBe('secretary-read');
+    expect(call.body.mode).toBe('minutes_check');
+    expect(container.textContent).toContain('I found 1 job to change.');
+    expect(container.textContent).toContain('Mark as done');
+  });
+
+  it('typing "find doubled jobs" shows doubled jobs, uses no AI, and cancels only the one not kept', async () => {
+    __state.tables.tasks = [
+      { id: 'a', title: 'ACTION: Get more information on gate, signage and trail cam for river dumping', status: 'open', assigned_to: 'Maude', description: '', created_at: '2026-11-01' },
+      { id: 'b', title: 'ACTION: Get more information on gate, signage and trail camera for river dumping site', status: 'in-progress', assigned_to: 'Maude', description: '', created_at: '2026-12-01' },
+    ];
+    __state.fresh = { a: { id: 'a', title: 'ACTION: Get more information on gate, signage and trail cam for river dumping', status: 'open', description: '' } };
+    await mount();
+    await pasteAndRead('find doubled jobs');
+    expect(__state.invoked).toHaveLength(0);
+    expect(container.querySelector('[data-testid="secretary-doubles"]')).not.toBeNull();
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-doubles-save"]')); });
+    await flush();
+    expect(__state.updated.some((u) => u.table === 'tasks' && u.id === 'a' && u.payload.status === 'cancelled')).toBe(true);
+    expect(__state.updated.some((u) => u.id === 'b')).toBe(false);
+    expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Cancelled 1 doubled job');
+  });
+
   it('refuses a file type it cannot read', async () => {
     await mount();
     const input = container.querySelector('[data-testid="secretary-file"]');

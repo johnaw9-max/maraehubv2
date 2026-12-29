@@ -6,6 +6,8 @@ import { AskSources } from './AskCompliance';
 import { safeFileName } from '../lib/minutesHeader';
 import SecretaryMinutes from './SecretaryMinutes';
 import SecretaryGrant from './SecretaryGrant';
+import SecretaryDoubles from './SecretaryDoubles';
+import { isDoublesRequest } from '../lib/secretaryDoubles';
 import { isGrantDraftRequest } from '../lib/grantDraft';
 import { nextMeetingSnippet, looksLikeMinutes } from '../lib/secretaryMinutes';
 import { supabase } from '../lib/supabase';
@@ -73,6 +75,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [moreDone, setMoreDone] = useState([]);
   const [asIs, setAsIs] = useState(false);
   const [grantMode, setGrantMode] = useState(false);
+  const [doublesMode, setDoublesMode] = useState(false);
   const [minutesMode, setMinutesMode] = useState(false); // rough hui notes -> draft minutes
   const [qa, setQa] = useState(null); // { answer, sources } for a compliance question
   const [loading, setLoading] = useState(false);
@@ -92,7 +95,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [proofQueue, setProofQueue] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false); setGrantMode(false);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false); setGrantMode(false); setDoublesMode(false);
   }
 
   // An uploaded PDF, Word or text file: its typed text is read on the server (the same reader the Minutes drop-in uses)
@@ -118,15 +121,17 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setText(data?.minutes || '');
   }
 
-  async function read(overrideText) {
+  async function read(overrideText, mode) {
     const txt = typeof overrideText === 'string' ? overrideText : text;
     if (!txt.trim()) { setError('Paste something first.'); return; }
+    // Finding doubled jobs uses no AI and sends nothing anywhere, so it needs no consent step.
+    if (!mode && isDoublesRequest(txt)) { setAdded(null); setDoublesMode(true); return; }
     const consented = await requestConsent();
     if (!consented) return;
     setLoading(true); setError(''); setUnknown(false); setAdded(null); setQa(null);
     if (typeof overrideText !== 'string') { setMemo(txt); setMoreDone([]); }
-    if (isGrantDraftRequest(txt)) { setLoading(false); setGrantMode(true); return; }
-    if (isQuestion(txt)) {
+    if (!mode && isGrantDraftRequest(txt)) { setLoading(false); setGrantMode(true); return; }
+    if (!mode && isQuestion(txt)) {
       // A question: answered from the marae's own compliance items and their sources, the same way as the Ask box on Compliance.
       const [itemsRes, srcRes] = await Promise.all([
         supabase.from('compliance_items').select('*'),
@@ -145,7 +150,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       setQa({ answer: qd?.answer || '', sources: buildAskSources(qd?.items, items, sourcesByKey) });
       return;
     }
-    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text: txt } });
+    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text: txt, ...(mode ? { mode } : {}) } });
     if (err) {
       setLoading(false);
       const msg = await functionErrorMessage(err, 'Could not reach the AI service');
@@ -270,7 +275,9 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       <div className="panel" style={{ marginBottom: 20 }}>
         <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 18, fontWeight: 600, marginBottom: 6 }}>Secretary</div>
 
-        {grantMode ? (
+        {doublesMode ? (
+          <SecretaryDoubles entityId={entityId} onBack={() => setDoublesMode(false)} onDone={(a) => { setDoublesMode(false); setAdded(a); }} />
+        ) : grantMode ? (
           <SecretaryGrant maraeName={maraeName} request={text} requestConsent={requestConsent} onBack={() => setGrantMode(false)} />
         ) : minutesMode && added === null ? (
           <SecretaryMinutes
@@ -286,7 +293,9 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
             {(() => {
               const next = !moreDone.includes('next') ? nextMeetingSnippet(memo) : null;
               const mins = !moreDone.includes('minutes') && looksLikeMinutes(memo);
-              if (!next && !mins) return null;
+              const chk = !moreDone.includes('check') && looksLikeMinutes(memo);
+              const dbl = !moreDone.includes('doubles') && looksLikeMinutes(memo);
+              if (!next && !mins && !chk && !dbl) return null;
               return (
                 <div style={{ marginTop: 12, fontSize: 13 }} data-testid="secretary-more">
                   <div style={{ fontWeight: 600, marginBottom: 6 }}>More in what you pasted</div>
@@ -301,6 +310,18 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
                       <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-minutes"
                         onClick={() => { setMoreDone((d) => [...d, 'minutes']); setAsIs(true); setText(memo); setAdded(null); setMinutesMode(true); }}>
                         Save these as the minutes of a hui
+                      </button>
+                    )}
+                    {chk && (
+                      <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-check"
+                        onClick={() => { setMoreDone((d) => [...d, 'check']); setText(memo); read(memo, 'minutes_check'); }}>
+                        Check what the minutes say is done
+                      </button>
+                    )}
+                    {dbl && (
+                      <button className="btn-secondary" style={{ fontSize: 13 }} data-testid="secretary-more-doubles"
+                        onClick={() => { setMoreDone((d) => [...d, 'doubles']); setAdded(null); setDoublesMode(true); }}>
+                        Find doubled jobs
                       </button>
                     )}
                   </div>
