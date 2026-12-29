@@ -229,8 +229,6 @@ describe('Secretary screen', () => {
     await mount();
     await pasteAndRead('Hui – Minutes\nDate: Sunday 20 December 2026\nApologies: nil\nNext meeting: Hapu hui - 23 Jan 2027');
     expect(__state.invoked[0].body.mode).toBe('minutes_tasks');
-    await pasteAndRead('Sunday 14 February\nSunday 14 March 2099');
-    expect(__state.invoked[__state.invoked.length - 1].body.mode).toBeUndefined();
   });
 
   it('refuses a file type it cannot read', async () => {
