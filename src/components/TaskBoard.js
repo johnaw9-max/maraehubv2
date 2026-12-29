@@ -549,7 +549,7 @@ function TaskListView({
           <TaskListRow key={task.id} task={task} onEdit={onEdit} onDelete={onDelete} onChangeStatus={onChangeStatus} onOpenComments={onOpenComments} />
         ))}
 
-      <ListGroupHeader label="Needs attention" count={needsAttention.length} tone="danger" />
+      <ListGroupHeader label="Overdue" count={needsAttention.length} tone="danger" />
       {needsAttention.length === 0
         ? <ListEmptyRow text="Nothing overdue" />
         : needsAttention.map(task => (

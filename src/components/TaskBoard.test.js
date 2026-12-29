@@ -66,7 +66,7 @@ const TASKS_FIXTURE = [
   { id: 't1', title: 'RISK: Faulty wiring review', status: 'open', priority: 'High', due_date: null, assigned_to: 'Alice Trustee' },
   { id: 't2', title: 'Fix the roof', status: 'open', priority: 'Medium', due_date: null, assigned_to: 'Bob Example' },
   // Overdue AND in-progress -- must surface only in the top "In progress"
-  // group, never a second time in "Needs attention".
+  // group, never a second time in "Overdue".
   { id: 't3', title: 'Write grant report', status: 'in-progress', priority: 'Medium', due_date: '2020-01-01', assigned_to: 'Carol Writer' },
   { id: 't4', title: 'Old finished task', status: 'completed', priority: 'Low', due_date: null, assigned_to: 'Dana Helper' },
 ];
@@ -117,7 +117,7 @@ test('the List | Board toggle persists across remounts', async () => {
   await renderBoard();
 
   // List is the default -- list-only grouping text is present.
-  expect(container.textContent).toContain('Needs attention');
+  expect(container.textContent).toContain('Overdue (');
 
   const boardButton = Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Board');
   await act(async () => { Simulate.click(boardButton); });
@@ -202,10 +202,10 @@ test('in-progress tasks show once, only in the top In progress group', async () 
 
   expect(container.textContent).toContain('In progress (1)');
   const inProgressHeaderIdx = container.textContent.indexOf('In progress (1)');
-  const needsAttentionIdx = container.textContent.indexOf('Needs attention');
+  const needsAttentionIdx = container.textContent.indexOf('Overdue (');
   expect(inProgressHeaderIdx).toBeLessThan(needsAttentionIdx);
 
-  // Overdue AND in-progress -- must not also appear in Needs attention.
+  // Overdue AND in-progress -- must not also appear in Overdue.
   const matches = Array.from(container.querySelectorAll('.list-row'))
     .filter(r => r.textContent.includes('Write grant report'));
   expect(matches.length).toBe(1);
