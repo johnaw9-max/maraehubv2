@@ -16,6 +16,7 @@ import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 import { resolveWho } from '../lib/secretaryPeople';
+import { buildRoleList, DEFAULT_ROLES } from '../lib/roleDuties';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
 import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen, isActionJob, actionSync } from '../lib/secretaryTasks';
 import { onTaskCompleted, parseSourceType, parseSourceId } from '../lib/taskSync';
@@ -181,7 +182,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
         // Who is matched to a real person only when exactly one fits; otherwise the trustee picks.
         const ppl = await loadPeople();
         setPeople(ppl);
-        drafted = resolveWho(drafted, ppl);
+        drafted = resolveWho(drafted, ppl, await loadRoles());
       }
       setRecRows(drafted);
       return;
@@ -203,13 +204,29 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   }
 
   // Trustees and community contacts, with the notes line that can list short names ("Also known as: CM").
+  // The marae's roles (Role Setup). If they cannot be read, the three office roles are used.
+  async function loadRoles() {
+    try {
+      const { data, error } = await supabase.from('role_configs').select('role_key, label, is_active');
+      if (error || !data) return DEFAULT_ROLES;
+      return buildRoleList(data.filter((r) => r.is_active));
+    } catch (_e) { return DEFAULT_ROLES; }
+  }
+
   async function loadPeople() {
     try {
       const [{ data: a, error: ea }, { data: b, error: eb }] = await Promise.all([
         supabase.from('profiles').select('full_name, role, notes'),
         supabase.from('contacts').select('full_name, role, notes'),
       ]);
-      return [...(ea ? [] : a || []), ...(eb ? [] : b || [])].filter((x) => x && x.full_name);
+      const all = [...(ea ? [] : a || []), ...(eb ? [] : b || [])].filter((x) => x && x.full_name);
+      // The title says which role a trustee holds. Best effort: if it cannot be read, names still match.
+      let titles = [];
+      try {
+        const t = await supabase.from('profiles').select('full_name, title').eq('role', 'trustee');
+        titles = t.error ? [] : t.data || [];
+      } catch (_e) { titles = []; }
+      return all.map((x) => { const t = titles.find((y) => y.full_name === x.full_name); return t && t.title ? { ...x, title: t.title } : x; });
     } catch (_e) { return []; }
   }
 

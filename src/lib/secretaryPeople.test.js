@@ -40,3 +40,44 @@ describe('secretary people matching', () => {
     expect(rows[2].notes).toEqual([]);
   });
 });
+
+describe('roles pick the person', () => {
+  const { matchRole, roleAtStart, resolveWho: rw } = require('./secretaryPeople');
+  const roles = [{ key: 'chairperson', label: 'Chairperson' }, { key: 'secretary', label: 'Secretary' }, { key: 'treasurer', label: 'Treasurer' }];
+  const ppl = [
+    { full_name: 'Hana Smith', role: 'trustee', title: 'Treasurer' },
+    { full_name: 'Maude Maxwell', role: 'trustee', title: 'Secretary / Trustee 1' },
+    { full_name: 'Rota Carrington', role: 'trustee', title: 'Chairperson' },
+    { full_name: 'Pita Cook', role: 'trustee', title: 'Chairperson (backup)' },
+    { full_name: 'Deputy Dan', role: 'trustee', title: 'Deputy Chairperson' },
+  ];
+  it('finds the one person who holds the role', () => {
+    expect(matchRole('Treasurer', ppl, roles)).toEqual({ name: 'Hana Smith', role: 'Treasurer' });
+    expect(matchRole('the Secretary', ppl, roles)).toEqual({ name: 'Maude Maxwell', role: 'Secretary' });
+    expect(matchRole('Chair', ppl, roles)).toEqual({ name: 'Rota Carrington', role: 'Chairperson' });
+  });
+  it('never picks a backup or a deputy, and never guesses', () => {
+    expect(matchRole('Chair', [ppl[3], ppl[4]], roles)).toBe(null);
+    expect(matchRole('Treasurer', [], roles)).toBe(null);
+    expect(matchRole('Treasurer', [ppl[0], { full_name: 'Other Person', title: 'Treasurer' }], roles)).toBe(null);
+    expect(matchRole('caretaker', ppl, roles)).toBe(null);
+  });
+  it('reads a role at the start of a job sentence', () => {
+    expect(roleAtStart('Treasurer to pay the invoice', roles)).toBe('Treasurer');
+    expect(roleAtStart('The Chair will call the hui', roles)).toBe('Chair');
+    expect(roleAtStart('Pay the invoice', roles)).toBe('');
+  });
+  it('fills Who from a role and says so; an unclear name still asks', () => {
+    const rows = [
+      { fields: { title: 'Pay the invoice', assigned_to: 'Treasurer' } },
+      { fields: { title: 'Secretary to send the notice', assigned_to: '' } },
+      { fields: { title: 'Clean the hall', assigned_to: 'caretaker' } },
+    ];
+    const out = rw(rows, ppl, roles);
+    expect(out[0].fields.assigned_to).toBe('Hana Smith');
+    expect(out[0].notes).toEqual(['Who: Treasurer (Hana Smith).']);
+    expect(out[1].fields.assigned_to).toBe('Maude Maxwell');
+    expect(out[2].fields.assigned_to).toBe('caretaker');
+    expect(out[2].notes[0]).toContain('not clear');
+  });
+});
