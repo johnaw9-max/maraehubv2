@@ -16,7 +16,7 @@ import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
 import { resolveWho } from '../lib/secretaryPeople';
-import { emailJobGiven, jobEmailOn } from '../lib/jobEmail';
+import { emailJobsGiven, jobEmailOn } from '../lib/jobEmail';
 import { buildRoleList, DEFAULT_ROLES } from '../lib/roleDuties';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
 import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen, isActionJob, actionSync } from '../lib/secretaryTasks';
@@ -287,7 +287,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setSaving(true); setError('');
     const { error: err } = await supabase.from(spec.table).insert(recToSave);
     if (err) { setSaving(false); setError(err.message || 'Could not add them.'); return; }
-    if (recJob === 'tasks' && emailJobs && jobEmailOn()) recToSave.forEach((j) => { if (j.assigned_to) emailJobGiven(j); });
+    if (recJob === 'tasks' && emailJobs && jobEmailOn()) emailJobsGiven(recToSave.filter((j) => j.assigned_to));
     logAudit({
       entityId, action: 'create', resourceType: spec.resourceType,
       resourceName: `${recToSave.length} ${nounFor(recJob, recToSave.length)} added by the Secretary`,
@@ -582,7 +582,7 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
       {job === 'tasks' && jobEmailOn() && rows.length > 0 && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 14 }}>
           <input type="checkbox" checked={emailJobs} onChange={(e) => setEmailJobs(e.target.checked)} data-testid="secretary-email-jobs" />
-          Email each person their job
+          Email each person their jobs (one email each)
         </label>
       )}
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>

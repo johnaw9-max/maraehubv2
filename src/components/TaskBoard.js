@@ -13,7 +13,7 @@ import { matchesQuery } from '../lib/listSearch';
 import TaskProofPrompt from './TaskProofPrompt';
 import { openOnClick } from '../lib/rowClick';
 import { buildJobsReportHtml } from '../lib/jobsReportExport';
-import { emailJobGiven, jobEmailOn, jobTextMessage } from '../lib/jobEmail';
+import { jobEmailOn, jobTextMessage } from '../lib/jobEmail';
 
 // One-page printed jobs report for the hui. Switched on per app with REACT_APP_JOBS_REPORT=on.
 const JOBS_REPORT = process.env.REACT_APP_JOBS_REPORT === 'on';
@@ -762,8 +762,6 @@ export default function TaskBoard({ myName = '' }) {
       priority: form.priority,
     };
     // The person is emailed only when a job is new or its owner changed (and only where the app switches this on).
-    const before = editId ? (tasks.find(t => t.id === editId) || {}).assigned_to : '';
-    const newOwner = !!payload.assigned_to && payload.assigned_to !== (before || '').trim();
     if (editId) {
       const { error: err } = await supabase.from('tasks').update(payload).eq('id', editId);
       if (err) { setFormError(err.message); setSaving(false); return; }
@@ -771,7 +769,6 @@ export default function TaskBoard({ myName = '' }) {
       const { error: err } = await supabase.from('tasks').insert({ ...payload, status: 'open' });
       if (err) { setFormError(err.message); setSaving(false); return; }
     }
-    if (newOwner) emailJobGiven(payload);
     setSaving(false);
     closeForm();
     fetchTasks();

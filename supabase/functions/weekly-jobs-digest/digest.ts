@@ -53,7 +53,8 @@ export function composeEmail(g: Group, appUrl: string) {
   if (total > used) lines.push(`…and ${total - used} more in MaraeHub.`, '');
   const body = `Tēnā koe ${first},\n\nHere are your jobs for this week.\n\n${lines.join('\n')}` +
     `Open MaraeHub to update them or tick them off: ${appUrl}\n` +
-    `If a job is not yours, tell a trustee so it can be moved.\n\n` +
+    `If a job is not yours, tell a trustee so it can be moved.\n` +
+    `To stop this email: MaraeHub, Settings, Notifications, turn off My Jobs Email.\n\n` +
     `Nō reira, tēnā koe.\n\n—\nMaraeHub Notifications\nmaraehub.co.nz`;
   return { subject: g.overdue.length ? `Your jobs this week (${g.overdue.length} overdue)` : 'Your jobs this week', body };
 }

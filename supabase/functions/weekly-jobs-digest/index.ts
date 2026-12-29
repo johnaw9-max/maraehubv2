@@ -30,7 +30,7 @@ serve(async (req) => {
     if (settings?.reminders_paused === true) return json({ mode: wantSend ? 'send' : 'preview', paused: true, sent: 0 });
 
     const [{ data: trustees }, { data: tasks }, { data: actions }] = await Promise.all([
-      db.from('profiles').select('full_name, email').eq('role', 'trustee').not('email', 'is', null),
+      db.from('profiles').select('full_name, email, notification_prefs').eq('role', 'trustee').not('email', 'is', null),
       db.from('tasks').select('title, assigned_to, due_date, description, parent_task_id').in('status', ['open', 'in-progress']).limit(2000),
       db.from('meeting_actions').select('id, description, assigned_to, due_date').not('status', 'in', '("Completed","Cancelled")').limit(2000),
     ]);
@@ -43,7 +43,7 @@ serve(async (req) => {
       ...(actions ?? []).filter((a) => !linked.has(a.id)).map((a) => ({ title: a.description, due: a.due_date, who: a.assigned_to })),
     ];
 
-    const groups = groupJobs(jobs, (trustees ?? []).map((p) => ({ name: p.full_name, email: p.email })), todayNZ());
+    const groups = groupJobs(jobs, (trustees ?? []).filter((p) => (p.notification_prefs ?? {}).jobs_email !== false).map((p) => ({ name: p.full_name, email: p.email })), todayNZ());
     const summary = {
       trustees_with_jobs: groups.length,
       overdue: groups.reduce((n, g) => n + g.overdue.length, 0),

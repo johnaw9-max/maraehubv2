@@ -15,6 +15,37 @@ function fmtDate(iso) {
 const firstName = (full) => String(full || '').trim().split(/\s+/)[0] || 'koe';
 const cleanTitle = (t) => String(t || '').replace(/^[A-Z]+: /, '').trim();
 
+export function jobsGivenSubject(jobs) {
+  return jobs.length === 1 ? jobGivenSubject(jobs[0]) : `${jobs.length} jobs for you`;
+}
+
+// One email for all of one person's jobs. jobs: [{ assigned_to, title, due_date }]
+export function jobsGivenBody(jobs, { appUrl, helper } = {}) {
+  if (jobs.length === 1) return jobGivenBody(jobs[0], { appUrl, helper });
+  const lines = [`Tēnā koe ${firstName(jobs[0].assigned_to)},`, '', 'You have jobs.', ''];
+  jobs.forEach((j) => lines.push(`- ${cleanTitle(j.title)} (due ${fmtDate(j.due_date)})`));
+  lines.push('', `Done? Open MaraeHub and tick them: ${appUrl || 'maraehub.co.nz'}`);
+  if (helper && helper.email) {
+    const subj = encodeURIComponent('About my jobs');
+    lines.push('', `Can't do one, or need help? Tell ${helper.name || 'the secretary'}: mailto:${helper.email}?subject=${subj}`);
+  } else {
+    lines.push('', "Can't do one, or need help? Tell the secretary.");
+  }
+  lines.push('', 'To stop these emails: MaraeHub, Settings, Notifications, turn off My Jobs Email.', '', 'Ngā mihi,', 'MaraeHub');
+  return lines.join('\n');
+}
+
+export function groupByPerson(jobs) {
+  const m = new Map();
+  (jobs || []).forEach((j) => {
+    const k = String(j.assigned_to || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!k) return;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(j);
+  });
+  return Array.from(m.values());
+}
+
 export function jobGivenSubject(job) {
   return `A job for you: ${cleanTitle(job.title)}`.slice(0, 120);
 }
@@ -60,15 +91,36 @@ async function findHelper() {
   } catch (_e) { return null; }
 }
 
-// Fire and forget. Nothing is thrown, and nothing is sent when the flag is off, the person has no name or no address.
+// One job. Same rules as emailJobsGiven (flag, name, address, their own choice).
 export async function emailJobGiven(job) {
   try {
     if (!jobEmailOn() || !job || !String(job.assigned_to || '').trim()) return false;
-    const to = await getEmailByName(job.assigned_to);
-    if (!to) return false;
+    return (await emailJobsGiven([job])) > 0;
+  } catch (_e) { return false; }
+}
+
+// One email per person, listing all their jobs. Skips anyone who turned "My Jobs Email" off.
+export async function emailJobsGiven(jobs) {
+  let sent = 0;
+  try {
+    if (!jobEmailOn()) return 0;
     const helper = await findHelper();
     const appUrl = typeof window !== 'undefined' ? window.location.origin : '';
-    await sendNotification(to, jobGivenSubject(job), jobGivenBody(job, { appUrl, helper }));
-    return true;
+    for (const mine of groupByPerson(jobs)) {
+      try {
+        const to = await getEmailByName(mine[0].assigned_to);
+        if (!to || (await turnedOff(to))) continue;
+        await sendNotification(to, jobsGivenSubject(mine), jobsGivenBody(mine, { appUrl, helper }));
+        sent++;
+      } catch (_e) { /* one person failing never stops the rest */ }
+    }
+  } catch (_e) { /* nothing is thrown */ }
+  return sent;
+}
+
+async function turnedOff(email) {
+  try {
+    const { data } = await supabase.from('profiles').select('notification_prefs').eq('email', email).maybeSingle();
+    return !!data && (data.notification_prefs || {}).jobs_email === false;
   } catch (_e) { return false; }
 }
