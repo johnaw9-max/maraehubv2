@@ -709,8 +709,10 @@ export default function TaskBoard({ myName = '' }) {
     const today = now.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
     const rows = visibleTasks.map(t => {
       const src = taskSource(t.title);
+      // A long action title is cut on the Tasks screen; its full wording is kept in the description ("Full action: ...").
+      const full = /Full action: (.*?)(?: \[source_id:[^\]]+\])?\s*$/.exec(t.description || '');
       return {
-        title: src ? t.title.slice(src.prefix.length) : t.title,
+        title: full ? full[1] : (src ? t.title.slice(src.prefix.length) : t.title),
         who: t.assigned_to, due: t.due_date, status: t.status, completedAt: t.completed_at,
       };
     });
@@ -918,7 +920,7 @@ export default function TaskBoard({ myName = '' }) {
         <SortSelect value={sortMode} onChange={setSortMode} options={TASK_SORT_OPTIONS} />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {JOBS_REPORT && (
-            <button type="button" className="btn btn-secondary" onClick={printJobsReport}>🖨️ Print jobs for the hui</button>
+            <button type="button" className="btn btn-secondary" onClick={printJobsReport} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>🖨️ Print jobs for the hui</button>
           )}
           <button className="btn-primary" onClick={openAdd} style={{ padding: '10px 20px' }}>
             + Add Task
