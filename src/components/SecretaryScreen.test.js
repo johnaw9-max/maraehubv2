@@ -224,6 +224,15 @@ describe('Secretary screen', () => {
     expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Cancelled 1 doubled job');
   });
 
+  it('pasted minutes are sent as minutes so they are read as actions, not as a list of dates', async () => {
+    __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead('Hui – Minutes\nDate: Sunday 20 December 2026\nApologies: nil\nNext meeting: Hapu hui - 23 Jan 2027');
+    expect(__state.invoked[0].body.mode).toBe('minutes_tasks');
+    await pasteAndRead('Sunday 14 February\nSunday 14 March 2099');
+    expect(__state.invoked[__state.invoked.length - 1].body.mode).toBeUndefined();
+  });
+
   it('refuses a file type it cannot read', async () => {
     await mount();
     const input = container.querySelector('[data-testid="secretary-file"]');

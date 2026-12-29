@@ -19,3 +19,13 @@ export function asTaskChanges(parsed: unknown): unknown {
   const p = parsed as Record<string, unknown>;
   return { job: 'task_changes', items: Array.isArray(p.items) ? p.items : [] };
 }
+
+// Pasted MINUTES are always read as the "tasks" job (the actions in them). The next meeting date is a separate step
+// the trustee chooses afterwards, and a date list is never guessed out of the dates written in minutes.
+export const MINUTES_TASKS_HINT = `\n\nThe pasted text is the MINUTES of a hui. The job is "tasks": list only the actions, jobs to be done or follow-ups that the minutes give to someone or say will happen, with who and by when only if written. Do not list the dates written in the minutes, and do not choose any other job.`;
+
+export function asTasks(parsed: unknown): unknown {
+  if (!parsed || typeof parsed !== 'object') return { job: 'tasks', items: [] };
+  const p = parsed as Record<string, unknown>;
+  return p.job === 'tasks' && Array.isArray(p.items) ? p : { job: 'tasks', items: [] };
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const assertEquals = (a: unknown, b: unknown) => assert.deepEqual(a, b);
-import { asTaskChanges, MINUTES_CHECK_PROMPT } from './minutes_check.ts';
+import { asTaskChanges, asTasks, MINUTES_CHECK_PROMPT, MINUTES_TASKS_HINT } from './minutes_check.ts';
 import { cleanTaskChanges } from './task_changes.ts';
 
 const tasks = [
@@ -29,4 +29,11 @@ Deno.test('a done statement in the minutes closes only the job that fits, and on
   assertEquals(r.items[0].task_id, 't2');
   assertEquals(r.items[0].changes.done, true);
   assertEquals(r.skipped, 1);
+});
+
+Deno.test('pasted minutes are always read as tasks, never as a list of dates', () => {
+  assertEquals(asTasks({ job: 'dates', items: [{ date: '2026-12-20' }] }), { job: 'tasks', items: [] });
+  assertEquals(asTasks({ job: 'tasks', items: [{ a: 1 }] }), { job: 'tasks', items: [{ a: 1 }] });
+  assertEquals(asTasks(null), { job: 'tasks', items: [] });
+  assertEquals(MINUTES_TASKS_HINT.includes('"tasks"'), true);
 });

@@ -150,7 +150,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       setQa({ answer: qd?.answer || '', sources: buildAskSources(qd?.items, items, sourcesByKey) });
       return;
     }
-    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text: txt, ...(mode ? { mode } : {}) } });
+    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text: txt, ...(mode ? { mode } : (looksLikeMinutes(txt) ? { mode: 'minutes_tasks' } : {})) } });
     if (err) {
       setLoading(false);
       const msg = await functionErrorMessage(err, 'Could not reach the AI service');
