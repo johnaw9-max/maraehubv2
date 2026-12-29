@@ -92,12 +92,13 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [recRows, setRecRows] = useState(null);
   const [recExisting, setRecExisting] = useState([]);
   const [people, setPeople] = useState([]);
+  const [jobsNote, setJobsNote] = useState(''); // what was just added to Tasks, shown while the minutes step follows
   const [taskRows, setTaskRows] = useState(null);   // rows of a close-or-change review
   const [unmatched, setUnmatched] = useState([]);
   const [proofQueue, setProofQueue] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false); setGrantMode(false); setDoublesMode(false);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false); setGrantMode(false); setDoublesMode(false); setJobsNote('');
   }
 
   // An uploaded PDF, Word or text file: its typed text is read on the server (the same reader the Minutes drop-in uses)
@@ -272,7 +273,15 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       resourceName: `${recToSave.length} ${nounFor(recJob, recToSave.length)} added by the Secretary`,
       metadata: { source: 'secretary', job: recJob, count: recToSave.length },
     });
-    setSaving(false); setAdded({ n: recToSave.length, noun: nounFor(recJob, recToSave.length), where: spec.where }); setRecRows(null);
+    setSaving(false); setRecRows(null);
+    const done = { n: recToSave.length, noun: nounFor(recJob, recToSave.length), where: spec.where };
+    // Jobs from pasted minutes: go straight on to saving the minutes (the hui is picked by the date written).
+    if (recJob === 'tasks' && looksLikeMinutes(memo) && !moreDone.includes('minutes')) {
+      setJobsNote(`Added ${done.n} ${done.noun} to ${done.where}.`);
+      setMoreDone((d) => [...d, 'minutes']); setAsIs(true); setText(memo); setAdded(null); setMinutesMode(true);
+      return;
+    }
+    setAdded(done);
   }
 
   async function add() {
@@ -300,11 +309,14 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
         ) : grantMode ? (
           <SecretaryGrant maraeName={maraeName} request={text} requestConsent={requestConsent} onBack={() => setGrantMode(false)} />
         ) : minutesMode && added === null ? (
-          <SecretaryMinutes
-            maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent} asIs={asIs}
-            onBack={() => { setMinutesMode(false); setAsIs(false); }}
-            onDone={(a) => { setMinutesMode(false); setAsIs(false); setAdded(a); }}
-          />
+          <>
+            {jobsNote && <div className="alert alert-success" data-testid="secretary-jobs-note">{jobsNote} Now the minutes.</div>}
+            <SecretaryMinutes
+              maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent} asIs={asIs}
+              onBack={() => { setMinutesMode(false); setAsIs(false); setAdded(jobsNote ? { text: jobsNote } : null); setJobsNote(''); }}
+              onDone={(a) => { setMinutesMode(false); setAsIs(false); setAdded(jobsNote ? { ...a, text: `${jobsNote} ${a.text || `Added ${a.n} ${a.noun} to ${a.where}.`}` } : a); setJobsNote(''); }}
+            />
+          </>
         ) : added !== null ? (
           <>
             <div className="alert alert-success" data-testid="secretary-done">

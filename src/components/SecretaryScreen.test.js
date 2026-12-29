@@ -267,13 +267,19 @@ describe('Secretary screen', () => {
     expect(__state.uploaded).toHaveLength(0);
   });
 
-  it('after tasks are added it offers the next meeting and the minutes from the same paste', async () => {
+  it('after tasks are added from minutes it goes straight to saving the minutes, then offers the next meeting', async () => {
     const minutes = 'Hui – Minutes\nDate: Sunday 18 October 2026\nApologies: Kahu\nResolution: That the apologies be accepted.\n10. Next Meeting\nSunday 15 November 2026, 1:00 pm, Terere Marae';
     __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
     await mount();
     await pasteAndRead(minutes);
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
     await flush();
+    // the minutes step comes first; going back keeps the jobs message and offers the next meeting
+    expect(container.querySelector('[data-testid="secretary-jobs-note"]')).not.toBeNull();
+    const back = [...container.querySelectorAll('button')].find((b) => /back/i.test(b.textContent));
+    await act(async () => { Simulate.click(back); });
+    await flush();
+    expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Added 1 task to Tasks.');
     expect(container.querySelector('[data-testid="secretary-more"]')).not.toBeNull();
     // next meeting: only that line is read, as a dates job
     __state.reply = { job: 'dates', skipped: 0, items: [{ date: '2099-11-15', title: null, meeting_type: null, date_note: null, quote: 'Sunday 15 November 2026' }] };
@@ -293,8 +299,8 @@ describe('Secretary screen', () => {
     await pasteAndRead(minutes);
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
     await flush();
-    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-more-minutes"]')); });
-    await flush();
+    // the minutes step follows straight after the jobs are added
+    expect(container.querySelector('[data-testid="secretary-jobs-note"]').textContent).toContain('Added 1 task to Tasks.');
     expect(container.querySelector('[data-testid="secretary-minutes-date"]').value).toBe('2026-10-18');
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-minutes-draft"]')); });
     await flush();
