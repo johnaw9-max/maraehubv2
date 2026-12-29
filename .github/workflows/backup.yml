@@ -1,0 +1,68 @@
+name: Nightly backup and monthly restore test
+
+# Backs up every marae database each night to a private, encrypted bucket outside Supabase,
+# and once a month proves the newest backups can be restored. A failure sends an email.
+# Needs these repository secrets (set by John): BACKUP_DB_URL_1, BACKUP_DB_URL_2,
+# BACKUP_PASSPHRASE, BACKUP_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
+# This repo is public: logs must stay free of marae names and data.
+
+on:
+  schedule:
+    - cron: '0 13 * * *'     # nightly, 02:00 NZ summer time
+    - cron: '30 14 1 * *'    # restore test, 1st of each month
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Which job to run now'
+        type: choice
+        options: [backup, restore-test]
+        default: backup
+
+permissions:
+  contents: read
+
+env:
+  AWS_DEFAULT_REGION: ap-southeast-2
+
+jobs:
+  backup:
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'backup' || github.event.schedule == '0 13 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Back up each project
+        env:
+          BACKUP_DB_URL_1: ${{ secrets.BACKUP_DB_URL_1 }}
+          BACKUP_DB_URL_2: ${{ secrets.BACKUP_DB_URL_2 }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/backup.sh
+
+  restore-test:
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'restore-test' || github.event.schedule == '30 14 1 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the newest backups and compare counts
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/restore-test.sh
