@@ -267,6 +267,14 @@ function TopActionsTotal({ kpis }) {
       t.people.add((r.email || '').toLowerCase());
     });
   });
+  // Show who they are: match each email to the trustee's name from the same marae's list.
+  const nameByEmail = {};
+  kpis.forEach(k => {
+    (k && Array.isArray(k.trustees) ? k.trustees : []).forEach(u => {
+      if (u && u.email && u.full_name) nameByEmail[u.email.toLowerCase()] = u.full_name;
+    });
+  });
+  const whoNames = set => Array.from(set).filter(Boolean).map(e => nameByEmail[e] || e).sort((x, y) => x.localeCompare(y)).join(', ');
   const rows = Object.values(totals).sort((a, b) => b.n - a.n).slice(0, 10);
   const max = rows.length ? rows[0].n : 1;
   return (
@@ -285,6 +293,10 @@ function TopActionsTotal({ kpis }) {
           <div style={{ height: 6, background: CREAM, borderRadius: 3 }}>
             <div style={{ height: 6, width: `${Math.max(4, Math.round((r.n / max) * 100))}%`, background: GREEN, borderRadius: 3 }} />
           </div>
+          <details style={{ marginTop: 3 }}>
+            <summary style={{ fontSize: 11, color: TEXT3, cursor: 'pointer' }}>Show who ({r.people.size})</summary>
+            <div style={{ fontSize: 11, color: TEXT1, marginTop: 3 }}>{whoNames(r.people)}</div>
+          </details>
         </div>
       ))}
     </div>
@@ -827,11 +839,14 @@ export default function FounderDashboard({ profile }) {
     );
   }
 
-  const activeThisWeek = new Set([
+  const activeUsers = [
     ...loggedInWithin(realTrustees(kpiOpeke, 'opeke'), 7),
     ...loggedInWithin(realTrustees(kpiTerere, 'terere'), 7),
     ...loggedInWithin(realTrustees(kpiManurewa, 'manurewa'), 7),
-  ].map(u => (u.email || '').toLowerCase())).size;
+  ];
+  const activeThisWeek = new Set(activeUsers.map(u => (u.email || '').toLowerCase())).size;
+  const activeNames = Array.from(new Map(activeUsers.map(u => [(u.email || '').toLowerCase(), u.full_name || u.email || ''])).values())
+    .filter(Boolean).sort((x, y) => x.localeCompare(y));
 
   const fixedSections = [
     { label: 'Opeke Marae',  kpi: kpiOpeke,  prefix: 'opeke',  custom: false },
@@ -883,6 +898,12 @@ export default function FounderDashboard({ profile }) {
           <div style={{ fontSize: 12, color: TEXT3, marginBottom: 6 }}>Active This Week</div>
           <div style={{ fontSize: 32, fontWeight: 700, color: TEXT1 }}>{activeThisWeek}</div>
           <div style={{ fontSize: 11, color: TEXT3, marginTop: 4 }}>Different trustees who had the app open, last 7 days (all marae, not counting your support login)</div>
+          {activeNames.length > 0 && (
+            <details style={{ marginTop: 8 }} data-testid="active-names">
+              <summary style={{ fontSize: 12, color: TEXT3, cursor: 'pointer' }}>Show who ({activeNames.length})</summary>
+              <div style={{ fontSize: 12, color: TEXT1, marginTop: 4 }}>{activeNames.join(', ')}</div>
+            </details>
+          )}
         </Card>
       </div>
 
