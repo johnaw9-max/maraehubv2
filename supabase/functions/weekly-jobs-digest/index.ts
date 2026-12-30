@@ -21,6 +21,8 @@ serve(async (req) => {
   if (!(await isProjectSecretKey(extractKeys(req)))) return json({ error: 'Unauthorized' }, 401);
   const body = await req.json().catch(() => ({}));
   const wantSend = body?.mode === 'send';
+  // Test option: only_to = one email address. Only that trustee is looked at or emailed. Nobody else.
+  const onlyTo = typeof body?.only_to === 'string' ? body.only_to.trim().toLowerCase() : '';
   const enabled = Deno.env.get('DIGEST_ENABLED') === 'on';
   if (wantSend && !enabled) return json({ error: 'The weekly jobs email is switched off.' }, 403);
 
@@ -43,7 +45,7 @@ serve(async (req) => {
       ...(actions ?? []).filter((a) => !linked.has(a.id)).map((a) => ({ title: a.description, due: a.due_date, who: a.assigned_to })),
     ];
 
-    const groups = groupJobs(jobs, (trustees ?? []).filter((p) => (p.notification_prefs ?? {}).jobs_email !== false).map((p) => ({ name: p.full_name, email: p.email })), todayNZ());
+    const groups = groupJobs(jobs, (trustees ?? []).filter((p) => (p.notification_prefs ?? {}).jobs_email !== false).filter((p) => !onlyTo || String(p.email || '').toLowerCase() === onlyTo).map((p) => ({ name: p.full_name, email: p.email })), todayNZ());
     const summary = {
       trustees_with_jobs: groups.length,
       overdue: groups.reduce((n, g) => n + g.overdue.length, 0),
