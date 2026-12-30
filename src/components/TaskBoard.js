@@ -859,8 +859,8 @@ export default function TaskBoard({ myName = '' }) {
       </div>
 
       {/* ── TOOLBAR ────────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '0 0 auto' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20, alignItems: 'center', maxWidth: '100%' }}>
+        <div style={{ position: 'relative', flex: '0 0 auto', maxWidth: '100%' }}>
           <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 14, pointerEvents: 'none' }}>🔍</span>
           <input
             type="text"
@@ -868,7 +868,7 @@ export default function TaskBoard({ myName = '' }) {
             placeholder="Search tasks by title or person..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            style={{ paddingLeft: 32, width: 300 }}
+            style={{ paddingLeft: 32, width: 300, maxWidth: '100%' }}
           />
         </div>
         {me && (
