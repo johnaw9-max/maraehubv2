@@ -65,7 +65,7 @@ export function buildJobsReportHtml(rows, maraeName, today, todayIso) {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${name} jobs</title>
 <style>body{font-family:Arial,Helvetica,sans-serif;color:#222;margin:20px}h1{font-size:18px;margin:0}h2{font-size:13px;margin:14px 0 4px}p{margin:3px 0 8px;color:#555;font-size:11px}
 table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee}
-tr.p td{background:#f5f5f5}.none{color:#777}tr{page-break-inside:avoid}@media print{body{margin:10mm}}</style></head><body>
+tr.p td{background:#f5f5f5}.none{color:#777}tr{page-break-inside:avoid}@page{margin:15mm}@media print{body{margin:0}}</style></head><body>
 <h1>${name} jobs</h1><p>Printed ${esc(today)}. Walk this page first at the hui, top to bottom.</p>
 <h2>Overdue (${g.overdue.length})</h2>${table(['Job', 'Who', 'Was due'], overdue)}
 <h2>Needs an owner or date (${g.needs.length})</h2>${table(['Job', 'Who', 'Due'], needs)}
