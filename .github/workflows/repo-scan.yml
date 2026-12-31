@@ -1,0 +1,33 @@
+# Repo scan: the part of the maintenance shield that watches the public code repository.
+# The nightly shield inside each marae's database cannot see this repo, so this does.
+# Looks for: logins and passwords in documents, marae and people names in public documents,
+# and secret keys in today's files and in the whole git history. Read-only.
+# On a failure GitHub emails the repo owner. A quiet inbox is not proof it ran: check the Actions tab.
+name: Repo scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 8 * * *'   # every day at 08:00 UTC, the same time as the nightly shield
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Passwords, names and keys
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the whole history, so old keys are found too
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Scanner tests
+        run: node --test scripts/tests/repo-scan.test.js
+      - name: Scan files and full history
+        run: node scripts/repo-scan.js --history
