@@ -1087,6 +1087,8 @@ serve(async (req) => {
   // finding, not a false positive") -- add sparingly, and only for a
   // difference that's been confirmed real and deliberate, not assumed.
   const SCHEMA_DRIFT_ALLOWLIST: { type: string; table: string; column?: string; reason: string }[] = [
+    { type: 'missing_table_in_db', table: 'notification_send_log',
+      reason: 'Test-project-only audit table (see migration 20261107061500: "test project only -- may not exist on Opeke"). Nothing in src/ or supabase/functions/ reads or writes it. Confirmed absent on Opeke, Terere and Manurewa via information_schema, 28 Dec 2026. Deliberately not created there: its policy lets any signed-in user insert rows, for a table nothing uses.' },
     { type: 'missing_column_in_schema_sql', table: 'profiles', column: 'last_sign_in_at',
       reason: 'Real column on Tineka only -- confirmed absent on Opeke via direct information_schema query, 15 Sept 2026. schema.sql documents Opeke, so its absence there is correct, not drift. Same asymmetry class as get-tineka-session/community-auto-login being Opeke-only for their own documented reasons.' },
   ];
