@@ -41,10 +41,7 @@ This opens the app at http://localhost:3000
 
 ## Test Accounts
 
-| Role | Email | Password |
-|------|-------|----------|
-| Trustee | trustee@maraehub.co.nz | Trustee123! |
-| Community | community@maraehub.com | Community123! |
+Test logins are not listed here. Ask the project owner.
 
 ---
 
