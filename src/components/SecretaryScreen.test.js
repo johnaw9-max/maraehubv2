@@ -190,6 +190,75 @@ describe('Secretary screen', () => {
     expect(__state.inserted).toHaveLength(0);
   });
 
+  it('a job worded a little differently that is already on Tasks starts unticked and says so; a finished one is only noted', async () => {
+    __state.tables.tasks = [
+      { title: 'ACTION: Follow up on the deposit money for marae koha', due_date: null, status: 'open' },
+      { title: 'Paint the wharekai', due_date: null, status: 'completed' },
+    ];
+    __state.reply = { job: 'tasks', skipped: 0, items: [
+      { fields: { title: 'Follow up on the deposit money' }, notes: [], quote: 'a' },
+      { fields: { title: 'Paint the wharekai' }, notes: [], quote: 'b' },
+      { fields: { title: 'Book the van for the hui' }, notes: [], quote: 'c' },
+    ] };
+    await mount();
+    await pasteAndRead('Follow up on the deposit money. Paint the wharekai. Book the van for the hui.');
+    expect(container.textContent).toContain('Already on Tasks');
+    expect(container.textContent).toContain('Done before');
+    const boxes = [...container.querySelectorAll('[data-testid="secretary-row"] input[type="checkbox"]')];
+    expect(boxes.map((b) => b.checked)).toEqual([false, true, true]);
+  });
+
+  it('Who is matched to a real person only when exactly one fits; otherwise the trustee picks', async () => {
+    __state.tables.profiles = [
+      { full_name: 'Karaitiana Maxwell', role: 'trustee', notes: 'Also known as: CM' },
+      { full_name: 'Maude Maxwell', role: 'trustee', notes: null },
+    ];
+    __state.reply = { job: 'tasks', skipped: 0, items: [
+      { fields: { title: 'Add dates to the chat', assigned_to: 'CM' }, notes: [], quote: 'a' },
+      { fields: { title: 'Send the report', assigned_to: 'Maxwell' }, notes: [], quote: 'b' },
+    ] };
+    await mount();
+    await pasteAndRead('CM to add dates to the chat. Maxwell to send the report.');
+    const whos = [...container.querySelectorAll('select[aria-label="Who"]')].map((x) => x.value);
+    expect(whos).toEqual(['Karaitiana Maxwell', 'Maxwell']);
+    expect(container.textContent).toContain('is not clear');
+  });
+
+  it('there is no extra check or doubled-jobs button after tasks are added', async () => {
+    const minutes = 'Hui – Minutes\nDate: Sunday 20 December 2026\nApologies: nil\nBait stations done\nResolution: That the report be accepted.';
+    __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead(minutes);
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
+    await flush();
+    expect(container.querySelector('[data-testid="secretary-more-check"]')).toBeNull();
+    expect(container.querySelector('[data-testid="secretary-more-doubles"]')).toBeNull();
+  });
+
+  it('typing "find doubled jobs" shows doubled jobs, uses no AI, and cancels only the one not kept', async () => {
+    __state.tables.tasks = [
+      { id: 'a', title: 'ACTION: Get more information on gate, signage and trail cam for river dumping', status: 'open', assigned_to: 'Maude', description: '', created_at: '2026-11-01' },
+      { id: 'b', title: 'ACTION: Get more information on gate, signage and trail camera for river dumping site', status: 'in-progress', assigned_to: 'Maude', description: '', created_at: '2026-12-01' },
+    ];
+    __state.fresh = { a: { id: 'a', title: 'ACTION: Get more information on gate, signage and trail cam for river dumping', status: 'open', description: '' } };
+    await mount();
+    await pasteAndRead('find doubled jobs');
+    expect(__state.invoked).toHaveLength(0);
+    expect(container.querySelector('[data-testid="secretary-doubles"]')).not.toBeNull();
+    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-doubles-save"]')); });
+    await flush();
+    expect(__state.updated.some((u) => u.table === 'tasks' && u.id === 'a' && u.payload.status === 'cancelled')).toBe(true);
+    expect(__state.updated.some((u) => u.id === 'b')).toBe(false);
+    expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Cancelled 1 doubled job');
+  });
+
+  it('pasted minutes are sent as minutes so they are read as actions, not as a list of dates', async () => {
+    __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
+    await mount();
+    await pasteAndRead('Hui – Minutes\nDate: Sunday 20 December 2026\nApologies: nil\nNext meeting: Hapu hui - 23 Jan 2027');
+    expect(__state.invoked[0].body.mode).toBe('minutes_tasks');
+  });
+
   it('refuses a file type it cannot read', async () => {
     await mount();
     const input = container.querySelector('[data-testid="secretary-file"]');
@@ -198,13 +267,19 @@ describe('Secretary screen', () => {
     expect(__state.uploaded).toHaveLength(0);
   });
 
-  it('after tasks are added it offers the next meeting and the minutes from the same paste', async () => {
+  it('after tasks are added from minutes it goes straight to saving the minutes, then offers the next meeting', async () => {
     const minutes = 'Hui – Minutes\nDate: Sunday 18 October 2026\nApologies: Kahu\nResolution: That the apologies be accepted.\n10. Next Meeting\nSunday 15 November 2026, 1:00 pm, Terere Marae';
     __state.reply = { job: 'tasks', skipped: 0, items: [{ fields: { title: 'Book the van' }, notes: [], quote: 'x' }] };
     await mount();
     await pasteAndRead(minutes);
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
     await flush();
+    // the minutes step comes first; going back keeps the jobs message and offers the next meeting
+    expect(container.querySelector('[data-testid="secretary-jobs-note"]')).not.toBeNull();
+    const back = [...container.querySelectorAll('button')].find((b) => /back/i.test(b.textContent));
+    await act(async () => { Simulate.click(back); });
+    await flush();
+    expect(container.querySelector('[data-testid="secretary-done"]').textContent).toContain('Added 1 task to Tasks.');
     expect(container.querySelector('[data-testid="secretary-more"]')).not.toBeNull();
     // next meeting: only that line is read, as a dates job
     __state.reply = { job: 'dates', skipped: 0, items: [{ date: '2099-11-15', title: null, meeting_type: null, date_note: null, quote: 'Sunday 15 November 2026' }] };
@@ -224,8 +299,8 @@ describe('Secretary screen', () => {
     await pasteAndRead(minutes);
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-add"]')); });
     await flush();
-    await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-more-minutes"]')); });
-    await flush();
+    // the minutes step follows straight after the jobs are added
+    expect(container.querySelector('[data-testid="secretary-jobs-note"]').textContent).toContain('Added 1 task to Tasks.');
     expect(container.querySelector('[data-testid="secretary-minutes-date"]').value).toBe('2026-10-18');
     await act(async () => { Simulate.click(container.querySelector('[data-testid="secretary-minutes-draft"]')); });
     await flush();

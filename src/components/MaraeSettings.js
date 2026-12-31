@@ -61,6 +61,7 @@ const NOTIF_LABELS = [
   { key: 'grants',     icon: '💰', label: 'Grant Deadlines',       desc: 'Deadlines within 14 days' },
   { key: 'actions',    icon: '📝', label: 'Overdue Actions',       desc: 'Meeting actions overdue by 7+ days' },
   { key: 'goals',      icon: '🎯', label: 'Goal Status Changes',   desc: 'Goals marked At Risk or Completed' },
+  { key: 'jobs_email', icon: '📋', label: 'My Jobs Email',         desc: 'One email a week, and one after a hui, listing your jobs' },
 ];
 
 const SETTINGS_TABS = [
@@ -103,7 +104,7 @@ export default function MaraeSettings({ profile, isAdmin }) {
   const [googleActionError, setGoogleActionError] = useState('');
 
   // Notification preferences
-  const [notifPrefs, setNotifPrefs] = useState({ bookings: true, compliance: true, grants: true, actions: true, goals: true });
+  const [notifPrefs, setNotifPrefs] = useState({ bookings: true, compliance: true, grants: true, actions: true, goals: true, jobs_email: true });
   const [notifSaving, setNotifSaving] = useState(false);
   const [notifSuccess, setNotifSuccess] = useState(false);
 
@@ -1081,13 +1082,13 @@ export default function MaraeSettings({ profile, isAdmin }) {
             Compliance & Overdue-Action Emails
           </div>
           <p style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>
-            Controls whether compliance and overdue-action reminder emails go out to trustees at all, marae-wide. This is separate from the personal preferences above — those only apply once this is switched on.
+            Controls whether compliance, overdue-action and jobs emails go out to trustees at all, marae-wide. This is separate from the personal preferences above — those only apply once this is switched on.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', background: 'var(--surface2)', borderRadius: 8, border: '1px solid var(--border)' }}>
             <div>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)' }}>Send these emails</div>
               <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 1 }}>
-                {form.reminders_paused ? 'Currently off — no compliance or overdue-action emails are being sent.' : 'Currently on — compliance and overdue-action emails send daily as normal.'}
+                {form.reminders_paused ? 'Currently off — no compliance, overdue-action or jobs emails are being sent.' : 'Currently on — these emails send as normal.'}
               </div>
             </div>
             <label style={{ position: 'relative', display: 'inline-block', width: 44, height: 24, flexShrink: 0, cursor: 'pointer' }}>

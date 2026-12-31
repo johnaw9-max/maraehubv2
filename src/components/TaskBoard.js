@@ -12,6 +12,11 @@ import ListRow, { LIST_ROW_RESPONSIVE_CSS } from './ListRow';
 import { matchesQuery } from '../lib/listSearch';
 import TaskProofPrompt from './TaskProofPrompt';
 import { openOnClick } from '../lib/rowClick';
+import { buildJobsReportHtml } from '../lib/jobsReportExport';
+import { jobEmailOn, jobTextMessage } from '../lib/jobEmail';
+
+// One-page printed jobs report for the hui. Switched on per app with REACT_APP_JOBS_REPORT=on.
+const JOBS_REPORT = process.env.REACT_APP_JOBS_REPORT === 'on';
 
 // After completing a compliance task, offer to add proof. Switched on per app with REACT_APP_TASK_COMPLETE_PROOF=on.
 const TASK_COMPLETE_PROOF = process.env.REACT_APP_TASK_COMPLETE_PROOF === 'on';
@@ -49,6 +54,17 @@ function fmtDate(d) {
   if (!d) return null;
   return new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+// An open job with no owner or no date. Finished and cancelled jobs are never flagged.
+export function jobGaps(task) {
+  if (['completed', 'cancelled'].includes(task.status)) return { noOwner: false, noDate: false };
+  return { noOwner: !(task.assigned_to || '').trim(), noDate: !task.due_date };
+}
+
+const GAP_TAG_STYLE = {
+  fontSize: 12, background: '#fdf3e0', color: '#7a4a00', border: '1px solid #f0d9a8',
+  borderRadius: 20, padding: '2px 9px', fontWeight: 600, whiteSpace: 'nowrap',
+};
 
 function isOverdue(task) {
   if (!task.due_date || ['completed', 'cancelled'].includes(task.status)) return false;
@@ -157,6 +173,8 @@ function TaskCard({ task, colIndex, onMove, onEdit, onDelete, onChangeStatus, co
       )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+        {jobGaps(task).noOwner && <span data-testid="gap-no-owner" style={GAP_TAG_STYLE}>No owner</span>}
+        {jobGaps(task).noDate && <span data-testid="gap-no-date" style={GAP_TAG_STYLE}>No date</span>}
         {dateStr && (
           <span style={{ fontSize: 14, color: overdue ? 'var(--danger)' : 'var(--text3)', display: 'flex', alignItems: 'center', gap: 3 }}>
             <span>📅</span> {dateStr}
@@ -478,6 +496,8 @@ function TaskListRow({ task, onEdit, onDelete, onChangeStatus, onOpenComments })
             {dateStr}
           </span>
         ),
+        jobGaps(task).noOwner && <span key="gap-owner" data-testid="gap-no-owner" style={GAP_TAG_STYLE}>No owner</span>,
+        jobGaps(task).noDate && <span key="gap-date" data-testid="gap-no-date" style={GAP_TAG_STYLE}>No date</span>,
         <span key="priority" style={{
           fontSize: 12, background: badge.bg, color: badge.color,
           borderRadius: 20, padding: '2px 9px', fontWeight: 600, whiteSpace: 'nowrap',
@@ -530,7 +550,7 @@ function TaskListView({
           <TaskListRow key={task.id} task={task} onEdit={onEdit} onDelete={onDelete} onChangeStatus={onChangeStatus} onOpenComments={onOpenComments} />
         ))}
 
-      <ListGroupHeader label="Needs attention" count={needsAttention.length} tone="danger" />
+      <ListGroupHeader label="Overdue" count={needsAttention.length} tone="danger" />
       {needsAttention.length === 0
         ? <ListEmptyRow text="Nothing overdue" />
         : needsAttention.map(task => (
@@ -580,7 +600,7 @@ export default function TaskBoard({ myName = '' }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [search, setSearch] = useState('');
-  const [personFilter, setPersonFilter] = useState('all'); // 'all', '__none__' (unassigned) or a person's name
+  const [personFilter, setPersonFilter] = useState('all'); // 'all', '__needs__' (open jobs with no owner or no date) or a person's name
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [showArchive, setShowArchive] = useState(false);
   const [commentCounts, setCommentCounts] = useState({});
@@ -590,6 +610,7 @@ export default function TaskBoard({ myName = '' }) {
   // above (same hook, reused rather than duplicated). List is the default.
   const [viewMode, setViewMode] = useSortPreference('tasks_view', 'list');
   const [showListCompleted, setShowListCompleted] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
 
   useEffect(() => { fetchTasks(); fetchCommentCounts(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setTasks(prev => [...prev].sort(compareTasksByMode(sortMode))); }, [sortMode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -641,8 +662,8 @@ export default function TaskBoard({ myName = '' }) {
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [visibleTasks]);
   const me = (myName || '').trim();
-  const unassignedOpen = useMemo(
-    () => visibleTasks.filter(t => !(t.assigned_to || '').trim() && t.status !== 'completed' && t.status !== 'cancelled').length,
+  const needsOpen = useMemo(
+    () => visibleTasks.filter(t => { const g = jobGaps(t); return g.noOwner || g.noDate; }).length,
     [visibleTasks]
   );
 
@@ -651,7 +672,8 @@ export default function TaskBoard({ myName = '' }) {
     .filter(t => {
       const who = (t.assigned_to || '').trim();
       if (personFilter === 'all') return true;
-      return personFilter === '__none__' ? !who : who === personFilter;
+      if (personFilter === '__needs__') { const g = jobGaps(t); return g.noOwner || g.noDate; }
+      return who === personFilter;
     })
     .filter(t => matchesQuery([t.title, t.assigned_to], search)),
   [visibleTasks, search, personFilter]);
@@ -680,6 +702,27 @@ export default function TaskBoard({ myName = '' }) {
     () => filtered.filter(t => ['completed', 'cancelled'].includes(t.status)),
     [filtered]
   );
+
+  async function printJobsReport() {
+    const { data } = await supabase.from('marae_settings').select('marae_name').limit(1).maybeSingle();
+    const now = new Date();
+    const p = n => String(n).padStart(2, '0');
+    const todayIso = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+    const today = now.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
+    const rows = visibleTasks.map(t => {
+      const src = taskSource(t.title);
+      // A long action title is cut on the Tasks screen; its full wording is kept in the description ("Full action: ...").
+      const full = /Full action: (.*?)(?: \[source_id:[^\]]+\])?\s*$/.exec(t.description || '');
+      return {
+        title: full ? full[1] : (src ? t.title.slice(src.prefix.length) : t.title),
+        who: t.assigned_to, due: t.due_date, status: t.status, completedAt: t.completed_at,
+      };
+    });
+    const w = window.open('', '_blank');
+    if (!w) { alert('Your browser blocked the report window. Please allow pop-ups for this site and try again.'); return; }
+    w.document.open(); w.document.write(buildJobsReportHtml(rows, data?.marae_name || 'Marae', today, todayIso)); w.document.close();
+    w.focus(); setTimeout(() => w.print(), 300);
+  }
 
   function openAdd() {
     setForm(EMPTY_FORM);
@@ -718,6 +761,7 @@ export default function TaskBoard({ myName = '' }) {
       due_date: form.due_date || null,
       priority: form.priority,
     };
+    // The person is emailed only when a job is new or its owner changed (and only where the app switches this on).
     if (editId) {
       const { error: err } = await supabase.from('tasks').update(payload).eq('id', editId);
       if (err) { setFormError(err.message); setSaving(false); return; }
@@ -815,8 +859,8 @@ export default function TaskBoard({ myName = '' }) {
       </div>
 
       {/* ── TOOLBAR ────────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '0 0 auto' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20, alignItems: 'center', maxWidth: '100%' }}>
+        <div style={{ position: 'relative', flex: '0 0 auto', maxWidth: '100%' }}>
           <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 14, pointerEvents: 'none' }}>🔍</span>
           <input
             type="text"
@@ -824,7 +868,7 @@ export default function TaskBoard({ myName = '' }) {
             placeholder="Search tasks by title or person..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            style={{ paddingLeft: 32, width: 300 }}
+            style={{ paddingLeft: 32, width: 300, maxWidth: '100%' }}
           />
         </div>
         {me && (
@@ -845,7 +889,7 @@ export default function TaskBoard({ myName = '' }) {
           <option value="all">👤 All people</option>
           {me && !people.some(p => p.name === me) && <option value={me}>{me} (0 open)</option>}
           {people.filter(p => p.open > 0 || p.name === me || p.name === personFilter).map(p => <option key={p.name} value={p.name}>{p.name} ({p.open} open)</option>)}
-          <option value="__none__">Unassigned ({unassignedOpen} open)</option>
+          <option value="__needs__">Needs an owner or date ({needsOpen} open)</option>
         </select>
         {(search.trim() || personFilter !== 'all') && (
           <span style={{ fontSize: 14, color: 'var(--text3)' }}>
@@ -877,7 +921,10 @@ export default function TaskBoard({ myName = '' }) {
           </button>
         </div>
         <SortSelect value={sortMode} onChange={setSortMode} options={TASK_SORT_OPTIONS} />
-        <div style={{ marginLeft: 'auto' }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {JOBS_REPORT && (
+            <button type="button" className="btn btn-secondary" onClick={printJobsReport} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>🖨️ Print jobs for the hui</button>
+          )}
           <button className="btn-primary" onClick={openAdd} style={{ padding: '10px 20px' }}>
             + Add Task
           </button>
@@ -1070,6 +1117,19 @@ export default function TaskBoard({ myName = '' }) {
                 </span>
               ))}
             </div>
+
+            {jobEmailOn() && form.assigned_to.trim() && (
+              <div style={{ margin: '10px 0 0' }}>
+                <button type="button" className="btn-secondary" data-testid="copy-job-text" onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(jobTextMessage(form, { appUrl: window.location.origin }));
+                    setFormError('');
+                    setCopiedText(true); setTimeout(() => setCopiedText(false), 2500);
+                  } catch (e) { setFormError('Could not copy. Please try again.'); }
+                }}>{copiedText ? '✅ Copied' : '📋 Copy text message'}</button>
+                <span style={{ fontSize: 13, color: 'var(--text3)', marginLeft: 8 }}>For WhatsApp or text, if they do not read email.</span>
+              </div>
+            )}
 
             <div className="modal-actions">
               <button className="btn-secondary" onClick={closeForm}>Cancel</button>

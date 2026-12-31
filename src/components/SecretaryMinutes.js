@@ -97,6 +97,7 @@ export default function SecretaryMinutes({ maraeName, entityId, notes, requestCo
       if (err || !data?.[0]) { setSaving(false); setError(err?.message || 'Could not save an action.'); return; }
       // Same job on the Tasks screen as when an action is added on the Minutes screen. No email is sent.
       await ensureTask({
+        keepOwnerBlank: true,
         title: actionTitle(payload.description),
         description: `Meeting action assigned. Hui: ${meeting.title}${meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''}. Due: ${payload.due_date || 'no due date'}.${fullActionNote(payload.description)} [source_id:${data[0].id}]`,
         assigned_to: payload.assigned_to, due_date: payload.due_date, priority: 'Medium',

@@ -6,6 +6,8 @@ import { AskSources } from './AskCompliance';
 import { safeFileName } from '../lib/minutesHeader';
 import SecretaryMinutes from './SecretaryMinutes';
 import SecretaryGrant from './SecretaryGrant';
+import SecretaryDoubles from './SecretaryDoubles';
+import { isDoublesRequest } from '../lib/secretaryDoubles';
 import { isGrantDraftRequest } from '../lib/grantDraft';
 import { nextMeetingSnippet, looksLikeMinutes } from '../lib/secretaryMinutes';
 import { supabase } from '../lib/supabase';
@@ -13,6 +15,9 @@ import { useAiDrafting } from '../lib/useAiDrafting';
 import { functionErrorMessage } from '../lib/functionErrorMessage';
 import { logAudit } from '../lib/audit';
 import { MEETING_TYPES, DEFAULT_TYPE, todayNZ, draftRows, rowsToSave, pastedLines } from '../lib/secretaryDates';
+import { resolveWho } from '../lib/secretaryPeople';
+import { emailJobsGiven, jobEmailOn } from '../lib/jobEmail';
+import { buildRoleList, DEFAULT_ROLES } from '../lib/roleDuties';
 import { RECORD_JOBS, SECRETARY_JOB_SENTENCES, draftRecordRows, recordsToSave, nounFor } from '../lib/secretaryRecords';
 import { draftTaskRows, taskChangesToSave, describeChange, stillPlainAndOpen, isActionJob, actionSync } from '../lib/secretaryTasks';
 import { onTaskCompleted, parseSourceType, parseSourceId } from '../lib/taskSync';
@@ -73,6 +78,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [moreDone, setMoreDone] = useState([]);
   const [asIs, setAsIs] = useState(false);
   const [grantMode, setGrantMode] = useState(false);
+  const [doublesMode, setDoublesMode] = useState(false);
   const [minutesMode, setMinutesMode] = useState(false); // rough hui notes -> draft minutes
   const [qa, setQa] = useState(null); // { answer, sources } for a compliance question
   const [loading, setLoading] = useState(false);
@@ -87,12 +93,15 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
   const [recJob, setRecJob] = useState(null);    // a records job (contacts, grants...) when one is being reviewed
   const [recRows, setRecRows] = useState(null);
   const [recExisting, setRecExisting] = useState([]);
+  const [people, setPeople] = useState([]);
+  const [emailJobs, setEmailJobs] = useState(false); // off unless the trustee ticks it, same as AI-drafted actions in Minutes
+  const [jobsNote, setJobsNote] = useState(''); // what was just added to Tasks, shown while the minutes step follows
   const [taskRows, setTaskRows] = useState(null);   // rows of a close-or-change review
   const [unmatched, setUnmatched] = useState([]);
   const [proofQueue, setProofQueue] = useState([]);
 
   function startAgain() {
-    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false); setGrantMode(false);
+    setText(''); setRows(null); setRecRows(null); setRecJob(null); setTaskRows(null); setUnmatched([]); setSkipped(0); setUnknown(false); setError(''); setAdded(null); setMinutesMode(false); setMemo(''); setMoreDone([]); setAsIs(false); setGrantMode(false); setDoublesMode(false); setJobsNote('');
   }
 
   // An uploaded PDF, Word or text file: its typed text is read on the server (the same reader the Minutes drop-in uses)
@@ -118,15 +127,17 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setText(data?.minutes || '');
   }
 
-  async function read(overrideText) {
+  async function read(overrideText, mode) {
     const txt = typeof overrideText === 'string' ? overrideText : text;
     if (!txt.trim()) { setError('Paste something first.'); return; }
+    // Finding doubled jobs uses no AI and sends nothing anywhere, so it needs no consent step.
+    if (!mode && isDoublesRequest(txt)) { setAdded(null); setDoublesMode(true); return; }
     const consented = await requestConsent();
     if (!consented) return;
     setLoading(true); setError(''); setUnknown(false); setAdded(null); setQa(null);
     if (typeof overrideText !== 'string') { setMemo(txt); setMoreDone([]); }
-    if (isGrantDraftRequest(txt)) { setLoading(false); setGrantMode(true); return; }
-    if (isQuestion(txt)) {
+    if (!mode && isGrantDraftRequest(txt)) { setLoading(false); setGrantMode(true); return; }
+    if (!mode && isQuestion(txt)) {
       // A question: answered from the marae's own compliance items and their sources, the same way as the Ask box on Compliance.
       const [itemsRes, srcRes] = await Promise.all([
         supabase.from('compliance_items').select('*'),
@@ -145,7 +156,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       setQa({ answer: qd?.answer || '', sources: buildAskSources(qd?.items, items, sourcesByKey) });
       return;
     }
-    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text: txt } });
+    const { data, error: err } = await supabase.functions.invoke('secretary-read', { body: { maraeName, text: txt, ...(mode ? { mode } : (looksLikeMinutes(txt) ? { mode: 'minutes_tasks' } : {})) } });
     if (err) {
       setLoading(false);
       const msg = await functionErrorMessage(err, 'Could not reach the AI service');
@@ -168,7 +179,14 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       setRecExisting(have || []);
       setSkipped(data.skipped || 0);
       setRecJob(data.job);
-      setRecRows(draftRecordRows(data.job, data.items || [], have || []));
+      let drafted = draftRecordRows(data.job, data.items || [], have || []);
+      if (data.job === 'tasks') {
+        // Who is matched to a real person only when exactly one fits; otherwise the trustee picks.
+        const ppl = await loadPeople();
+        setPeople(ppl);
+        drafted = resolveWho(drafted, ppl, await loadRoles());
+      }
+      setRecRows(drafted);
       return;
     }
     if (data?.job !== 'dates') { setLoading(false); setUnknown(true); setRows(null); return; }
@@ -185,6 +203,33 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setExisting(already);
     setSkipped(data.skipped || 0);
     setRows(draftRows(data.items || [], already, todayNZ()));
+  }
+
+  // Trustees and community contacts, with the notes line that can list short names ("Also known as: CM").
+  // The marae's roles (Role Setup). If they cannot be read, the three office roles are used.
+  async function loadRoles() {
+    try {
+      const { data, error } = await supabase.from('role_configs').select('role_key, label, is_active');
+      if (error || !data) return DEFAULT_ROLES;
+      return buildRoleList(data.filter((r) => r.is_active));
+    } catch (_e) { return DEFAULT_ROLES; }
+  }
+
+  async function loadPeople() {
+    try {
+      const [{ data: a, error: ea }, { data: b, error: eb }] = await Promise.all([
+        supabase.from('profiles').select('full_name, role, notes'),
+        supabase.from('contacts').select('full_name, role, notes'),
+      ]);
+      const all = [...(ea ? [] : a || []), ...(eb ? [] : b || [])].filter((x) => x && x.full_name);
+      // The title says which role a trustee holds. Best effort: if it cannot be read, names still match.
+      let titles = [];
+      try {
+        const t = await supabase.from('profiles').select('full_name, title').eq('role', 'trustee');
+        titles = t.error ? [] : t.data || [];
+      } catch (_e) { titles = []; }
+      return all.map((x) => { const t = titles.find((y) => y.full_name === x.full_name); return t && t.title ? { ...x, title: t.title } : x; });
+    } catch (_e) { return []; }
   }
 
   const setRow = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -242,12 +287,21 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
     setSaving(true); setError('');
     const { error: err } = await supabase.from(spec.table).insert(recToSave);
     if (err) { setSaving(false); setError(err.message || 'Could not add them.'); return; }
+    if (recJob === 'tasks' && emailJobs && jobEmailOn()) emailJobsGiven(recToSave.filter((j) => j.assigned_to));
     logAudit({
       entityId, action: 'create', resourceType: spec.resourceType,
       resourceName: `${recToSave.length} ${nounFor(recJob, recToSave.length)} added by the Secretary`,
       metadata: { source: 'secretary', job: recJob, count: recToSave.length },
     });
-    setSaving(false); setAdded({ n: recToSave.length, noun: nounFor(recJob, recToSave.length), where: spec.where }); setRecRows(null);
+    setSaving(false); setRecRows(null);
+    const done = { n: recToSave.length, noun: nounFor(recJob, recToSave.length), where: spec.where };
+    // Jobs from pasted minutes: go straight on to saving the minutes (the hui is picked by the date written).
+    if (recJob === 'tasks' && looksLikeMinutes(memo) && !moreDone.includes('minutes')) {
+      setJobsNote(`Added ${done.n} ${done.noun} to ${done.where}.`);
+      setMoreDone((d) => [...d, 'minutes']); setAsIs(true); setText(memo); setAdded(null); setMinutesMode(true);
+      return;
+    }
+    setAdded(done);
   }
 
   async function add() {
@@ -270,14 +324,19 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
       <div className="panel" style={{ marginBottom: 20 }}>
         <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 18, fontWeight: 600, marginBottom: 6 }}>Secretary</div>
 
-        {grantMode ? (
+        {doublesMode ? (
+          <SecretaryDoubles entityId={entityId} onBack={() => setDoublesMode(false)} onDone={(a) => { setDoublesMode(false); setAdded(a); }} />
+        ) : grantMode ? (
           <SecretaryGrant maraeName={maraeName} request={text} requestConsent={requestConsent} onBack={() => setGrantMode(false)} />
         ) : minutesMode && added === null ? (
-          <SecretaryMinutes
-            maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent} asIs={asIs}
-            onBack={() => { setMinutesMode(false); setAsIs(false); }}
-            onDone={(a) => { setMinutesMode(false); setAsIs(false); setAdded(a); }}
-          />
+          <>
+            {jobsNote && <div className="alert alert-success" data-testid="secretary-jobs-note">{jobsNote} Now the minutes.</div>}
+            <SecretaryMinutes
+              maraeName={maraeName} entityId={entityId} notes={text} requestConsent={requestConsent} asIs={asIs}
+              onBack={() => { setMinutesMode(false); setAsIs(false); setAdded(jobsNote ? { text: jobsNote } : null); setJobsNote(''); }}
+              onDone={(a) => { setMinutesMode(false); setAsIs(false); setAdded(jobsNote ? { ...a, text: `${jobsNote} ${a.text || `Added ${a.n} ${a.noun} to ${a.where}.`}` } : a); setJobsNote(''); }}
+            />
+          </>
         ) : added !== null ? (
           <>
             <div className="alert alert-success" data-testid="secretary-done">
@@ -383,8 +442,10 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
           />
         ) : recRows !== null ? (
           <RecordsReview
+            people={people}
             job={recJob} rows={recRows} text={text} skipped={skipped} saving={saving} error={error}
             count={recToSave.length} setRec={setRec} onAdd={addRecords} onStartAgain={startAgain}
+            emailJobs={emailJobs} setEmailJobs={setEmailJobs}
           />
         ) : (
           <>
@@ -460,7 +521,7 @@ function Secretary({ maraeName, entityId, aiEnabled }) {
 }
 
 // Review step for a records job: what was pasted beside the draft, each draft row ticked or not.
-function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec, onAdd, onStartAgain }) {
+function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec, onAdd, onStartAgain, people = [], emailJobs = false, setEmailJobs = () => {} }) {
   const spec = RECORD_JOBS[job];
   return (
     <>
@@ -489,7 +550,13 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
               <input type="checkbox" checked={r.tick} onChange={(e) => setRec(r.id, 'tick', e.target.checked)} aria-label={`Add ${nounFor(job, 1)}`} style={{ marginTop: 10 }} />
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {spec.fields.map((f) => (f.type === 'select' ? (
+                  {spec.fields.map((f) => (job === 'tasks' && f.key === 'assigned_to' && people.length > 0 ? (
+                    <select key={f.key} className="form-input" style={{ width: 'auto' }} value={r.fields[f.key] || ''} onChange={(e) => setRec(r.id, f.key, e.target.value)} aria-label={f.label}>
+                      <option value="">{f.label}</option>
+                      {r.fields[f.key] && !people.some((x) => x.full_name === r.fields[f.key]) && <option value={r.fields[f.key]}>{r.fields[f.key]}</option>}
+                      {people.map((x) => <option key={x.full_name} value={x.full_name}>{x.full_name}</option>)}
+                    </select>
+                  ) : f.type === 'select' ? (
                     <select key={f.key} className="form-input" style={{ width: 'auto' }} value={r.fields[f.key] || ''} onChange={(e) => setRec(r.id, f.key, e.target.value)} aria-label={f.label}>
                       <option value="">{f.required ? `Choose: ${f.label}` : f.label}</option>
                       {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -503,7 +570,7 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
                   {r.quote && <span data-testid="secretary-quote">You wrote: “{r.quote}”</span>}
-                  {r.exists && ' · Already added'}
+                  {(r.exists || r.existsLabel) && ` · ${r.existsLabel || 'Already added'}`}
                   {r.notes.map((n) => ` · ${n}`)}
                 </div>
               </div>
@@ -512,6 +579,12 @@ function RecordsReview({ job, rows, text, skipped, saving, error, count, setRec,
         </div>
       </div>
       {error && <div className="alert alert-error" style={{ marginTop: 10 }}>{error}</div>}
+      {job === 'tasks' && jobEmailOn() && rows.length > 0 && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 14 }}>
+          <input type="checkbox" checked={emailJobs} onChange={(e) => setEmailJobs(e.target.checked)} data-testid="secretary-email-jobs" />
+          Email each person their jobs (one email each)
+        </label>
+      )}
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
         {rows.length > 0 && (
           <button className="btn-primary" style={{ fontSize: 13 }} onClick={onAdd} disabled={saving || count === 0} data-testid="secretary-add">

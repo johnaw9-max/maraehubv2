@@ -66,7 +66,7 @@ const TASKS_FIXTURE = [
   { id: 't1', title: 'RISK: Faulty wiring review', status: 'open', priority: 'High', due_date: null, assigned_to: 'Alice Trustee' },
   { id: 't2', title: 'Fix the roof', status: 'open', priority: 'Medium', due_date: null, assigned_to: 'Bob Example' },
   // Overdue AND in-progress -- must surface only in the top "In progress"
-  // group, never a second time in "Needs attention".
+  // group, never a second time in "Overdue".
   { id: 't3', title: 'Write grant report', status: 'in-progress', priority: 'Medium', due_date: '2020-01-01', assigned_to: 'Carol Writer' },
   { id: 't4', title: 'Old finished task', status: 'completed', priority: 'Low', due_date: null, assigned_to: 'Dana Helper' },
 ];
@@ -117,7 +117,7 @@ test('the List | Board toggle persists across remounts', async () => {
   await renderBoard();
 
   // List is the default -- list-only grouping text is present.
-  expect(container.textContent).toContain('Needs attention');
+  expect(container.textContent).toContain('Overdue (');
 
   const boardButton = Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Board');
   await act(async () => { Simulate.click(boardButton); });
@@ -202,10 +202,10 @@ test('in-progress tasks show once, only in the top In progress group', async () 
 
   expect(container.textContent).toContain('In progress (1)');
   const inProgressHeaderIdx = container.textContent.indexOf('In progress (1)');
-  const needsAttentionIdx = container.textContent.indexOf('Needs attention');
+  const needsAttentionIdx = container.textContent.indexOf('Overdue (');
   expect(inProgressHeaderIdx).toBeLessThan(needsAttentionIdx);
 
-  // Overdue AND in-progress -- must not also appear in Needs attention.
+  // Overdue AND in-progress -- must not also appear in Overdue.
   const matches = Array.from(container.querySelectorAll('.list-row'))
     .filter(r => r.textContent.includes('Write grant report'));
   expect(matches.length).toBe(1);
@@ -264,4 +264,41 @@ test('the status pill, the tick box and the three dots do not open the editor', 
   const dots = Array.from(row.querySelectorAll('button')).find(b => b.textContent.includes('···'));
   await act(async () => { Simulate.click(dots); });
   expect(container.textContent).not.toContain('Edit Task');
+});
+
+test('"Needs an owner or date" filter shows open jobs missing an owner or a date, with tags', async () => {
+  __setTasks([
+    { id: 'a', title: 'Has both', status: 'open', priority: 'Medium', due_date: '2099-01-01', assigned_to: 'Alice Trustee' },
+    { id: 'b', title: 'No owner job', status: 'open', priority: 'Medium', due_date: '2099-01-01', assigned_to: '' },
+    { id: 'c', title: 'No date job', status: 'open', priority: 'Medium', due_date: null, assigned_to: 'Bob Example' },
+    { id: 'd', title: 'Finished with gaps', status: 'completed', priority: 'Low', due_date: null, assigned_to: '' },
+  ]);
+  await renderBoard();
+  const select = container.querySelector('select[aria-label="Filter tasks by person"]');
+  expect(Array.from(select.options).map(o => o.textContent)).toContain('Needs an owner or date (2 open)');
+  expect(Array.from(select.options).map(o => o.textContent).some(t => t.startsWith('Unassigned'))).toBe(false);
+
+  // Tags show on open jobs only
+  expect(findRowByText('No owner job').textContent).toContain('No owner');
+  expect(findRowByText('No date job').textContent).toContain('No date');
+  expect(findRowByText('Has both').textContent).not.toContain('No owner');
+  expect(findRowByText('Has both').textContent).not.toContain('No date');
+
+  await act(async () => { Simulate.change(select, { target: { value: '__needs__' } }); });
+  expect(findRowByText('No owner job')).toBeTruthy();
+  expect(findRowByText('No date job')).toBeTruthy();
+  expect(findRowByText('Has both')).toBeFalsy();
+  expect(findRowByText('Finished with gaps')).toBeFalsy();
+});
+
+test('the print button for the jobs report is off unless the app switches it on', async () => {
+  await renderBoard();
+  expect(container.textContent).not.toContain('Print jobs for the hui');
+});
+
+test('the copy-text button is off unless the app switches job emails on', async () => {
+  await renderBoard();
+  const addBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent.includes('Add Task'));
+  await act(async () => { Simulate.click(addBtn); });
+  expect(container.querySelector('[data-testid="copy-job-text"]')).toBeNull();
 });
