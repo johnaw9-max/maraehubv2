@@ -1,0 +1,11 @@
+{
+  "note": "Documents that still name a marae or person. Being cleaned up. A file may only go down, never up.",
+  "names": {
+    "RELEASE_CHECKLIST.md": 1,
+    "docs/NEW_MARAE_RUNBOOK.md": 2,
+    "docs/google-calendar-oauth-setup.md": 1,
+    "scripts/drift-check/README.md": 10,
+    "supabase/baseline/README.md": 1,
+    "supabase/proposed/bookings/README.md": 4
+  }
+}
