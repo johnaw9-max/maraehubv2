@@ -6,6 +6,7 @@ import { logAudit } from '../lib/audit';
 import StatusPill from './StatusPill';
 import { ensureTask } from '../lib/taskSync';
 import BankReconciliation from './BankReconciliation';
+import AccountTransactions from './AccountTransactions';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES, expenseCategoryGroup } from '../lib/financeCategories';
 import { syncEntryForAmountChange, syncEntryForStatusChange, voidAllEntriesForRow } from '../lib/glPosting';
 import { getTrialBalance, getStatementOfPerformance, getStatementOfPosition } from '../lib/glReports';
@@ -1862,6 +1863,7 @@ ${noActivity ? '<p style="font-size:12px;color:#a63020;font-style:italic">No led
               ))}
             </div>
           </div>
+          <AccountTransactions />
         </div>
       )}
 
