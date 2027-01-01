@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Papa from 'papaparse';
 import { supabase } from '../lib/supabase';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '../lib/financeCategories';
-import { syncEntryForAmountChange, voidAllEntriesForRow } from '../lib/glPosting';
+import { syncEntryForAmountChange, voidAllEntriesForRow, postTransferEntry } from '../lib/glPosting';
 import { logAudit } from '../lib/audit';
 import { computeAccountBalance, addDaysStr } from '../lib/bankAccountBalance';
 
@@ -201,7 +201,7 @@ export default function BankReconciliation() {
   // Bank accounts are optional. If this marae's database does not have them
   // yet, the screen works exactly as before.
   async function loadAccounts(selectId) {
-    const { data, error } = await supabase.from('bank_accounts').select('id, name, opening_balance, opening_date').eq('archived', false).order('name');
+    const { data, error } = await supabase.from('bank_accounts').select('id, name, opening_balance, opening_date, gl_account_id').eq('archived', false).order('name');
     if (error) { setAccountsAvailable(false); setBankAccounts([]); return; }
     setAccountsAvailable(true);
     setBankAccounts(data || []);
@@ -209,13 +209,37 @@ export default function BankReconciliation() {
     if ((data || []).length === 1) setAccountId(data[0].id);
   }
 
+  // Each bank account gets its own ledger account, Xero style. The first two
+  // use the existing Bank - Cheque (600) and Bank - Savings (610); more get a
+  // new account in the 600s. Returns null if the ledger is not set up, and the
+  // bank account then works as before, on the main bank account.
+  async function pickLedgerAccountForBank(name) {
+    try {
+      const { data: used } = await supabase.from('bank_accounts').select('gl_account_id').not('gl_account_id', 'is', null);
+      const usedIds = new Set((used || []).map(r => r.gl_account_id));
+      const { data: accts } = await supabase.from('gl_accounts').select('id, code').gte('code', 600).lte('code', 619);
+      const byCode = new Map((accts || []).map(a => [a.code, a]));
+      const order = [600, 610, 601, 602, 603, 604, 605, 606, 607, 608, 609, 611, 612, 613, 614, 615, 616, 617, 618, 619];
+      for (const code of order) {
+        const a = byCode.get(code);
+        if (a && usedIds.has(a.id)) continue;
+        if (a) return a.id;
+        const { data: made, error } = await supabase.from('gl_accounts')
+          .insert({ code, name: `Bank - ${name}`, account_type: 'Asset', normal_balance: 'Debit' }).select('id').single();
+        if (!error && made) return made.id;
+      }
+    } catch (e) { /* ledger not set up */ }
+    return null;
+  }
+
   async function addBankAccount() {
     const name = newAcct.name.trim();
     if (!name) { setAcctError('Give the account a name.'); return; }
     const opening = newAcct.opening.trim() === '' ? 0 : parseFloat(newAcct.opening.replace(/[^0-9.-]/g, ''));
     if (isNaN(opening)) { setAcctError('The opening balance must be a number.'); return; }
+    const glId = await pickLedgerAccountForBank(name);
     const { data, error } = await supabase.from('bank_accounts')
-      .insert({ name, opening_balance: opening, opening_date: newAcct.date || null }).select('id').single();
+      .insert({ name, opening_balance: opening, opening_date: newAcct.date || null, ...(glId ? { gl_account_id: glId } : {}) }).select('id').single();
     if (error) { setAcctError(error.message); return; }
     setAcctError(''); setShowAddAccount(false); setNewAcct({ name: '', opening: '', date: '' });
     await loadAccounts(data.id);
@@ -429,17 +453,24 @@ export default function BankReconciliation() {
     try {
       if (acctId) {
         const acct = bankAccounts.find(a => a.id === acctId);
-        const { data: a } = acct ? { data: acct } : await supabase.from('bank_accounts').select('id, name, opening_balance, opening_date').eq('id', acctId).maybeSingle();
+        const { data: a } = acct ? { data: acct } : await supabase.from('bank_accounts').select('id, name, opening_balance, opening_date, gl_account_id').eq('id', acctId).maybeSingle();
         if (!a) { setBooksBalance(null); return; }
         const [inc, exp, tr] = await Promise.all([
           supabase.from('finance_income').select('amount, date').eq('status', 'Confirmed').eq('bank_account_id', acctId).lte('date', endDate),
           supabase.from('finance_expenses').select('amount, date').eq('status', 'Paid').eq('bank_account_id', acctId).lte('date', endDate),
           supabase.from('bank_transfers').select('amount, transfer_date, from_account_id, to_account_id').or(`from_account_id.eq.${acctId},to_account_id.eq.${acctId}`).lte('transfer_date', endDate),
         ]);
-        setBooksBalance({
-          perAccount: true, hasOpening: true, endDate,
-          total: computeAccountBalance({ accountId: acctId, openingBalance: a.opening_balance, openingDate: a.opening_date, endDate, income: inc.data || [], expenses: exp.data || [], transfers: tr.data || [] }),
-        });
+        const total = computeAccountBalance({ accountId: acctId, openingBalance: a.opening_balance, openingDate: a.opening_date, endDate, income: inc.data || [], expenses: exp.data || [], transfers: tr.data || [] });
+        // What the general ledger shows for this bank account (its own ledger
+        // account), so a difference between Finance and the ledger is visible.
+        let ledger = null;
+        if (a.gl_account_id) {
+          const { data: ln } = await supabase.from('gl_journal_lines')
+            .select('debit, credit, gl_journal_entries!inner(entry_date)')
+            .eq('account_id', a.gl_account_id).lte('gl_journal_entries.entry_date', endDate);
+          if (ln) ledger = Math.round(((parseFloat(a.opening_balance) || 0) + ln.reduce((x, l) => x + parseFloat(l.debit || 0) - parseFloat(l.credit || 0), 0)) * 100) / 100;
+        }
+        setBooksBalance({ perAccount: true, hasOpening: true, endDate, total, ledger });
         return;
       }
       const d = new Date(endDate + 'T12:00:00');
@@ -589,12 +620,16 @@ export default function BankReconciliation() {
       .insert({ transfer_date: t.date, amount, from_account_id: from, to_account_id: to, description: t.description || null })
       .select('id').single();
     if (error) { setRowAddErrors(prev => ({ ...prev, [i]: error.message })); return; }
+    await postTransferEntry({ id: data.id, date: t.date, amount, fromBankAccountId: from, toBankAccountId: to, description: t.description });
     setTransferKeys(prev => ({ ...prev, [i]: { account: otherName, transferId: data.id, created: true } }));
   }
 
   async function undoTransfer(i) {
     const k = transferKeys[i];
-    if (k && k.created && k.transferId) await supabase.from('bank_transfers').delete().eq('id', k.transferId);
+    if (k && k.created && k.transferId) {
+      await voidAllEntriesForRow('bank_transfers', k.transferId, 'Transfer undone from bank reconciliation');
+      await supabase.from('bank_transfers').delete().eq('id', k.transferId);
+    }
     setTransferKeys(prev => { const x = { ...prev }; delete x[i]; return x; });
   }
 
@@ -696,8 +731,14 @@ export default function BankReconciliation() {
       const idsOf = table => rows.filter(r => r.group === 'matched' && r.bookTable === table && r.bookId).map(r => r.bookId);
       const incIds = idsOf('finance_income');
       const expIds = idsOf('finance_expenses');
-      if (incIds.length) await supabase.from('finance_income').update({ bank_account_id: accountId }).in('id', incIds).is('bank_account_id', null);
-      if (expIds.length) await supabase.from('finance_expenses').update({ bank_account_id: accountId }).in('id', expIds).is('bank_account_id', null);
+      const stamp = async (table, ids, module) => {
+        if (!ids.length) return;
+        const { data: changed } = await supabase.from(table).update({ bank_account_id: accountId }).in('id', ids).is('bank_account_id', null).select('*');
+        // Move the ledger posting onto this account's own ledger account.
+        for (const r of changed || []) await syncEntryForAmountChange(r, module);
+      };
+      await stamp('finance_income', incIds, 'income');
+      await stamp('finance_expenses', expIds, 'expense');
     }
     setSavingReconciliation(false);
     if (error) { setSaveError(error.message); return; }
@@ -1067,6 +1108,7 @@ export default function BankReconciliation() {
                   <div style={{ fontSize: 13 }}>
                     {booksBalance && booksBalance.hasOpening && diff == null && !accountId && <span style={{ color: 'var(--text3)' }}>More than one bank account? Add them above to check each one.</span>}
                     {booksBalance && !booksBalance.hasOpening && <span style={{ color: 'var(--text3)' }}>Set this year's opening balance in Finance to see the MaraeHub balance.</span>}
+                    {booksBalance && booksBalance.ledger != null && Math.abs(booksBalance.ledger - booksBalance.total) >= 0.01 && <div style={{ color: 'var(--text3)', marginBottom: 4 }}>The ledger shows {fmtMoney(booksBalance.ledger)} for this account.</div>}
                     {diff != null && (diff === 0
                       ? <span style={{ color: 'var(--brand)', fontWeight: 600 }}>✅ Balances agree</span>
                       : <span style={{ color: 'var(--danger)', fontWeight: 600 }}>Different by {fmtMoney(diff)}. Lines still to do explain this.</span>)}

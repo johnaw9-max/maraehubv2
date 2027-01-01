@@ -81,6 +81,41 @@ export async function getAccountByCode(code) {
   return data;
 }
 
+// The ledger account for the bank side of a posting. A record tied to a bank
+// account posts to that account's own ledger account; anything else (older
+// records, or a marae with no bank accounts set up) keeps using the main bank
+// account, code 600.
+export async function getBankLedgerAccount(bankAccountId) {
+  if (bankAccountId) {
+    try {
+      const { data } = await supabase.from('bank_accounts').select('gl_account_id').eq('id', bankAccountId).maybeSingle();
+      if (data && data.gl_account_id) return { id: data.gl_account_id };
+    } catch (e) { /* table not there yet: use the main bank account */ }
+  }
+  return getAccountByCode(BANK_ACCOUNT_CODE);
+}
+
+export function buildTransferLines({ amount, fromAccountId, toAccountId }) {
+  const full = parseFloat(amount);
+  return [
+    { account_id: toAccountId, debit: full, credit: 0 },
+    { account_id: fromAccountId, debit: 0, credit: full },
+  ];
+}
+
+// Money moved between two of the marae's own bank accounts: no income or
+// expense, just one bank ledger account up and the other down.
+export async function postTransferEntry({ id, date, amount, fromBankAccountId, toBankAccountId, description }) {
+  const [from, to] = await Promise.all([getBankLedgerAccount(fromBankAccountId), getBankLedgerAccount(toBankAccountId)]);
+  if (from.id === to.id) return null;
+  return insertJournalEntry({
+    entryDate: date,
+    description: `Transfer between bank accounts${description ? ' — ' + description : ''}`,
+    sourceTable: 'bank_transfers', sourceId: id, entryType: 'recognition',
+    lines: buildTransferLines({ amount, fromAccountId: from.id, toAccountId: to.id }),
+  });
+}
+
 export async function getCategoryAccountId(category, module) {
   const { data, error } = await supabase.from('gl_category_account_map').select('account_id').eq('category', category).eq('module', module).single();
   if (error || !data) throw new Error(`No GL account mapped for ${module} category "${category}"`);
@@ -123,7 +158,7 @@ export async function postIncomeEntry(row) {
   const [revenueAccountId, arAccount, bankAccount, gstAccount] = await Promise.all([
     getCategoryAccountId(row.category, 'income'),
     getAccountByCode(AR_ACCOUNT_CODE),
-    getAccountByCode(BANK_ACCOUNT_CODE),
+    getBankLedgerAccount(row.bank_account_id),
     getAccountByCode(GST_ACCOUNT_CODE),
   ]);
   const lines = buildIncomeRecognitionLines({
@@ -141,7 +176,7 @@ export async function postExpenseEntry(row) {
   const [expenseAccountId, apAccount, bankAccount, gstAccount] = await Promise.all([
     getCategoryAccountId(row.category, 'expense'),
     getAccountByCode(AP_ACCOUNT_CODE),
-    getAccountByCode(BANK_ACCOUNT_CODE),
+    getBankLedgerAccount(row.bank_account_id),
     getAccountByCode(GST_ACCOUNT_CODE),
   ]);
   const lines = buildExpenseRecognitionLines({
@@ -162,7 +197,7 @@ export async function postExpenseEntry(row) {
 export async function postClearingEntry(row, module) {
   const [arOrApAccount, bankAccount] = await Promise.all([
     getAccountByCode(module === 'income' ? AR_ACCOUNT_CODE : AP_ACCOUNT_CODE),
-    getAccountByCode(BANK_ACCOUNT_CODE),
+    getBankLedgerAccount(row.bank_account_id),
   ]);
   const lines = module === 'income'
     ? buildIncomeClearingLines({ amount: row.amount, arAccountId: arOrApAccount.id, bankAccountId: bankAccount.id })
