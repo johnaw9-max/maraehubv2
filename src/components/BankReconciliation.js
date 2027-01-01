@@ -146,6 +146,11 @@ export default function BankReconciliation() {
   const [justAddedKeys, setJustAddedKeys] = useState(new Set());
   const [removedKeys, setRemovedKeys] = useState(new Set());
   const [rowAddErrors, setRowAddErrors] = useState({});
+  const [manualMatches, setManualMatches] = useState({});
+  const [cardTab, setCardTab] = useState({});
+  const [matchSearch, setMatchSearch] = useState({});
+  const [search, setSearch] = useState('');
+  const [filterMode, setFilterMode] = useState('all');
   const [addedRefs, setAddedRefs] = useState({});
 
   // Save / resume / history
@@ -288,6 +293,7 @@ export default function BankReconciliation() {
     if (!override && !mappingConfirmed) return;
     setRunning(true); setRunError(''); setResults(null);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all');
     setAddedRefs({}); setSaveError(''); setSavedAt(null);
     const { normalized, unparsed } = override ? normalizeRows(override.rows, override.map) : normalizeRows();
     if (normalized.length === 0) {
@@ -331,7 +337,7 @@ export default function BankReconciliation() {
   }
 
   function getDraft(i, t) {
-    return rowDrafts[i] || { kind: t.amount >= 0 ? 'income' : 'expense', category: 'Other', who: '', why: '' };
+    return rowDrafts[i] || { kind: t.amount >= 0 ? 'income' : 'expense', category: 'Other', who: '', why: '', note: '', gst: 'none' };
   }
 
   function setDraft(i, t, patch) {
@@ -352,7 +358,8 @@ export default function BankReconciliation() {
       category: draft.category,
       status: draft.kind === 'income' ? 'Confirmed' : 'Paid',
       reference: t.description || null,
-      notes: 'Added from bank reconciliation',
+      notes: (draft.note || '').trim() ? `Added from bank reconciliation. ${(draft.note || '').trim()}` : 'Added from bank reconciliation',
+      ...(draft.gst === 'incl' ? { gst_amount: Math.round(Math.abs(t.amount) * 3 / 23 * 100) / 100 } : {}),
       ...(who ? (draft.kind === 'income' ? { payer: who } : { payee: who }) : {}),
     };
     const { data, error } = await supabase.from(table).insert(payload).select('id').single();
@@ -390,6 +397,15 @@ export default function BankReconciliation() {
       });
     });
     results.bankOnly.forEach((t, i) => {
+      if (manualMatches[i]) {
+        rows.push({
+          group: 'matched',
+          date: t.date, amount: t.amount, description: t.description,
+          bookTable: t.amount > 0 ? 'finance_income' : 'finance_expenses',
+          bookId: manualMatches[i].id,
+        });
+        return;
+      }
       const added = removedKeys.has(i) || justAddedKeys.has(i);
       const draft = getDraft(i, t);
       rows.push({
@@ -400,7 +416,8 @@ export default function BankReconciliation() {
         draft: { kind: draft.kind, category: draft.category, who: draft.who || '', why: draft.why || '' },
       });
     });
-    results.booksOnly.forEach(r => {
+    const manualBookIds = new Set(Object.values(manualMatches).map(b => b.id));
+    results.booksOnly.filter(r => !manualBookIds.has(r.id)).forEach(r => {
       rows.push({
         group: 'books_only',
         date: r.date, amount: parseFloat(r.amount || 0), description: r.description,
@@ -487,6 +504,7 @@ export default function BankReconciliation() {
     setAddedRefs(newRefs);
     setAddingKeys(new Set());
     setRowAddErrors({});
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all');
     setActiveFilename(full.filename);
     setRunError('');
     setSaveError('');
@@ -502,11 +520,12 @@ export default function BankReconciliation() {
     setShowConfirmBar(false); setMapping(EMPTY_MAPPING);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
     setActiveFilename(''); setAddedRefs({}); setSaveError(''); setSavedAt(null);
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all');
     if (fileRef.current) fileRef.current.value = '';
   }
 
   const exampleRow = rawRows[0];
-  const bankOnlyOutstandingCount = results ? results.bankOnly.filter((t, i) => !removedKeys.has(i) && !justAddedKeys.has(i)).length : 0;
+  const bankOnlyOutstandingCount = results ? results.bankOnly.filter((t, i) => !removedKeys.has(i) && !justAddedKeys.has(i) && !manualMatches[i]).length : 0;
 
   // Live preview so picking a non-numeric column (e.g. Payee, Reference) for
   // an amount field is visible immediately, the same safeguard the date
@@ -749,17 +768,29 @@ export default function BankReconciliation() {
 
           {(() => {
             // Xero layout: bank statement on the LEFT, MaraeHub records on the
-            // RIGHT. Matched lines are ticked; open lines get Who / What / Why
-            // and an OK button on the right.
-            const lines = [
+            // RIGHT, with Create / Match / Note tabs on each open line.
+            const manualIds = new Set(Object.values(manualMatches).map(b => b.id));
+            const allLines = [
               ...results.matched.map(m => ({ type: 'matched', date: m.bank.date, amount: m.bank.amount, description: m.bank.description, book: m.book })),
-              ...results.bankOnly.map((t, i) => ({ type: 'open', i, t, date: t.date, amount: t.amount, description: t.description })),
+              ...results.bankOnly.map((t, i) => (manualMatches[i]
+                ? { type: 'matched', manual: true, date: t.date, amount: t.amount, description: t.description, book: manualMatches[i] }
+                : { type: 'open', i, t, date: t.date, amount: t.amount, description: t.description })),
             ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-            const total = lines.length;
+            const total = allLines.length;
             const doneCount = results.matched.length + (results.bankOnly.length - bankOnlyOutstandingCount);
             const pct = total ? Math.round((doneCount / total) * 100) : 100;
+            const q = search.trim().toLowerCase();
+            const isDone = ln => ln.type === 'matched' || justAddedKeys.has(ln.i);
+            const lines = allLines.filter(ln => {
+              if (ln.type === 'open' && removedKeys.has(ln.i)) return false;
+              if (filterMode === 'todo' && isDone(ln)) return false;
+              if (filterMode === 'done' && !isDone(ln)) return false;
+              if (!q) return true;
+              return `${ln.description || ''} ${Math.abs(ln.amount).toFixed(2)} ${fmt(ln.date)}`.toLowerCase().includes(q);
+            });
             const colHead = { fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em' };
             const label = { fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 };
+            const field = { width: '100%', padding: '5px 10px', fontSize: 12, boxSizing: 'border-box' };
             const leftBox = { flex: '1 1 260px', minWidth: 0, padding: '10px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 7 };
             const rightBox = { flex: '1.4 1 320px', minWidth: 0, padding: '10px 12px', borderRadius: 7 };
             const bankSide = (ln, desc) => (
@@ -778,17 +809,37 @@ export default function BankReconciliation() {
                 </div>
               </div>
             );
+            const tabBtn = (active) => ({
+              padding: '4px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', border: 'none', borderRadius: 6,
+              background: active ? 'var(--brand)' : 'var(--surface)', color: active ? '#fff' : 'var(--text2)',
+            });
             return (
               <div className="panel" style={{ marginBottom: 20 }}>
-                <SectionHeader icon="🏦" title="Bank statement lines" count={total} />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
+                  <SectionHeader icon="🏦" title={`Reconcile (${bankOnlyOutstandingCount})`} />
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+                    <input
+                      className="form-input"
+                      style={{ width: 220, padding: '6px 10px', fontSize: 12 }}
+                      placeholder="Search bank text, amount or date"
+                      value={search}
+                      onChange={e => setSearch(e.target.value)}
+                    />
+                    <select className="form-input" style={{ width: 'auto', padding: '6px 10px', fontSize: 12 }} value={filterMode} onChange={e => setFilterMode(e.target.value)}>
+                      <option value="all">All lines</option>
+                      <option value="todo">To do</option>
+                      <option value="done">Done</option>
+                    </select>
+                  </div>
+                </div>
                 <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 6 }}>
                   {doneCount} of {total} done · {bankOnlyOutstandingCount} to do
                 </div>
                 <div style={{ height: 6, background: 'var(--surface2)', borderRadius: 4, marginBottom: 14, overflow: 'hidden' }}>
                   <div style={{ width: `${pct}%`, height: '100%', background: 'var(--brand)' }} />
                 </div>
-                {total === 0 ? (
-                  <div style={{ fontSize: 13, color: 'var(--text3)', fontStyle: 'italic' }}>No bank lines in this file.</div>
+                {lines.length === 0 ? (
+                  <div style={{ fontSize: 13, color: 'var(--text3)', fontStyle: 'italic' }}>{total === 0 ? 'No bank lines in this file.' : 'No lines match.'}</div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 12px' }}>
@@ -812,7 +863,6 @@ export default function BankReconciliation() {
                         );
                       }
                       const { i, t } = ln;
-                      if (removedKeys.has(i)) return null;
                       if (justAddedKeys.has(i)) {
                         return (
                           <div key={`o${i}`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -826,57 +876,74 @@ export default function BankReconciliation() {
                       const draft = getDraft(i, t);
                       const categories = draft.kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
                       const adding = addingKeys.has(i);
+                      const tab = cardTab[i] || 'create';
+                      const ms = (matchSearch[i] || '').trim().toLowerCase();
+                      const candidates = results.booksOnly
+                        .filter(r => r._kind === draft.kind && !manualIds.has(r.id))
+                        .filter(r => !ms || `${r.description || ''} ${r.payee || ''} ${r.category || ''} ${parseFloat(r.amount || 0).toFixed(2)}`.toLowerCase().includes(ms))
+                        .sort((a, b) => Math.abs(parseFloat(a.amount || 0) - Math.abs(t.amount)) - Math.abs(parseFloat(b.amount || 0) - Math.abs(t.amount)))
+                        .slice(0, 8);
                       return (
                         <div key={`o${i}`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           {bankSide(ln, t.description)}
                           <div style={{ ...rightBox, background: '#faeae7', borderLeft: '3px solid var(--danger)' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                              <div>
-                                <div style={label}>Who</div>
-                                <input
-                                  className="form-input"
-                                  style={{ width: '100%', padding: '5px 10px', fontSize: 12, boxSizing: 'border-box' }}
-                                  placeholder="Who paid or was paid"
-                                  value={draft.who || ''}
-                                  onChange={e => setDraft(i, t, { who: e.target.value })}
-                                />
-                              </div>
-                              <div>
-                                <div style={label}>What</div>
-                                <select
-                                  className="form-input"
-                                  style={{ width: '100%', padding: '5px 10px', fontSize: 12, boxSizing: 'border-box' }}
-                                  value={draft.category}
-                                  onChange={e => setDraft(i, t, { category: e.target.value })}
-                                >
-                                  {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                                </select>
-                              </div>
-                              <div>
-                                <div style={label}>Why</div>
-                                <input
-                                  className="form-input"
-                                  style={{ width: '100%', padding: '5px 10px', fontSize: 12, boxSizing: 'border-box' }}
-                                  placeholder="What it was for"
-                                  value={draft.why || ''}
-                                  onChange={e => setDraft(i, t, { why: e.target.value })}
-                                />
-                              </div>
-                              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => addBankRowToFinance(i, t)}
-                                  disabled={adding}
-                                  className="btn-primary"
-                                  style={{ padding: '6px 24px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}
-                                >
-                                  {adding ? 'Adding…' : 'OK'}
-                                </button>
-                              </div>
-                              {rowAddErrors[i] && (
-                                <div style={{ fontSize: 11, color: 'var(--danger)' }}>{rowAddErrors[i]}</div>
-                              )}
+                            <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                              {[['create', 'Create'], ['match', 'Match'], ['note', 'Note']].map(([k, lbl]) => (
+                                <button key={k} type="button" style={tabBtn(tab === k)} onClick={() => setCardTab(prev => ({ ...prev, [i]: k }))}>{lbl}</button>
+                              ))}
                             </div>
+                            {tab === 'create' && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <div>
+                                  <div style={label}>Who</div>
+                                  <input className="form-input" style={field} placeholder="Who paid or was paid" value={draft.who || ''} onChange={e => setDraft(i, t, { who: e.target.value })} />
+                                </div>
+                                <div>
+                                  <div style={label}>What</div>
+                                  <select className="form-input" style={field} value={draft.category} onChange={e => setDraft(i, t, { category: e.target.value })}>
+                                    {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                                  </select>
+                                </div>
+                                <div>
+                                  <div style={label}>Why</div>
+                                  <input className="form-input" style={field} placeholder="What it was for" value={draft.why || ''} onChange={e => setDraft(i, t, { why: e.target.value })} />
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                  <select className="form-input" style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }} value={draft.gst || 'none'} onChange={e => setDraft(i, t, { gst: e.target.value })}>
+                                    <option value="none">No GST</option>
+                                    <option value="incl">GST included (15%)</option>
+                                  </select>
+                                  <button type="button" onClick={() => addBankRowToFinance(i, t)} disabled={adding} className="btn-primary" style={{ padding: '6px 24px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}>
+                                    {adding ? 'Adding…' : 'OK'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                            {tab === 'match' && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                <input className="form-input" style={field} placeholder="Find a Finance record" value={matchSearch[i] || ''} onChange={e => setMatchSearch(prev => ({ ...prev, [i]: e.target.value }))} />
+                                {candidates.length === 0 ? (
+                                  <div style={{ fontSize: 12, color: 'var(--text3)', fontStyle: 'italic' }}>No unmatched Finance records to pick from.</div>
+                                ) : candidates.map(r => (
+                                  <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6 }}>
+                                    <div style={{ minWidth: 0 }}>
+                                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text1)' }}>{r.description}</div>
+                                      <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(r.date)} · {r.category} · {fmtMoney(parseFloat(r.amount || 0))}</div>
+                                    </div>
+                                    <button type="button" className="btn-primary" style={{ padding: '4px 14px', fontSize: 12, cursor: 'pointer', flexShrink: 0 }} onClick={() => setManualMatches(prev => ({ ...prev, [i]: r }))}>OK</button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {tab === 'note' && (
+                              <div>
+                                <div style={label}>Note (kept on the Finance record)</div>
+                                <textarea className="form-input" style={{ ...field, minHeight: 70 }} value={draft.note || ''} onChange={e => setDraft(i, t, { note: e.target.value })} />
+                              </div>
+                            )}
+                            {rowAddErrors[i] && (
+                              <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 6 }}>{rowAddErrors[i]}</div>
+                            )}
                           </div>
                         </div>
                       );
@@ -887,13 +954,13 @@ export default function BankReconciliation() {
             );
           })()}
 
-          <div className="panel" style={{ marginBottom: 20, borderLeft: results.booksOnly.length > 0 ? '4px solid var(--warning)' : undefined }}>
-            <SectionHeader icon="⚠️" title="In Finance, not on the bank statement" count={results.booksOnly.length} />
-            {results.booksOnly.length === 0 ? (
+          <div className="panel" style={{ marginBottom: 20, borderLeft: results.booksOnly.filter(r => !Object.values(manualMatches).some(b => b.id === r.id)).length > 0 ? '4px solid var(--warning)' : undefined }}>
+            <SectionHeader icon="⚠️" title="In Finance, not on the bank statement" count={results.booksOnly.filter(r => !Object.values(manualMatches).some(b => b.id === r.id)).length} />
+            {results.booksOnly.filter(r => !Object.values(manualMatches).some(b => b.id === r.id)).length === 0 ? (
               <div style={{ fontSize: 13, color: 'var(--text3)', fontStyle: 'italic' }}>Every Finance record in this date range showed up on the bank statement.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {results.booksOnly.map((r, i) => (
+                {results.booksOnly.filter(r => !Object.values(manualMatches).some(b => b.id === r.id)).map((r, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#fdf0dc', borderRadius: 7, borderLeft: '3px solid var(--warning)', gap: 8 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)' }}>{r.description}</div>
