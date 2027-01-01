@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Papa from 'papaparse';
 import { supabase } from '../lib/supabase';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '../lib/financeCategories';
-import { syncEntryForAmountChange } from '../lib/glPosting';
+import { syncEntryForAmountChange, voidAllEntriesForRow } from '../lib/glPosting';
+import { logAudit } from '../lib/audit';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
@@ -154,6 +155,12 @@ export default function BankReconciliation() {
   const [removedKeys, setRemovedKeys] = useState(new Set());
   const [rowAddErrors, setRowAddErrors] = useState({});
   const [manualMatches, setManualMatches] = useState({});
+  const [transferKeys, setTransferKeys] = useState({});
+  const [detailsOpen, setDetailsOpen] = useState({});
+  const [undoingKeys, setUndoingKeys] = useState(new Set());
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [stmtBalance, setStmtBalance] = useState('');
+  const [booksBalance, setBooksBalance] = useState(null);
   const [cardTab, setCardTab] = useState({});
   const [matchSearch, setMatchSearch] = useState({});
   const [search, setSearch] = useState('');
@@ -300,7 +307,7 @@ export default function BankReconciliation() {
     if (!override && !mappingConfirmed) return;
     setRunning(true); setRunError(''); setResults(null);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all');
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setBooksBalance(null);
     setAddedRefs({}); setSaveError(''); setSavedAt(null);
     const { normalized, unparsed } = override ? normalizeRows(override.rows, override.map) : normalizeRows();
     if (normalized.length === 0) {
@@ -379,10 +386,30 @@ export default function BankReconciliation() {
 
     setResults({ matched, bankOnly, booksOnly, unparsed, minDate, maxDate });
     setRunning(false);
+    loadBooksBalance(maxDate);
+  }
+
+  // Balance in MaraeHub at the statement end date: this financial year's
+  // opening balance plus confirmed income minus paid expenses to that date
+  // (same sum the Finance tab uses for its balance check).
+  async function loadBooksBalance(endDate) {
+    try {
+      const d = new Date(endDate + 'T12:00:00');
+      const fy = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+      const from = `${fy}-04-01`;
+      const [ob, inc, exp] = await Promise.all([
+        supabase.from('finance_opening_balances').select('opening_balance').eq('financial_year', fy).maybeSingle(),
+        supabase.from('finance_income').select('amount').eq('status', 'Confirmed').gte('date', from).lte('date', endDate),
+        supabase.from('finance_expenses').select('amount').eq('status', 'Paid').gte('date', from).lte('date', endDate),
+      ]);
+      const sum = rows => (rows || []).reduce((a, r) => a + parseFloat(r.amount || 0), 0);
+      const opening = ob.data ? parseFloat(ob.data.opening_balance || 0) : null;
+      setBooksBalance({ fy, hasOpening: opening != null, total: (opening || 0) + sum(inc.data) - sum(exp.data), endDate });
+    } catch (e) { setBooksBalance(null); }
   }
 
   function getDraft(i, t) {
-    return rowDrafts[i] || { kind: t.amount >= 0 ? 'income' : 'expense', category: 'Other', who: '', why: '', note: '', gst: 'none' };
+    return rowDrafts[i] || { kind: t.amount >= 0 ? 'income' : 'expense', category: 'Other', who: '', why: '', note: '', gst: 'none', ref: '', splits: null, transferTo: '' };
   }
 
   function setDraft(i, t, patch) {
@@ -402,7 +429,7 @@ export default function BankReconciliation() {
       amount: Math.abs(t.amount),
       category: draft.category,
       status: draft.kind === 'income' ? 'Confirmed' : 'Paid',
-      reference: t.description || null,
+      reference: (draft.ref || '').trim() || t.description || null,
       notes: (draft.note || '').trim() ? `Added from bank reconciliation. ${(draft.note || '').trim()}` : 'Added from bank reconciliation',
       ...(draft.gst === 'incl' ? { gst_amount: Math.round(Math.abs(t.amount) * 3 / 23 * 100) / 100 } : {}),
       ...(who ? (draft.kind === 'income' ? { payer: who } : { payee: who }) : {}),
@@ -415,12 +442,89 @@ export default function BankReconciliation() {
     }
     if (data) {
       await syncEntryForAmountChange({ ...payload, id: data.id }, draft.kind === 'income' ? 'income' : 'expense');
-      setAddedRefs(prev => ({ ...prev, [i]: { table, id: data.id } }));
+      setAddedRefs(prev => ({ ...prev, [i]: { table, id: data.id, ids: [data.id] } }));
     }
     setJustAddedKeys(prev => new Set(prev).add(i));
-    setTimeout(() => {
-      setRemovedKeys(prev => new Set(prev).add(i));
-    }, 900);
+  }
+
+  // Split one bank line across several categories. The parts must add up to
+  // the bank amount exactly.
+  async function addSplitToFinance(i, t) {
+    const draft = getDraft(i, t);
+    const parts = (draft.splits || []).filter(p => p.amount !== '' && p.amount != null);
+    const cents = Math.round(Math.abs(t.amount) * 100);
+    const partCents = parts.map(p => Math.round(parseFloat(p.amount) * 100));
+    if (parts.length < 2 || partCents.some(c => !(c > 0)) || partCents.reduce((a, c) => a + c, 0) !== cents) {
+      setRowAddErrors(prev => ({ ...prev, [i]: `The parts must add up to ${fmtMoney(t.amount)}.` }));
+      return;
+    }
+    setAddingKeys(prev => new Set(prev).add(i));
+    setRowAddErrors(prev => ({ ...prev, [i]: '' }));
+    const table = draft.kind === 'income' ? 'finance_income' : 'finance_expenses';
+    const who = (draft.who || '').trim();
+    const ids = [];
+    for (let k = 0; k < parts.length; k++) {
+      const payload = {
+        date: t.date,
+        description: (parts[k].why || '').trim() || t.description || '(no description)',
+        amount: partCents[k] / 100,
+        category: parts[k].category || 'Other',
+        status: draft.kind === 'income' ? 'Confirmed' : 'Paid',
+        reference: t.description || null,
+        notes: `Added from bank reconciliation (split ${k + 1} of ${parts.length})`,
+        ...(who ? (draft.kind === 'income' ? { payer: who } : { payee: who }) : {}),
+      };
+      const { data, error } = await supabase.from(table).insert(payload).select('id').single();
+      if (error) {
+        setRowAddErrors(prev => ({ ...prev, [i]: `${error.message}${ids.length ? ' — earlier parts were added; use Undo.' : ''}` }));
+        if (ids.length) setAddedRefs(prev => ({ ...prev, [i]: { table, id: ids[0], ids } }));
+        setAddingKeys(prev => { const x = new Set(prev); x.delete(i); return x; });
+        return;
+      }
+      ids.push(data.id);
+      await syncEntryForAmountChange({ ...payload, id: data.id }, draft.kind === 'income' ? 'income' : 'expense');
+    }
+    setAddedRefs(prev => ({ ...prev, [i]: { table, id: ids[0], ids } }));
+    setAddingKeys(prev => { const x = new Set(prev); x.delete(i); return x; });
+    setJustAddedKeys(prev => new Set(prev).add(i));
+  }
+
+  // Undo an OK: voids the journal entries and deletes the Finance records
+  // that this line created, the same way Finance deletes a record.
+  async function undoAdded(i) {
+    const ref = addedRefs[i];
+    setUndoingKeys(prev => new Set(prev).add(i));
+    if (ref) {
+      for (const id of (ref.ids || [ref.id])) {
+        const { data: row } = await supabase.from(ref.table).select('entity_id, description, amount').eq('id', id).maybeSingle();
+        await voidAllEntriesForRow(ref.table, id, 'Undone from bank reconciliation');
+        await supabase.from(ref.table).delete().eq('id', id);
+        logAudit({
+          entityId: row?.entity_id,
+          action: 'delete',
+          resourceType: ref.table === 'finance_income' ? 'finance_income' : 'finance_receipt',
+          resourceId: id,
+          resourceName: row?.description,
+          metadata: { amount: row?.amount, source: 'bank reconciliation undo' },
+        });
+      }
+    }
+    setJustAddedKeys(prev => { const x = new Set(prev); x.delete(i); return x; });
+    setRemovedKeys(prev => { const x = new Set(prev); x.delete(i); return x; });
+    setAddedRefs(prev => { const x = { ...prev }; delete x[i]; return x; });
+    setUndoingKeys(prev => { const x = new Set(prev); x.delete(i); return x; });
+  }
+
+  async function bulkOkSuggested() {
+    if (!results) return;
+    const targets = results.bankOnly
+      .map((t, i) => ({ t, i }))
+      .filter(({ i }) => rowDrafts[i] && rowDrafts[i].suggested && !removedKeys.has(i) && !justAddedKeys.has(i) && !manualMatches[i] && !transferKeys[i]);
+    if (targets.length === 0) return;
+    if (!window.confirm(`Add ${targets.length} line${targets.length !== 1 ? 's' : ''} to Finance using the filled-in details? You can undo each one.`)) return;
+    setBulkRunning(true);
+    for (const { t, i } of targets) { await addBankRowToFinance(i, t); }
+    setBulkRunning(false);
   }
 
   async function getCurrentUserName() {
@@ -442,6 +546,10 @@ export default function BankReconciliation() {
       });
     });
     results.bankOnly.forEach((t, i) => {
+      if (transferKeys[i]) {
+        rows.push({ group: 'transfer', date: t.date, amount: t.amount, description: t.description, account: transferKeys[i].account || '' });
+        return;
+      }
       if (manualMatches[i]) {
         rows.push({
           group: 'matched',
@@ -458,7 +566,7 @@ export default function BankReconciliation() {
         date: t.date, amount: t.amount, description: t.description,
         added,
         addedTo: addedRefs[i] || null,
-        draft: { kind: draft.kind, category: draft.category, who: draft.who || '', why: draft.why || '' },
+        draft: { kind: draft.kind, category: draft.category, who: draft.who || '', why: draft.why || '', ref: draft.ref || '' },
       });
     });
     const manualBookIds = new Set(Object.values(manualMatches).map(b => b.id));
@@ -469,6 +577,7 @@ export default function BankReconciliation() {
         category: r.category, kind: r._kind, payee: r.payee || null,
       });
     });
+    if (String(stmtBalance).trim() !== '') rows.push({ group: 'balance', statementBalance: String(stmtBalance).trim() });
     results.unparsed.forEach(u => {
       rows.push({ group: 'unparsed', description: u.description, reason: u.reason });
     });
@@ -527,7 +636,11 @@ export default function BankReconciliation() {
       book: { id: r.bookId },
     }));
     const bankOnlyRows = savedRows.filter(r => r.group === 'bank_only');
-    const bankOnly = bankOnlyRows.map(r => ({ date: r.date, amount: r.amount, description: r.description }));
+    const transferRows = savedRows.filter(r => r.group === 'transfer');
+    const bankOnly = [...bankOnlyRows, ...transferRows].map(r => ({ date: r.date, amount: r.amount, description: r.description }));
+    const newTransfers = {};
+    transferRows.forEach((r, j) => { newTransfers[bankOnlyRows.length + j] = { account: r.account || '' }; });
+    const balRow = savedRows.find(r => r.group === 'balance');
     const booksOnly = savedRows.filter(r => r.group === 'books_only').map(r => ({
       date: r.date, amount: r.amount, description: r.description, category: r.category, _kind: r.kind, payee: r.payee,
     }));
@@ -549,7 +662,8 @@ export default function BankReconciliation() {
     setAddedRefs(newRefs);
     setAddingKeys(new Set());
     setRowAddErrors({});
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all');
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys(newTransfers); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(balRow ? balRow.statementBalance : ''); setBooksBalance(null);
+    loadBooksBalance(full.statement_end_date);
     setActiveFilename(full.filename);
     setRunError('');
     setSaveError('');
@@ -565,12 +679,12 @@ export default function BankReconciliation() {
     setShowConfirmBar(false); setMapping(EMPTY_MAPPING);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
     setActiveFilename(''); setAddedRefs({}); setSaveError(''); setSavedAt(null);
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all');
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setBooksBalance(null);
     if (fileRef.current) fileRef.current.value = '';
   }
 
   const exampleRow = rawRows[0];
-  const bankOnlyOutstandingCount = results ? results.bankOnly.filter((t, i) => !removedKeys.has(i) && !justAddedKeys.has(i) && !manualMatches[i]).length : 0;
+  const bankOnlyOutstandingCount = results ? results.bankOnly.filter((t, i) => !removedKeys.has(i) && !justAddedKeys.has(i) && !manualMatches[i] && !transferKeys[i]).length : 0;
 
   // Live preview so picking a non-numeric column (e.g. Payee, Reference) for
   // an amount field is visible immediately, the same safeguard the date
@@ -812,23 +926,52 @@ export default function BankReconciliation() {
           </div>
 
           {(() => {
+            const sb = String(stmtBalance).trim() === '' ? null : parseFloat(String(stmtBalance).replace(/[^0-9.-]/g, ''));
+            const books = booksBalance && booksBalance.hasOpening ? booksBalance.total : null;
+            const diff = sb != null && !isNaN(sb) && books != null ? Math.round((sb - books) * 100) / 100 : null;
+            return (
+              <div className="panel" style={{ marginBottom: 20 }}>
+                <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  <div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Statement balance{results ? ` on ${fmt(results.maxDate)}` : ''}</div>
+                    <input className="form-input" style={{ width: 160, padding: '6px 10px', fontSize: 14 }} inputMode="decimal" placeholder="From your bank" value={stmtBalance} onChange={e => setStmtBalance(e.target.value)} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Balance in MaraeHub</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text1)' }}>{books != null ? fmtMoney(books) : '—'}</div>
+                  </div>
+                  <div style={{ fontSize: 13 }}>
+                    {booksBalance && !booksBalance.hasOpening && <span style={{ color: 'var(--text3)' }}>Set this year's opening balance in Finance to see the MaraeHub balance.</span>}
+                    {diff != null && (diff === 0
+                      ? <span style={{ color: 'var(--brand)', fontWeight: 600 }}>✅ Balances agree</span>
+                      : <span style={{ color: 'var(--danger)', fontWeight: 600 }}>Different by {fmtMoney(diff)}. Lines still to do explain this.</span>)}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {(() => {
             // Xero layout: bank statement on the LEFT, MaraeHub records on the
             // RIGHT, with Create / Match / Note tabs on each open line.
             const manualIds = new Set(Object.values(manualMatches).map(b => b.id));
             const allLines = [
               ...results.matched.map(m => ({ type: 'matched', date: m.bank.date, amount: m.bank.amount, description: m.bank.description, book: m.book })),
-              ...results.bankOnly.map((t, i) => (manualMatches[i]
-                ? { type: 'matched', manual: true, date: t.date, amount: t.amount, description: t.description, book: manualMatches[i] }
-                : { type: 'open', i, t, date: t.date, amount: t.amount, description: t.description })),
+              ...results.bankOnly.map((t, i) => (transferKeys[i]
+                ? { type: 'transfer', i, date: t.date, amount: t.amount, description: t.description, account: transferKeys[i].account }
+                : manualMatches[i]
+                  ? { type: 'matched', manual: true, i, date: t.date, amount: t.amount, description: t.description, book: manualMatches[i] }
+                  : { type: 'open', i, t, date: t.date, amount: t.amount, description: t.description })),
             ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
             const total = allLines.length;
             const doneCount = results.matched.length + (results.bankOnly.length - bankOnlyOutstandingCount);
             const pct = total ? Math.round((doneCount / total) * 100) : 100;
-            const suggestedCount = results.bankOnly.filter((t, i) => rowDrafts[i] && rowDrafts[i].suggested && !removedKeys.has(i) && !justAddedKeys.has(i) && !manualMatches[i]).length;
+            const suggestedCount = results.bankOnly.filter((t, i) => rowDrafts[i] && rowDrafts[i].suggested && !removedKeys.has(i) && !justAddedKeys.has(i) && !manualMatches[i] && !transferKeys[i]).length;
+            const linkBtn = { background: 'none', border: 'none', color: 'var(--brand)', fontSize: 12, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 };
             const q = search.trim().toLowerCase();
-            const isDone = ln => ln.type === 'matched' || justAddedKeys.has(ln.i);
+            const isDone = ln => ln.type === 'matched' || ln.type === 'transfer' || justAddedKeys.has(ln.i);
             const lines = allLines.filter(ln => {
-              if (ln.type === 'open' && removedKeys.has(ln.i)) return false;
+              if (ln.type === 'open' && removedKeys.has(ln.i) && !justAddedKeys.has(ln.i)) return false;
               if (filterMode === 'todo' && isDone(ln)) return false;
               if (filterMode === 'done' && !isDone(ln)) return false;
               if (!q) return true;
@@ -871,6 +1014,11 @@ export default function BankReconciliation() {
                       value={search}
                       onChange={e => setSearch(e.target.value)}
                     />
+                    {suggestedCount > 0 && (
+                      <button type="button" className="btn-primary" disabled={bulkRunning} onClick={bulkOkSuggested} style={{ padding: '6px 14px', fontSize: 12, cursor: bulkRunning ? 'not-allowed' : 'pointer' }}>
+                        {bulkRunning ? 'Adding…' : `OK all filled-in lines (${suggestedCount})`}
+                      </button>
+                    )}
                     <select className="form-input" style={{ width: 'auto', padding: '6px 10px', fontSize: 12 }} value={filterMode} onChange={e => setFilterMode(e.target.value)}>
                       <option value="all">All lines</option>
                       <option value="todo">To do</option>
@@ -904,6 +1052,25 @@ export default function BankReconciliation() {
                                 {b.description ? b.description : 'A Finance record with the same date and amount'}
                                 {b.category ? ` · ${b.category}` : ''}
                               </div>
+                              {ln.manual && (
+                                <div style={{ marginTop: 6 }}>
+                                  <button type="button" style={linkBtn} onClick={() => setManualMatches(prev => { const x = { ...prev }; delete x[ln.i]; return x; })}>Unmatch</button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+                      if (ln.type === 'transfer') {
+                        return (
+                          <div key={`t${ln.i}`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            {bankSide(ln, ln.description)}
+                            <div style={{ ...rightBox, background: '#e8f4ef', borderLeft: '3px solid var(--brand)' }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>↔ Transfer{ln.account ? ` — ${ln.account}` : ''}</div>
+                              <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>Not counted as income or expense.</div>
+                              <div style={{ marginTop: 6 }}>
+                                <button type="button" style={linkBtn} onClick={() => setTransferKeys(prev => { const x = { ...prev }; delete x[ln.i]; return x; })}>Undo</button>
+                              </div>
                             </div>
                           </div>
                         );
@@ -915,6 +1082,9 @@ export default function BankReconciliation() {
                             {bankSide(ln, t.description)}
                             <div style={{ ...rightBox, background: '#e8f4ef', borderLeft: '3px solid var(--brand)' }}>
                               <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ Added to Finance</div>
+                              <div style={{ marginTop: 6 }}>
+                                <button type="button" style={linkBtn} disabled={undoingKeys.has(i)} onClick={() => undoAdded(i)}>{undoingKeys.has(i) ? 'Undoing…' : 'Undo'}</button>
+                              </div>
                             </div>
                           </div>
                         );
@@ -934,7 +1104,7 @@ export default function BankReconciliation() {
                           {bankSide(ln, t.description)}
                           <div style={{ ...rightBox, background: '#faeae7', borderLeft: '3px solid var(--danger)' }}>
                             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                              {[['create', 'Create'], ['match', 'Match'], ['note', 'Note']].map(([k, lbl]) => (
+                              {[['create', 'Create'], ['match', 'Match'], ['split', 'Split'], ['transfer', 'Transfer'], ['note', 'Note']].map(([k, lbl]) => (
                                 <button key={k} type="button" style={tabBtn(tab === k)} onClick={() => setCardTab(prev => ({ ...prev, [i]: k }))}>{lbl}</button>
                               ))}
                             </div>
@@ -958,6 +1128,15 @@ export default function BankReconciliation() {
                                 <div>
                                   <div style={label}>Why</div>
                                   <input className="form-input" style={field} placeholder="What it was for" value={draft.why || ''} onChange={e => setDraft(i, t, { why: e.target.value })} />
+                                </div>
+                                <div>
+                                  <button type="button" style={linkBtn} onClick={() => setDetailsOpen(prev => ({ ...prev, [i]: !prev[i] }))}>{detailsOpen[i] ? 'Hide details' : 'Add details'}</button>
+                                  {detailsOpen[i] && (
+                                    <div style={{ marginTop: 8 }}>
+                                      <div style={label}>Reference</div>
+                                      <input className="form-input" style={field} placeholder={t.description || 'Reference'} value={draft.ref || ''} onChange={e => setDraft(i, t, { ref: e.target.value })} />
+                                    </div>
+                                  )}
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                                   <select className="form-input" style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }} value={draft.gst || 'none'} onChange={e => setDraft(i, t, { gst: e.target.value })}>
@@ -984,6 +1163,46 @@ export default function BankReconciliation() {
                                     <button type="button" className="btn-primary" style={{ padding: '4px 14px', fontSize: 12, cursor: 'pointer', flexShrink: 0 }} onClick={() => setManualMatches(prev => ({ ...prev, [i]: r }))}>OK</button>
                                   </div>
                                 ))}
+                              </div>
+                            )}
+                            {tab === 'split' && (() => {
+                              const splits = draft.splits || [{ amount: '', category: 'Other', why: '' }, { amount: '', category: 'Other', why: '' }];
+                              const setSplits = next => setDraft(i, t, { splits: next });
+                              const usedCents = splits.reduce((a, p) => a + (Math.round(parseFloat(p.amount || 0) * 100) || 0), 0);
+                              const leftCents = Math.round(Math.abs(t.amount) * 100) - usedCents;
+                              return (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                  <div>
+                                    <div style={label}>Who</div>
+                                    <input className="form-input" style={field} placeholder="Who paid or was paid" value={draft.who || ''} onChange={e => setDraft(i, t, { who: e.target.value })} />
+                                  </div>
+                                  {splits.map((p, k) => (
+                                    <div key={k} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                      <input className="form-input" style={{ ...field, flex: '0 0 90px', width: 90 }} placeholder="Amount" inputMode="decimal" value={p.amount} onChange={e => setSplits(splits.map((x, j) => (j === k ? { ...x, amount: e.target.value } : x)))} />
+                                      <select className="form-input" style={{ ...field, flex: '1 1 130px', width: 'auto' }} value={p.category} onChange={e => setSplits(splits.map((x, j) => (j === k ? { ...x, category: e.target.value } : x)))}>
+                                        {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                                      </select>
+                                      <input className="form-input" style={{ ...field, flex: '1 1 120px', width: 'auto' }} placeholder="Why" value={p.why} onChange={e => setSplits(splits.map((x, j) => (j === k ? { ...x, why: e.target.value } : x)))} />
+                                    </div>
+                                  ))}
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                    <button type="button" style={linkBtn} onClick={() => setSplits([...splits, { amount: '', category: 'Other', why: '' }])}>+ Add a part</button>
+                                    <span style={{ fontSize: 12, color: leftCents === 0 ? 'var(--brand)' : 'var(--text3)' }}>{leftCents === 0 ? 'Adds up' : `${fmtMoney(leftCents / 100)} left`}</span>
+                                    <button type="button" onClick={() => addSplitToFinance(i, t)} disabled={adding} className="btn-primary" style={{ padding: '6px 24px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}>{adding ? 'Adding…' : 'OK'}</button>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                            {tab === 'transfer' && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <div style={{ fontSize: 12, color: 'var(--text2)' }}>Money moved between your own accounts. It is ticked off here and not counted as income or expense.</div>
+                                <div>
+                                  <div style={label}>To or from which account</div>
+                                  <input className="form-input" style={field} placeholder="e.g. Savings" value={draft.transferTo || ''} onChange={e => setDraft(i, t, { transferTo: e.target.value })} />
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                  <button type="button" className="btn-primary" style={{ padding: '6px 24px', fontSize: 12, cursor: 'pointer' }} onClick={() => setTransferKeys(prev => ({ ...prev, [i]: { account: (draft.transferTo || '').trim() } }))}>OK</button>
+                                </div>
                               </div>
                             )}
                             {tab === 'note' && (
