@@ -279,7 +279,7 @@ export default function BankReconciliation() {
   }
 
   function getDraft(i, t) {
-    return rowDrafts[i] || { kind: t.amount >= 0 ? 'income' : 'expense', category: 'Other' };
+    return rowDrafts[i] || { kind: t.amount >= 0 ? 'income' : 'expense', category: 'Other', who: '', why: '' };
   }
 
   function setDraft(i, t, patch) {
@@ -291,13 +291,17 @@ export default function BankReconciliation() {
     setAddingKeys(prev => new Set(prev).add(i));
     setRowAddErrors(prev => ({ ...prev, [i]: '' }));
     const table = draft.kind === 'income' ? 'finance_income' : 'finance_expenses';
+    const who = (draft.who || '').trim();
+    const why = (draft.why || '').trim();
     const payload = {
       date: t.date,
-      description: t.description || '(no description)',
+      description: why || t.description || '(no description)',
       amount: Math.abs(t.amount),
       category: draft.category,
       status: draft.kind === 'income' ? 'Confirmed' : 'Paid',
+      reference: t.description || null,
       notes: 'Added from bank reconciliation',
+      ...(who ? (draft.kind === 'income' ? { payer: who } : { payee: who }) : {}),
     };
     const { data, error } = await supabase.from(table).insert(payload).select('id').single();
     setAddingKeys(prev => { const s = new Set(prev); s.delete(i); return s; });
@@ -341,7 +345,7 @@ export default function BankReconciliation() {
         date: t.date, amount: t.amount, description: t.description,
         added,
         addedTo: addedRefs[i] || null,
-        draft: { kind: draft.kind, category: draft.category },
+        draft: { kind: draft.kind, category: draft.category, who: draft.who || '', why: draft.why || '' },
       });
     });
     results.booksOnly.forEach(r => {
@@ -452,7 +456,6 @@ export default function BankReconciliation() {
   const exampleRow = rawRows[0];
   const compareDisabled = !mappingConfirmed || running;
   const bankOnlyOutstandingCount = results ? results.bankOnly.filter((t, i) => !removedKeys.has(i) && !justAddedKeys.has(i)).length : 0;
-  const bankOnlyVisibleCount = results ? results.bankOnly.filter((t, i) => !removedKeys.has(i)).length : 0;
 
   // Live preview so picking a non-numeric column (e.g. Payee, Reference) for
   // an amount field is visible immediately, the same safeguard the date
@@ -707,88 +710,122 @@ export default function BankReconciliation() {
             </div>
           </div>
 
-          <div className="panel" style={{ marginBottom: 20 }}>
-            <SectionHeader icon="✅" title="Matched" count={results.matched.length} />
-            <div style={{ fontSize: 12, color: 'var(--text3)' }}>
-              {results.matched.length === 0
-                ? 'No transactions matched — check the results below.'
-                : `${results.matched.length} bank transaction${results.matched.length !== 1 ? 's' : ''} between ${fmt(results.minDate)} and ${fmt(results.maxDate)} matched an existing Finance record.`}
-            </div>
-          </div>
-
-          <div className="panel" style={{ marginBottom: 20, borderLeft: bankOnlyOutstandingCount > 0 ? '4px solid var(--danger)' : undefined }}>
-            <SectionHeader icon="⚠️" title="On the bank statement, not recorded in Finance" count={bankOnlyOutstandingCount} />
-            {bankOnlyVisibleCount === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--text3)', fontStyle: 'italic' }}>Every bank transaction in this file is already recorded.</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {results.bankOnly.map((t, i) => {
-                  if (removedKeys.has(i)) return null;
-                  if (justAddedKeys.has(i)) {
-                    return (
-                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#e8f4ef', borderRadius: 7, borderLeft: '3px solid var(--brand)' }}>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ Added to Finance — {t.description || '(no description)'}</span>
-                      </div>
-                    );
-                  }
-                  const draft = getDraft(i, t);
-                  const categories = draft.kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-                  const adding = addingKeys.has(i);
-                  return (
-                    <div key={i} style={{ padding: '10px 12px', background: '#faeae7', borderRadius: 7, borderLeft: '3px solid var(--danger)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)' }}>{t.description || '(no description)'}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(t.date)}</div>
-                        </div>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: t.amount >= 0 ? 'var(--brand)' : 'var(--danger)' }}>
-                          {t.amount >= 0 ? '+' : '-'}{fmtMoney(t.amount)}
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>
-                          {['income', 'expense'].map(k => (
-                            <button
-                              key={k}
-                              type="button"
-                              onClick={() => setDraft(i, t, { kind: k, category: 'Other' })}
-                              style={{
-                                padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: 'pointer', border: 'none',
-                                background: draft.kind === k ? 'var(--brand)' : 'var(--surface)',
-                                color: draft.kind === k ? '#fff' : 'var(--text2)',
-                              }}
-                            >
-                              {k === 'income' ? 'Income' : 'Expense'}
-                            </button>
-                          ))}
-                        </div>
-                        <select
-                          className="form-input"
-                          style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }}
-                          value={draft.category}
-                          onChange={e => setDraft(i, t, { category: e.target.value })}
-                        >
-                          {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() => addBankRowToFinance(i, t)}
-                          disabled={adding}
-                          className="btn-primary"
-                          style={{ padding: '5px 14px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}
-                        >
-                          {adding ? 'Adding…' : '➕ Add to Finance'}
-                        </button>
-                      </div>
-                      {rowAddErrors[i] && (
-                        <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 6 }}>{rowAddErrors[i]}</div>
-                      )}
+          {(() => {
+            // One list in date order, the way Xero shows it: every bank line,
+            // with matched ones ticked and open ones ready to fill in and OK.
+            const lines = [
+              ...results.matched.map(m => ({ type: 'matched', date: m.bank.date, amount: m.bank.amount, description: m.bank.description, book: m.book })),
+              ...results.bankOnly.map((t, i) => ({ type: 'open', i, t, date: t.date, amount: t.amount, description: t.description })),
+            ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+            const total = lines.length;
+            const doneCount = results.matched.length + (results.bankOnly.length - bankOnlyOutstandingCount);
+            const pct = total ? Math.round((doneCount / total) * 100) : 100;
+            const colHead = { fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em' };
+            return (
+              <div className="panel" style={{ marginBottom: 20 }}>
+                <SectionHeader icon="🏦" title="Bank statement lines" count={total} />
+                <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 6 }}>
+                  {doneCount} of {total} done · {bankOnlyOutstandingCount} to do
+                </div>
+                <div style={{ height: 6, background: 'var(--surface2)', borderRadius: 4, marginBottom: 14, overflow: 'hidden' }}>
+                  <div style={{ width: `${pct}%`, height: '100%', background: 'var(--brand)' }} />
+                </div>
+                {total === 0 ? (
+                  <div style={{ fontSize: 13, color: 'var(--text3)', fontStyle: 'italic' }}>No bank lines in this file.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 8, padding: '0 12px' }}>
+                      <div style={{ ...colHead, flex: 1 }}>Date and bank text</div>
+                      <div style={{ ...colHead, width: 90, textAlign: 'right' }}>Spent</div>
+                      <div style={{ ...colHead, width: 90, textAlign: 'right' }}>Received</div>
                     </div>
-                  );
-                })}
+                    {lines.map((ln, idx) => {
+                      const money = (
+                        <>
+                          <div style={{ width: 90, textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--danger)' }}>{ln.amount < 0 ? fmtMoney(ln.amount) : ''}</div>
+                          <div style={{ width: 90, textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--brand)' }}>{ln.amount > 0 ? fmtMoney(ln.amount) : ''}</div>
+                        </>
+                      );
+                      if (ln.type === 'matched') {
+                        return (
+                          <div key={`m${idx}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#e8f4ef', borderRadius: 7, borderLeft: '3px solid var(--brand)' }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ {ln.description || '(no description)'}</div>
+                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(ln.date)} · Matched{ln.book && ln.book.description ? ` to ${ln.book.description}` : ' to a Finance record'}</div>
+                            </div>
+                            {money}
+                          </div>
+                        );
+                      }
+                      const { i, t } = ln;
+                      if (removedKeys.has(i)) return null;
+                      if (justAddedKeys.has(i)) {
+                        return (
+                          <div key={`o${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#e8f4ef', borderRadius: 7, borderLeft: '3px solid var(--brand)' }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ {t.description || '(no description)'}</div>
+                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(t.date)} · Added to Finance</div>
+                            </div>
+                            {money}
+                          </div>
+                        );
+                      }
+                      const draft = getDraft(i, t);
+                      const categories = draft.kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+                      const adding = addingKeys.has(i);
+                      return (
+                        <div key={`o${i}`} style={{ padding: '10px 12px', background: '#faeae7', borderRadius: 7, borderLeft: '3px solid var(--danger)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)' }}>{t.description || '(no description)'}</div>
+                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(t.date)}</div>
+                            </div>
+                            {money}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <input
+                              className="form-input"
+                              style={{ flex: '1 1 140px', minWidth: 120, padding: '5px 10px', fontSize: 12 }}
+                              placeholder="Who"
+                              value={draft.who || ''}
+                              onChange={e => setDraft(i, t, { who: e.target.value })}
+                            />
+                            <select
+                              className="form-input"
+                              style={{ flex: '1 1 160px', minWidth: 140, padding: '5px 10px', fontSize: 12 }}
+                              value={draft.category}
+                              onChange={e => setDraft(i, t, { category: e.target.value })}
+                            >
+                              {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            <input
+                              className="form-input"
+                              style={{ flex: '2 1 200px', minWidth: 160, padding: '5px 10px', fontSize: 12 }}
+                              placeholder="Why"
+                              value={draft.why || ''}
+                              onChange={e => setDraft(i, t, { why: e.target.value })}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => addBankRowToFinance(i, t)}
+                              disabled={adding}
+                              className="btn-primary"
+                              style={{ padding: '5px 18px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}
+                            >
+                              {adding ? 'Adding…' : 'OK'}
+                            </button>
+                          </div>
+                          {rowAddErrors[i] && (
+                            <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 6 }}>{rowAddErrors[i]}</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           <div className="panel" style={{ marginBottom: 20, borderLeft: results.booksOnly.length > 0 ? '4px solid var(--warning)' : undefined }}>
             <SectionHeader icon="⚠️" title="In Finance, not on the bank statement" count={results.booksOnly.length} />
