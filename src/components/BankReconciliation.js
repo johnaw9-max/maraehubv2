@@ -54,8 +54,49 @@ function parseDate(raw, format) {
   return `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
 }
 
+// Reads the file's own column names and sample values and sets everything up,
+// the way Xero does, so the trustee does not have to map anything. Returns null
+// when it cannot be sure, and the normal mapping screen is used instead.
+function detectMapping(headers, rows) {
+  const norm = h => String(h).toLowerCase().trim();
+  const find = (test) => headers.find(h => test(norm(h)));
+  const dateColumn = find(h => h === 'date') || find(h => h === 'transaction date') || find(h => h.includes('date') && !h.includes('process') && !h.includes('post'));
+  let amountColumn = find(h => h === 'amount') || find(h => /^(transaction )?amount\b/.test(h));
+  let debitColumn = '', creditColumn = '';
+  let amountMode = 'single';
+  if (!amountColumn) {
+    debitColumn = find(h => /^(debit|withdrawal|money out|paid out)/.test(h)) || '';
+    creditColumn = find(h => /^(credit|deposit|money in|paid in)/.test(h)) || '';
+    if (debitColumn && creditColumn) amountMode = 'debitCredit';
+    else return null;
+  }
+  const wanted = ['payee', 'particulars', 'reference', 'description', 'details', 'narrative', 'memo', 'transaction details'];
+  const descriptionColumns = wanted.map(w => headers.find(h => norm(h) === w)).filter(Boolean);
+  if (!dateColumn || descriptionColumns.length === 0) return null;
+
+  const samples = rows.slice(0, 25).map(r => String(r[dateColumn] || '').trim()).filter(Boolean);
+  if (samples.length === 0) return null;
+  const partsOf = v => v.split(/[/-]/).map(x => parseInt(x, 10));
+  let dateFormat = 'DD/MM/YYYY';
+  if (samples.every(v => /^\d{4}-\d{1,2}-\d{1,2}$/.test(v))) dateFormat = 'YYYY-MM-DD';
+  else if (samples.some(v => partsOf(v)[1] > 12)) dateFormat = 'MM/DD/YYYY';
+  if (!samples.every(v => parseDate(v, dateFormat))) return null;
+
+  const mapping = {
+    descriptionColumn: descriptionColumns[0], descriptionColumns,
+    dateColumn, dateFormat, amountMode,
+    amountColumn: amountColumn || '', debitColumn, creditColumn,
+  };
+  const good = rows.slice(0, 25).some(r => {
+    if (amountMode === 'single') return parseAmount(r[amountColumn]) != null;
+    return parseAmount(r[debitColumn]) != null || parseAmount(r[creditColumn]) != null;
+  });
+  return good ? mapping : null;
+}
+
 function mappingUsable(m, headers) {
   if (!m || !m.dateColumn || !m.descriptionColumn) return false;
+  if (m.descriptionColumn === m.dateColumn) return false;
   if (!headers.includes(m.dateColumn) || !headers.includes(m.descriptionColumn)) return false;
   if (m.amountMode === 'debitCredit') return headers.includes(m.debitColumn) && headers.includes(m.creditColumn);
   return headers.includes(m.amountColumn);
@@ -159,7 +200,14 @@ export default function BankReconciliation() {
         const hdrs = res.meta.fields || [];
         setHeaders(hdrs);
         setRawRows(res.data || []);
-        if (savedMapping && mappingUsable(savedMapping, hdrs)) {
+        const detected = detectMapping(hdrs, res.data || []);
+        if (detected) {
+          setMapping(detected);
+          setShowConfirmBar(false);
+          setMappingMismatch(false);
+          setMappingConfirmed(true);
+          runReconciliation({ rows: res.data || [], map: detected });
+        } else if (savedMapping && mappingUsable(savedMapping, hdrs)) {
           setMapping(savedMapping);
           setShowConfirmBar(true);
           setMappingMismatch(false);
@@ -208,21 +256,23 @@ export default function BankReconciliation() {
     setRunError('');
   }
 
-  function normalizeRows() {
+  function normalizeRows(rows = rawRows, m = mapping) {
     const normalized = [];
     const unparsed = [];
-    rawRows.forEach((row, i) => {
-      const date = parseDate(row[mapping.dateColumn], mapping.dateFormat);
+    rows.forEach((row, i) => {
+      const date = parseDate(row[m.dateColumn], m.dateFormat);
       let amount;
-      if (mapping.amountMode === 'debitCredit') {
-        const debit = parseAmount(row[mapping.debitColumn]);
-        const credit = parseAmount(row[mapping.creditColumn]);
+      if (m.amountMode === 'debitCredit') {
+        const debit = parseAmount(row[m.debitColumn]);
+        const credit = parseAmount(row[m.creditColumn]);
         amount = (credit ? Math.abs(credit) : 0) - (debit ? Math.abs(debit) : 0);
         if (!debit && !credit) amount = null;
       } else {
-        amount = parseAmount(row[mapping.amountColumn]);
+        amount = parseAmount(row[m.amountColumn]);
       }
-      const description = (row[mapping.descriptionColumn] || '').toString().trim();
+      const description = (m.descriptionColumns && m.descriptionColumns.length
+        ? m.descriptionColumns.map(c => (row[c] || '').toString().trim()).filter(Boolean).join(' · ')
+        : (row[m.descriptionColumn] || '').toString().trim());
       if (!date || amount == null || amount === 0) {
         unparsed.push({ rowIndex: i, description, reason: !date ? 'Could not read date' : amount == null ? 'Could not read amount' : 'Zero amount' });
       } else {
@@ -232,12 +282,12 @@ export default function BankReconciliation() {
     return { normalized, unparsed };
   }
 
-  async function runReconciliation() {
-    if (!mappingConfirmed) return;
+  async function runReconciliation(override) {
+    if (!override && !mappingConfirmed) return;
     setRunning(true); setRunError(''); setResults(null);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
     setAddedRefs({}); setSaveError(''); setSavedAt(null);
-    const { normalized, unparsed } = normalizeRows();
+    const { normalized, unparsed } = override ? normalizeRows(override.rows, override.map) : normalizeRows();
     if (normalized.length === 0) {
       setRunError('No rows could be read with this mapping — check your column and date-format selections.');
       setRunning(false);
@@ -574,8 +624,8 @@ export default function BankReconciliation() {
       {headers.length > 0 && mappingConfirmed && (
         <div className="panel" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ fontSize: 13 }}>
-            <span style={{ fontWeight: 600, color: 'var(--brand)' }}>✅ Mapping confirmed</span>
-            <span style={{ color: 'var(--text3)' }}> — Date: {mapping.dateColumn} ({mapping.dateFormat}) · Description: {mapping.descriptionColumn} · Amount: {mapping.amountMode === 'single' ? mapping.amountColumn : `${mapping.debitColumn} / ${mapping.creditColumn}`}</span>
+            <span style={{ fontWeight: 600, color: 'var(--brand)' }}>✅ File read</span>
+            <span style={{ color: 'var(--text3)' }}> — Date: {mapping.dateColumn} ({mapping.dateFormat}) · Description: {(mapping.descriptionColumns && mapping.descriptionColumns.length ? mapping.descriptionColumns : [mapping.descriptionColumn]).join(' + ')} · Amount: {mapping.amountMode === 'single' ? mapping.amountColumn : `${mapping.debitColumn} / ${mapping.creditColumn}`}</span>
           </div>
           <button type="button" onClick={changeMapping} style={{ background: 'none', border: 'none', color: 'var(--brand)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Change mapping</button>
         </div>
@@ -669,7 +719,7 @@ export default function BankReconciliation() {
         <div style={{ marginBottom: 20 }}>
           <button
             type="button"
-            onClick={runReconciliation}
+            onClick={() => runReconciliation()}
             disabled={compareDisabled}
             className={compareDisabled ? '' : 'btn-primary'}
             title={!mappingConfirmed ? 'Confirm the column mapping above first' : undefined}
