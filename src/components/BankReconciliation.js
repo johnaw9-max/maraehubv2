@@ -748,8 +748,9 @@ export default function BankReconciliation() {
           </div>
 
           {(() => {
-            // One list in date order, the way Xero shows it: every bank line,
-            // with matched ones ticked and open ones ready to fill in and OK.
+            // Xero layout: bank statement on the LEFT, MaraeHub records on the
+            // RIGHT. Matched lines are ticked; open lines get Who / What / Why
+            // and an OK button on the right.
             const lines = [
               ...results.matched.map(m => ({ type: 'matched', date: m.bank.date, amount: m.bank.amount, description: m.bank.description, book: m.book })),
               ...results.bankOnly.map((t, i) => ({ type: 'open', i, t, date: t.date, amount: t.amount, description: t.description })),
@@ -758,6 +759,25 @@ export default function BankReconciliation() {
             const doneCount = results.matched.length + (results.bankOnly.length - bankOnlyOutstandingCount);
             const pct = total ? Math.round((doneCount / total) * 100) : 100;
             const colHead = { fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em' };
+            const label = { fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 };
+            const leftBox = { flex: '1 1 260px', minWidth: 0, padding: '10px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 7 };
+            const rightBox = { flex: '1.4 1 320px', minWidth: 0, padding: '10px 12px', borderRadius: 7 };
+            const bankSide = (ln, desc) => (
+              <div style={leftBox}>
+                <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 2 }}>{fmt(ln.date)}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)', marginBottom: 8, wordBreak: 'break-word' }}>{desc || '(no description)'}</div>
+                <div style={{ display: 'flex', gap: 16 }}>
+                  <div>
+                    <div style={label}>Spent</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--danger)', minHeight: 20 }}>{ln.amount < 0 ? fmtMoney(ln.amount) : ''}</div>
+                  </div>
+                  <div>
+                    <div style={label}>Received</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--brand)', minHeight: 20 }}>{ln.amount > 0 ? fmtMoney(ln.amount) : ''}</div>
+                  </div>
+                </div>
+              </div>
+            );
             return (
               <div className="panel" style={{ marginBottom: 20 }}>
                 <SectionHeader icon="🏦" title="Bank statement lines" count={total} />
@@ -770,27 +790,24 @@ export default function BankReconciliation() {
                 {total === 0 ? (
                   <div style={{ fontSize: 13, color: 'var(--text3)', fontStyle: 'italic' }}>No bank lines in this file.</div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div style={{ display: 'flex', gap: 8, padding: '0 12px' }}>
-                      <div style={{ ...colHead, flex: 1 }}>Date and bank text</div>
-                      <div style={{ ...colHead, width: 90, textAlign: 'right' }}>Spent</div>
-                      <div style={{ ...colHead, width: 90, textAlign: 'right' }}>Received</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 12px' }}>
+                      <div style={{ ...colHead, flex: '1 1 260px' }}>Bank statement</div>
+                      <div style={{ ...colHead, flex: '1.4 1 320px' }}>MaraeHub records</div>
                     </div>
                     {lines.map((ln, idx) => {
-                      const money = (
-                        <>
-                          <div style={{ width: 90, textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--danger)' }}>{ln.amount < 0 ? fmtMoney(ln.amount) : ''}</div>
-                          <div style={{ width: 90, textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--brand)' }}>{ln.amount > 0 ? fmtMoney(ln.amount) : ''}</div>
-                        </>
-                      );
                       if (ln.type === 'matched') {
+                        const b = ln.book || {};
                         return (
-                          <div key={`m${idx}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#e8f4ef', borderRadius: 7, borderLeft: '3px solid var(--brand)' }}>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ {ln.description || '(no description)'}</div>
-                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(ln.date)} · Matched{ln.book && ln.book.description ? ` to ${ln.book.description}` : ' to a Finance record'}</div>
+                          <div key={`m${idx}`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            {bankSide(ln, ln.description)}
+                            <div style={{ ...rightBox, background: '#e8f4ef', borderLeft: '3px solid var(--brand)' }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ Matched</div>
+                              <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
+                                {b.description ? b.description : 'A Finance record with the same date and amount'}
+                                {b.category ? ` · ${b.category}` : ''}
+                              </div>
                             </div>
-                            {money}
                           </div>
                         );
                       }
@@ -798,12 +815,11 @@ export default function BankReconciliation() {
                       if (removedKeys.has(i)) return null;
                       if (justAddedKeys.has(i)) {
                         return (
-                          <div key={`o${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#e8f4ef', borderRadius: 7, borderLeft: '3px solid var(--brand)' }}>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ {t.description || '(no description)'}</div>
-                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(t.date)} · Added to Finance</div>
+                          <div key={`o${i}`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            {bankSide(ln, t.description)}
+                            <div style={{ ...rightBox, background: '#e8f4ef', borderLeft: '3px solid var(--brand)' }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>✅ Added to Finance</div>
                             </div>
-                            {money}
                           </div>
                         );
                       }
@@ -811,50 +827,57 @@ export default function BankReconciliation() {
                       const categories = draft.kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
                       const adding = addingKeys.has(i);
                       return (
-                        <div key={`o${i}`} style={{ padding: '10px 12px', background: '#faeae7', borderRadius: 7, borderLeft: '3px solid var(--danger)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)' }}>{t.description || '(no description)'}</div>
-                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fmt(t.date)}</div>
+                        <div key={`o${i}`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          {bankSide(ln, t.description)}
+                          <div style={{ ...rightBox, background: '#faeae7', borderLeft: '3px solid var(--danger)' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                              <div>
+                                <div style={label}>Who</div>
+                                <input
+                                  className="form-input"
+                                  style={{ width: '100%', padding: '5px 10px', fontSize: 12, boxSizing: 'border-box' }}
+                                  placeholder="Who paid or was paid"
+                                  value={draft.who || ''}
+                                  onChange={e => setDraft(i, t, { who: e.target.value })}
+                                />
+                              </div>
+                              <div>
+                                <div style={label}>What</div>
+                                <select
+                                  className="form-input"
+                                  style={{ width: '100%', padding: '5px 10px', fontSize: 12, boxSizing: 'border-box' }}
+                                  value={draft.category}
+                                  onChange={e => setDraft(i, t, { category: e.target.value })}
+                                >
+                                  {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                              </div>
+                              <div>
+                                <div style={label}>Why</div>
+                                <input
+                                  className="form-input"
+                                  style={{ width: '100%', padding: '5px 10px', fontSize: 12, boxSizing: 'border-box' }}
+                                  placeholder="What it was for"
+                                  value={draft.why || ''}
+                                  onChange={e => setDraft(i, t, { why: e.target.value })}
+                                />
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => addBankRowToFinance(i, t)}
+                                  disabled={adding}
+                                  className="btn-primary"
+                                  style={{ padding: '6px 24px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}
+                                >
+                                  {adding ? 'Adding…' : 'OK'}
+                                </button>
+                              </div>
+                              {rowAddErrors[i] && (
+                                <div style={{ fontSize: 11, color: 'var(--danger)' }}>{rowAddErrors[i]}</div>
+                              )}
                             </div>
-                            {money}
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <input
-                              className="form-input"
-                              style={{ flex: '1 1 140px', minWidth: 120, padding: '5px 10px', fontSize: 12 }}
-                              placeholder="Who"
-                              value={draft.who || ''}
-                              onChange={e => setDraft(i, t, { who: e.target.value })}
-                            />
-                            <select
-                              className="form-input"
-                              style={{ flex: '1 1 160px', minWidth: 140, padding: '5px 10px', fontSize: 12 }}
-                              value={draft.category}
-                              onChange={e => setDraft(i, t, { category: e.target.value })}
-                            >
-                              {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
-                            <input
-                              className="form-input"
-                              style={{ flex: '2 1 200px', minWidth: 160, padding: '5px 10px', fontSize: 12 }}
-                              placeholder="Why"
-                              value={draft.why || ''}
-                              onChange={e => setDraft(i, t, { why: e.target.value })}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => addBankRowToFinance(i, t)}
-                              disabled={adding}
-                              className="btn-primary"
-                              style={{ padding: '5px 18px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}
-                            >
-                              {adding ? 'Adding…' : 'OK'}
-                            </button>
-                          </div>
-                          {rowAddErrors[i] && (
-                            <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 6 }}>{rowAddErrors[i]}</div>
-                          )}
                         </div>
                       );
                     })}
