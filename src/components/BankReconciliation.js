@@ -94,6 +94,13 @@ function detectMapping(headers, rows) {
   return good ? mapping : null;
 }
 
+// Bank text with the numbers and punctuation taken out, so "ODC RATES 5770"
+// and "ODC RATES 6737" count as the same payee next time.
+function learnKey(text) {
+  const k = String(text || '').toLowerCase().replace(/[0-9]+/g, ' ').replace(/[^a-z\u00C0-\u024F]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return k.length >= 4 ? k : '';
+}
+
 function mappingUsable(m, headers) {
   if (!m || !m.dateColumn || !m.descriptionColumn) return false;
   if (m.descriptionColumn === m.dateColumn) return false;
@@ -331,6 +338,44 @@ export default function BankReconciliation() {
       ...incomePool.filter(r => !r._claimed).map(r => ({ ...r, _kind: 'income' })),
       ...expensePool.filter(r => !r._claimed).map(r => ({ ...r, _kind: 'expense' })),
     ];
+
+    // Learn from earlier transactions: the same bank text, or the same payee
+    // name, gets the same Who / What / Why filled in. The trustee still checks
+    // each line and presses OK. A failed lookup just means no suggestions.
+    const learn = { income: { byText: {}, names: [] }, expense: { byText: {}, names: [] } };
+    try {
+      const [hInc, hExp] = await Promise.all([
+        supabase.from('finance_income').select('reference,category,description,payer,date').order('date', { ascending: false }).limit(1000),
+        supabase.from('finance_expenses').select('reference,category,description,payee,date').order('date', { ascending: false }).limit(1000),
+      ]);
+      const feed = (rows, kind, nameField) => (rows || []).forEach(r => {
+        const who = r[nameField] || '';
+        const k = learnKey(r.reference);
+        if (k && !learn[kind].byText[k]) learn[kind].byText[k] = { who, category: r.category, why: r.description || '' };
+        const nk = learnKey(who);
+        if (nk && !learn[kind].names.some(n => n.key === nk)) learn[kind].names.push({ key: nk, who, category: r.category, why: r.description || '' });
+      });
+      if (!hInc.error) feed(hInc.data, 'income', 'payer');
+      if (!hExp.error) feed(hExp.data, 'expense', 'payee');
+    } catch (e) { /* no suggestions */ }
+
+    const initialDrafts = {};
+    bankOnly.forEach((t, i) => {
+      const kind = t.amount >= 0 ? 'income' : 'expense';
+      const key = learnKey(t.description);
+      if (!key) return;
+      let hit = learn[kind].byText[key];
+      let from = 'text';
+      if (!hit) {
+        let best = null;
+        learn[kind].names.forEach(n => { if (key.includes(n.key) && (!best || n.key.length > best.key.length)) best = n; });
+        if (best) { hit = best; from = 'name'; }
+      }
+      if (!hit) return;
+      const cats = kind === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      initialDrafts[i] = { kind, category: cats.includes(hit.category) ? hit.category : 'Other', who: hit.who || '', why: hit.why || '', note: '', gst: 'none', suggested: true, from };
+    });
+    setRowDrafts(initialDrafts);
 
     setResults({ matched, bankOnly, booksOnly, unparsed, minDate, maxDate });
     setRunning(false);
@@ -779,6 +824,7 @@ export default function BankReconciliation() {
             const total = allLines.length;
             const doneCount = results.matched.length + (results.bankOnly.length - bankOnlyOutstandingCount);
             const pct = total ? Math.round((doneCount / total) * 100) : 100;
+            const suggestedCount = results.bankOnly.filter((t, i) => rowDrafts[i] && rowDrafts[i].suggested && !removedKeys.has(i) && !justAddedKeys.has(i) && !manualMatches[i]).length;
             const q = search.trim().toLowerCase();
             const isDone = ln => ln.type === 'matched' || justAddedKeys.has(ln.i);
             const lines = allLines.filter(ln => {
@@ -833,7 +879,7 @@ export default function BankReconciliation() {
                   </div>
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 6 }}>
-                  {doneCount} of {total} done · {bankOnlyOutstandingCount} to do
+                  {doneCount} of {total} done · {bankOnlyOutstandingCount} to do{suggestedCount > 0 ? ` · ${suggestedCount} filled in from earlier transactions` : ''}
                 </div>
                 <div style={{ height: 6, background: 'var(--surface2)', borderRadius: 4, marginBottom: 14, overflow: 'hidden' }}>
                   <div style={{ width: `${pct}%`, height: '100%', background: 'var(--brand)' }} />
@@ -894,6 +940,11 @@ export default function BankReconciliation() {
                             </div>
                             {tab === 'create' && (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {draft.suggested && (
+                                  <div style={{ fontSize: 11, color: '#1a4a3a', background: '#e8f4ef', borderRadius: 6, padding: '4px 10px' }}>
+                                    {draft.from === 'name' ? 'Filled in from earlier payments to this payee — check it, then OK.' : 'Filled in from an earlier transaction — check it, then OK.'}
+                                  </div>
+                                )}
                                 <div>
                                   <div style={label}>Who</div>
                                   <input className="form-input" style={field} placeholder="Who paid or was paid" value={draft.who || ''} onChange={e => setDraft(i, t, { who: e.target.value })} />
