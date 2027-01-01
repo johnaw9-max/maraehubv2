@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
-import { periodDates, buildAccountTransactions, sectionsToCsv } from '../lib/accountTransactions';
+import { buildAccountTransactions, sectionsToCsv } from '../lib/accountTransactions';
 
 function fmtMoney(n) {
   const abs = Math.abs(n);
@@ -22,22 +22,12 @@ async function fetchAllPages(makeQuery) {
   return out;
 }
 
-const PERIODS = [
-  { key: 'this_month', label: 'This month' },
-  { key: 'last_month', label: 'Last month' },
-  { key: 'this_fy', label: 'This financial year' },
-  { key: 'prev_fy', label: 'Last financial year' },
-  { key: 'custom', label: 'Custom range' },
-];
-
 // Xero-style Account Transactions, read from the ledger. Read only.
-export default function AccountTransactions() {
+// The date range comes from the Period chosen at the top of the Reports page.
+export default function AccountTransactions({ from, to }) {
   const [accounts, setAccounts] = useState([]);
   const [selectedIds, setSelectedIds] = useState(null); // null = all accounts
   const [accountSearch, setAccountSearch] = useState('');
-  const [period, setPeriod] = useState('this_month');
-  const [customFrom, setCustomFrom] = useState('');
-  const [customTo, setCustomTo] = useState('');
   const [onlyWith, setOnlyWith] = useState(true);
   const [data, setData] = useState(null); // { entries, opening, from, to }
   const [loading, setLoading] = useState(false);
@@ -52,10 +42,10 @@ export default function AccountTransactions() {
     })();
   }, []);
 
-  const range = period === 'custom' ? { from: customFrom, to: customTo } : periodDates(period);
+  const range = { from, to };
 
   async function run() {
-    if (!range.from || !range.to) { setError('Pick a start date and an end date.'); return; }
+    if (!range.from || !range.to || range.from > range.to) { setData(null); return; }
     setLoading(true); setError('');
     try {
       const entries = await fetchAllPages(() => supabase
@@ -83,7 +73,7 @@ export default function AccountTransactions() {
     setLoading(false);
   }
 
-  useEffect(() => { if (period !== 'custom') run(); }, [period]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { run(); }, [from, to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sections = useMemo(() => (data
     ? buildAccountTransactions({ accounts, entries: data.entries, opening: data.opening, selectedIds, onlyWithTransactions: onlyWith })
@@ -119,18 +109,6 @@ export default function AccountTransactions() {
       </div>
 
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 14 }}>
-        <div>
-          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Date range</div>
-          <select className="form-input" style={{ padding: '6px 10px', fontSize: 12 }} value={period} onChange={e => setPeriod(e.target.value)}>
-            {PERIODS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-        </div>
-        {period === 'custom' && (
-          <>
-            <input type="date" className="form-input" style={{ padding: '6px 10px', fontSize: 12 }} value={customFrom} onChange={e => setCustomFrom(e.target.value)} />
-            <input type="date" className="form-input" style={{ padding: '6px 10px', fontSize: 12 }} value={customTo} onChange={e => setCustomTo(e.target.value)} />
-          </>
-        )}
         <div style={{ position: 'relative' }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Accounts</div>
           <button type="button" className="btn-secondary" style={{ padding: '6px 12px', fontSize: 12, cursor: 'pointer' }} onClick={() => setOpen(o => !o)}>
