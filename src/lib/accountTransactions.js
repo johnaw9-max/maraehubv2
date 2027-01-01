@@ -2,26 +2,6 @@
 // period with a running balance, the way Xero's report lays it out.
 // Pure functions only, so they can be tested without a database.
 
-export function periodDates(key, today = new Date()) {
-  const y = today.getFullYear();
-  const m = today.getMonth();
-  const pad = n => String(n).padStart(2, '0');
-  const ymd = (yy, mm, dd) => `${yy}-${pad(mm + 1)}-${pad(dd)}`;
-  const lastDay = (yy, mm) => new Date(yy, mm + 1, 0).getDate();
-  const fy = m >= 3 ? y : y - 1; // financial year starts 1 April
-  switch (key) {
-    case 'last_month': {
-      const lm = m === 0 ? 11 : m - 1;
-      const ly = m === 0 ? y - 1 : y;
-      return { from: ymd(ly, lm, 1), to: ymd(ly, lm, lastDay(ly, lm)) };
-    }
-    case 'this_fy': return { from: `${fy}-04-01`, to: `${fy + 1}-03-31` };
-    case 'prev_fy': return { from: `${fy - 1}-04-01`, to: `${fy}-03-31` };
-    case 'this_month':
-    default: return { from: ymd(y, m, 1), to: ymd(y, m, lastDay(y, m)) };
-  }
-}
-
 const TYPE_LABEL = { recognition: 'Recorded', clearing: 'Paid', void: 'Reversed', manual: 'Manual' };
 
 export function entryTypeLabel(t) { return TYPE_LABEL[t] || t || ''; }

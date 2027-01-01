@@ -1863,7 +1863,10 @@ ${noActivity ? '<p style="font-size:12px;color:#a63020;font-style:italic">No led
               ))}
             </div>
           </div>
-          <AccountTransactions />
+          <AccountTransactions
+            from={reportPeriod === 'this_fy' ? fyFrom(fy) : reportPeriod === 'prev_fy' ? fyFrom(fy - 1) : customFrom}
+            to={reportPeriod === 'this_fy' ? fyTo(fy) : reportPeriod === 'prev_fy' ? fyTo(fy - 1) : customTo}
+          />
         </div>
       )}
 

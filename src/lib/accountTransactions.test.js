@@ -1,4 +1,4 @@
-import { buildAccountTransactions, periodDates, sectionsToCsv } from './accountTransactions';
+import { buildAccountTransactions, sectionsToCsv } from './accountTransactions';
 
 const accounts = [
   { id: 'a1', code: '260', name: 'Rates', normal_balance: 'debit' },
@@ -30,14 +30,6 @@ test('credit-normal accounts show a positive balance for credits', () => {
 test('selected accounts and the only-with-transactions switch', () => {
   expect(buildAccountTransactions({ accounts, entries, selectedIds: ['a2'] }).length).toBe(1);
   expect(buildAccountTransactions({ accounts, entries, onlyWithTransactions: false }).length).toBe(3);
-});
-
-test('period dates, financial year starts 1 April', () => {
-  const d = new Date(2027, 0, 2);
-  expect(periodDates('this_month', d)).toEqual({ from: '2027-01-01', to: '2027-01-31' });
-  expect(periodDates('last_month', d)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
-  expect(periodDates('this_fy', d)).toEqual({ from: '2026-04-01', to: '2027-03-31' });
-  expect(periodDates('prev_fy', d)).toEqual({ from: '2025-04-01', to: '2026-03-31' });
 });
 
 test('csv has a header, opening and total rows and quotes commas', () => {
