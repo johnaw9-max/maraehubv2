@@ -224,6 +224,7 @@ export default function BankReconciliation() {
   function acceptSavedMapping() {
     setShowConfirmBar(false);
     setMappingConfirmed(true);
+    runReconciliation({ rows: rawRows, map: mapping });
   }
 
   function rejectSavedMapping() {
@@ -246,6 +247,7 @@ export default function BankReconciliation() {
     setMappingMismatch(false);
     setMappingConfirmed(true);
     setSavingMapping(false);
+    runReconciliation({ rows: rawRows, map: mapping });
   }
 
   function changeMapping() {
@@ -504,7 +506,6 @@ export default function BankReconciliation() {
   }
 
   const exampleRow = rawRows[0];
-  const compareDisabled = !mappingConfirmed || running;
   const bankOnlyOutstandingCount = results ? results.bankOnly.filter((t, i) => !removedKeys.has(i) && !justAddedKeys.has(i)).length : 0;
 
   // Live preview so picking a non-numeric column (e.g. Payee, Reference) for
@@ -714,22 +715,8 @@ export default function BankReconciliation() {
         </div>
       )}
 
-      {/* ── RUN — visually disabled until the mapping for this file has been confirmed ── */}
-      {headers.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <button
-            type="button"
-            onClick={() => runReconciliation()}
-            disabled={compareDisabled}
-            className={compareDisabled ? '' : 'btn-primary'}
-            title={!mappingConfirmed ? 'Confirm the column mapping above first' : undefined}
-            style={compareDisabled
-              ? { background: 'var(--surface2)', color: 'var(--text3)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 20px', fontSize: 14, fontWeight: 600, cursor: 'not-allowed', opacity: 0.6 }
-              : { cursor: 'pointer' }}
-          >
-            {running ? 'Comparing…' : '🔍 Compare against Finance records'}
-          </button>
-        </div>
+      {running && (
+        <div style={{ marginBottom: 20, fontSize: 13, color: 'var(--text3)' }}>Comparing against Finance records…</div>
       )}
       {runError && (
         <div className="panel" style={{ marginBottom: 20, background: '#faeae7', border: '1px solid #f0b8b0' }}>
