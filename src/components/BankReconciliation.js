@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '../lib/financeCategories';
 import { syncEntryForAmountChange, voidAllEntriesForRow } from '../lib/glPosting';
 import { logAudit } from '../lib/audit';
+import { computeAccountBalance, addDaysStr } from '../lib/bankAccountBalance';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
@@ -160,7 +161,12 @@ export default function BankReconciliation() {
   const [undoingKeys, setUndoingKeys] = useState(new Set());
   const [bulkRunning, setBulkRunning] = useState(false);
   const [stmtBalance, setStmtBalance] = useState('');
-  const [accountName, setAccountName] = useState('');
+  const [bankAccounts, setBankAccounts] = useState([]);
+  const [accountsAvailable, setAccountsAvailable] = useState(false);
+  const [accountId, setAccountId] = useState('');
+  const [showAddAccount, setShowAddAccount] = useState(false);
+  const [newAcct, setNewAcct] = useState({ name: '', opening: '', date: '' });
+  const [acctError, setAcctError] = useState('');
   const [gstRegistered, setGstRegistered] = useState(false);
   const [booksBalance, setBooksBalance] = useState(null);
   const [cardTab, setCardTab] = useState({});
@@ -190,7 +196,30 @@ export default function BankReconciliation() {
     })();
   }, []);
 
-  useEffect(() => { fetchHistory(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchHistory(); loadAccounts(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Bank accounts are optional. If this marae's database does not have them
+  // yet, the screen works exactly as before.
+  async function loadAccounts(selectId) {
+    const { data, error } = await supabase.from('bank_accounts').select('id, name, opening_balance, opening_date').eq('archived', false).order('name');
+    if (error) { setAccountsAvailable(false); setBankAccounts([]); return; }
+    setAccountsAvailable(true);
+    setBankAccounts(data || []);
+    if (selectId) { setAccountId(selectId); return; }
+    if ((data || []).length === 1) setAccountId(data[0].id);
+  }
+
+  async function addBankAccount() {
+    const name = newAcct.name.trim();
+    if (!name) { setAcctError('Give the account a name.'); return; }
+    const opening = newAcct.opening.trim() === '' ? 0 : parseFloat(newAcct.opening.replace(/[^0-9.-]/g, ''));
+    if (isNaN(opening)) { setAcctError('The opening balance must be a number.'); return; }
+    const { data, error } = await supabase.from('bank_accounts')
+      .insert({ name, opening_balance: opening, opening_date: newAcct.date || null }).select('id').single();
+    if (error) { setAcctError(error.message); return; }
+    setAcctError(''); setShowAddAccount(false); setNewAcct({ name: '', opening: '', date: '' });
+    await loadAccounts(data.id);
+  }
 
   async function fetchHistory() {
     setHistoryLoading(true);
@@ -310,7 +339,7 @@ export default function BankReconciliation() {
     if (!override && !mappingConfirmed) return;
     setRunning(true); setRunError(''); setResults(null);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setAccountName(''); setBooksBalance(null);
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setBooksBalance(null);
     setAddedRefs({}); setSaveError(''); setSavedAt(null);
     const { normalized, unparsed } = override ? normalizeRows(override.rows, override.map) : normalizeRows();
     if (normalized.length === 0) {
@@ -321,10 +350,11 @@ export default function BankReconciliation() {
     const sortedDates = normalized.map(r => r.date).sort();
     const minDate = sortedDates[0], maxDate = sortedDates[sortedDates.length - 1];
 
-    const [incRes, expRes] = await Promise.all([
-      supabase.from('finance_income').select('*').gte('date', minDate).lte('date', maxDate),
-      supabase.from('finance_expenses').select('*').gte('date', minDate).lte('date', maxDate),
-    ]);
+    const acctFilter = accountId ? `bank_account_id.is.null,bank_account_id.eq.${accountId}` : null;
+    let incQ = supabase.from('finance_income').select('*').gte('date', minDate).lte('date', maxDate);
+    let expQ = supabase.from('finance_expenses').select('*').gte('date', minDate).lte('date', maxDate);
+    if (acctFilter) { incQ = incQ.or(acctFilter); expQ = expQ.or(acctFilter); }
+    const [incRes, expRes] = await Promise.all([incQ, expQ]);
     if (incRes.error || expRes.error) {
       setRunError((incRes.error || expRes.error).message);
       setRunning(false);
@@ -389,14 +419,29 @@ export default function BankReconciliation() {
 
     setResults({ matched, bankOnly, booksOnly, unparsed, minDate, maxDate });
     setRunning(false);
-    loadBooksBalance(maxDate);
+    loadBooksBalance(maxDate, accountId);
   }
 
   // Balance in MaraeHub at the statement end date: this financial year's
   // opening balance plus confirmed income minus paid expenses to that date
   // (same sum the Finance tab uses for its balance check).
-  async function loadBooksBalance(endDate) {
+  async function loadBooksBalance(endDate, acctId) {
     try {
+      if (acctId) {
+        const acct = bankAccounts.find(a => a.id === acctId);
+        const { data: a } = acct ? { data: acct } : await supabase.from('bank_accounts').select('id, name, opening_balance, opening_date').eq('id', acctId).maybeSingle();
+        if (!a) { setBooksBalance(null); return; }
+        const [inc, exp, tr] = await Promise.all([
+          supabase.from('finance_income').select('amount, date').eq('status', 'Confirmed').eq('bank_account_id', acctId).lte('date', endDate),
+          supabase.from('finance_expenses').select('amount, date').eq('status', 'Paid').eq('bank_account_id', acctId).lte('date', endDate),
+          supabase.from('bank_transfers').select('amount, transfer_date, from_account_id, to_account_id').or(`from_account_id.eq.${acctId},to_account_id.eq.${acctId}`).lte('transfer_date', endDate),
+        ]);
+        setBooksBalance({
+          perAccount: true, hasOpening: true, endDate,
+          total: computeAccountBalance({ accountId: acctId, openingBalance: a.opening_balance, openingDate: a.opening_date, endDate, income: inc.data || [], expenses: exp.data || [], transfers: tr.data || [] }),
+        });
+        return;
+      }
       const d = new Date(endDate + 'T12:00:00');
       const fy = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
       const from = `${fy}-04-01`;
@@ -433,6 +478,7 @@ export default function BankReconciliation() {
       category: draft.category,
       status: draft.kind === 'income' ? 'Confirmed' : 'Paid',
       reference: (draft.ref || '').trim() || t.description || null,
+      ...(accountId ? { bank_account_id: accountId } : {}),
       notes: (draft.note || '').trim() ? `Added from bank reconciliation. ${(draft.note || '').trim()}` : 'Added from bank reconciliation',
       ...(draft.gst === 'incl' ? { gst_amount: Math.round(Math.abs(t.amount) * 3 / 23 * 100) / 100 } : {}),
       ...(who ? (draft.kind === 'income' ? { payer: who } : { payee: who }) : {}),
@@ -474,6 +520,7 @@ export default function BankReconciliation() {
         category: parts[k].category || 'Other',
         status: draft.kind === 'income' ? 'Confirmed' : 'Paid',
         reference: t.description || null,
+        ...(accountId ? { bank_account_id: accountId } : {}),
         notes: `Added from bank reconciliation (split ${k + 1} of ${parts.length})`,
         ...(who ? (draft.kind === 'income' ? { payer: who } : { payee: who }) : {}),
       };
@@ -518,6 +565,39 @@ export default function BankReconciliation() {
     setUndoingKeys(prev => { const x = new Set(prev); x.delete(i); return x; });
   }
 
+  // A transfer between two of the marae's own accounts. The second statement
+  // shows the other half of the same transfer, so it is matched to the first
+  // instead of being counted twice.
+  async function markTransfer(i, t, otherId, otherName) {
+    setRowAddErrors(prev => ({ ...prev, [i]: '' }));
+    if (!accountId || !otherId) {
+      setTransferKeys(prev => ({ ...prev, [i]: { account: otherName || '' } }));
+      return;
+    }
+    const amount = Math.abs(t.amount);
+    const from = t.amount < 0 ? accountId : otherId;
+    const to = t.amount < 0 ? otherId : accountId;
+    const { data: found, error: findErr } = await supabase.from('bank_transfers').select('id')
+      .eq('amount', amount).eq('from_account_id', from).eq('to_account_id', to)
+      .gte('transfer_date', addDaysStr(t.date, -3)).lte('transfer_date', addDaysStr(t.date, 3)).limit(1);
+    if (findErr) { setRowAddErrors(prev => ({ ...prev, [i]: findErr.message })); return; }
+    if (found && found.length) {
+      setTransferKeys(prev => ({ ...prev, [i]: { account: otherName, transferId: found[0].id, created: false } }));
+      return;
+    }
+    const { data, error } = await supabase.from('bank_transfers')
+      .insert({ transfer_date: t.date, amount, from_account_id: from, to_account_id: to, description: t.description || null })
+      .select('id').single();
+    if (error) { setRowAddErrors(prev => ({ ...prev, [i]: error.message })); return; }
+    setTransferKeys(prev => ({ ...prev, [i]: { account: otherName, transferId: data.id, created: true } }));
+  }
+
+  async function undoTransfer(i) {
+    const k = transferKeys[i];
+    if (k && k.created && k.transferId) await supabase.from('bank_transfers').delete().eq('id', k.transferId);
+    setTransferKeys(prev => { const x = { ...prev }; delete x[i]; return x; });
+  }
+
   async function bulkOkSuggested() {
     if (!results) return;
     const targets = results.bankOnly
@@ -550,7 +630,7 @@ export default function BankReconciliation() {
     });
     results.bankOnly.forEach((t, i) => {
       if (transferKeys[i]) {
-        rows.push({ group: 'transfer', date: t.date, amount: t.amount, description: t.description, account: transferKeys[i].account || '' });
+        rows.push({ group: 'transfer', date: t.date, amount: t.amount, description: t.description, account: transferKeys[i].account || '', transferId: transferKeys[i].transferId || null, created: !!transferKeys[i].created });
         return;
       }
       if (manualMatches[i]) {
@@ -581,7 +661,7 @@ export default function BankReconciliation() {
       });
     });
     if (String(stmtBalance).trim() !== '') rows.push({ group: 'balance', statementBalance: String(stmtBalance).trim() });
-    if (accountName.trim()) rows.push({ group: 'account', name: accountName.trim() });
+    if (accountId) rows.push({ group: 'account', id: accountId, name: (bankAccounts.find(a => a.id === accountId) || {}).name || '' });
     results.unparsed.forEach(u => {
       rows.push({ group: 'unparsed', description: u.description, reason: u.reason });
     });
@@ -611,6 +691,14 @@ export default function BankReconciliation() {
     const { error } = await supabase
       .from('bank_reconciliations')
       .upsert(payload, { onConflict: 'filename,statement_start_date,statement_end_date' });
+    if (!error && accountId) {
+      // Matching a bank line ties the Finance record to this account, as Xero does.
+      const idsOf = table => rows.filter(r => r.group === 'matched' && r.bookTable === table && r.bookId).map(r => r.bookId);
+      const incIds = idsOf('finance_income');
+      const expIds = idsOf('finance_expenses');
+      if (incIds.length) await supabase.from('finance_income').update({ bank_account_id: accountId }).in('id', incIds).is('bank_account_id', null);
+      if (expIds.length) await supabase.from('finance_expenses').update({ bank_account_id: accountId }).in('id', expIds).is('bank_account_id', null);
+    }
     setSavingReconciliation(false);
     if (error) { setSaveError(error.message); return; }
     setSavedAt(new Date());
@@ -643,7 +731,7 @@ export default function BankReconciliation() {
     const transferRows = savedRows.filter(r => r.group === 'transfer');
     const bankOnly = [...bankOnlyRows, ...transferRows].map(r => ({ date: r.date, amount: r.amount, description: r.description }));
     const newTransfers = {};
-    transferRows.forEach((r, j) => { newTransfers[bankOnlyRows.length + j] = { account: r.account || '' }; });
+    transferRows.forEach((r, j) => { newTransfers[bankOnlyRows.length + j] = { account: r.account || '', transferId: r.transferId || null, created: !!r.created }; });
     const balRow = savedRows.find(r => r.group === 'balance');
     const acctRow = savedRows.find(r => r.group === 'account');
     const booksOnly = savedRows.filter(r => r.group === 'books_only').map(r => ({
@@ -667,8 +755,8 @@ export default function BankReconciliation() {
     setAddedRefs(newRefs);
     setAddingKeys(new Set());
     setRowAddErrors({});
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys(newTransfers); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(balRow ? balRow.statementBalance : ''); setAccountName(acctRow ? acctRow.name : ''); setBooksBalance(null);
-    loadBooksBalance(full.statement_end_date);
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys(newTransfers); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(balRow ? balRow.statementBalance : ''); setAccountId(acctRow && acctRow.id ? acctRow.id : ''); setBooksBalance(null);
+    loadBooksBalance(full.statement_end_date, acctRow && acctRow.id ? acctRow.id : '');
     setActiveFilename(full.filename);
     setRunError('');
     setSaveError('');
@@ -684,7 +772,7 @@ export default function BankReconciliation() {
     setShowConfirmBar(false); setMapping(EMPTY_MAPPING);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
     setActiveFilename(''); setAddedRefs({}); setSaveError(''); setSavedAt(null);
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setAccountName(''); setBooksBalance(null);
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setBooksBalance(null);
     if (fileRef.current) fileRef.current.value = '';
   }
 
@@ -756,11 +844,42 @@ export default function BankReconciliation() {
 
       {/* ── UPLOAD ──────────────────────────────────────────────────────── */}
       <div className="panel" style={{ marginBottom: 20 }}>
+        {accountsAvailable && (
+          <div className="form-group" style={{ marginBottom: 16 }}>
+            <label className="form-label">Bank account</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {bankAccounts.length > 0 && (
+                <select
+                  className="form-input"
+                  style={{ width: 'auto', minWidth: 200, padding: '6px 10px', fontSize: 13 }}
+                  value={accountId}
+                  onChange={e => { if (results || file) reset(); setAccountId(e.target.value); }}
+                >
+                  <option value="">Choose the bank account…</option>
+                  {bankAccounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              )}
+              <button type="button" onClick={() => setShowAddAccount(v => !v)} style={{ background: 'none', border: 'none', color: 'var(--brand)', fontSize: 12, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
+                {showAddAccount ? 'Cancel' : (bankAccounts.length === 0 ? 'Add your bank account' : '+ Add a bank account')}
+              </button>
+            </div>
+            {showAddAccount && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 10 }}>
+                <input className="form-input" style={{ width: 180, padding: '6px 10px', fontSize: 13 }} placeholder="Name, e.g. Main account" value={newAcct.name} onChange={e => setNewAcct(v => ({ ...v, name: e.target.value }))} />
+                <input className="form-input" style={{ width: 150, padding: '6px 10px', fontSize: 13 }} inputMode="decimal" placeholder="Opening balance" value={newAcct.opening} onChange={e => setNewAcct(v => ({ ...v, opening: e.target.value }))} />
+                <input type="date" className="form-input" style={{ width: 150, padding: '6px 10px', fontSize: 13 }} title="The date of the opening balance" value={newAcct.date} onChange={e => setNewAcct(v => ({ ...v, date: e.target.value }))} />
+                <button type="button" className="btn-primary" style={{ padding: '6px 16px', fontSize: 12, cursor: 'pointer' }} onClick={addBankAccount}>Add</button>
+              </div>
+            )}
+            {acctError && <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 6 }}>{acctError}</div>}
+            {bankAccounts.length > 0 && !accountId && <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6 }}>Choose the bank account first, then the statement.</div>}
+          </div>
+        )}
         <div className="form-group" style={{ marginBottom: file ? 16 : 0 }}>
           <label className="form-label">Bank statement CSV</label>
           <input type="file" ref={fileRef} style={{ display: 'none' }} accept=".csv" onChange={e => handleFile(e.target.files[0] || null)} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button type="button" onClick={() => fileRef.current?.click()} className="btn-secondary" style={{ cursor: 'pointer' }}>
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={bankAccounts.length > 0 && !accountId} className="btn-secondary" style={{ cursor: bankAccounts.length > 0 && !accountId ? 'not-allowed' : 'pointer', opacity: bankAccounts.length > 0 && !accountId ? 0.6 : 1 }}>
               {file ? `📎 ${file.name}` : '📎 Choose CSV file'}
             </button>
             {file && <button type="button" onClick={reset} style={{ background: 'none', border: 'none', color: 'var(--text3)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Clear</button>}
@@ -938,19 +1057,15 @@ export default function BankReconciliation() {
               <div className="panel" style={{ marginBottom: 20 }}>
                 <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                   <div>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Bank account</div>
-                    <input className="form-input" style={{ width: 170, padding: '6px 10px', fontSize: 14 }} placeholder="e.g. Main account" value={accountName} onChange={e => setAccountName(e.target.value)} />
-                  </div>
-                  <div>
                     <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Statement balance{results ? ` on ${fmt(results.maxDate)}` : ''}</div>
                     <input className="form-input" style={{ width: 160, padding: '6px 10px', fontSize: 14 }} inputMode="decimal" placeholder="From your bank" value={stmtBalance} onChange={e => setStmtBalance(e.target.value)} />
                   </div>
                   <div>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Balance in MaraeHub (all accounts)</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Balance in MaraeHub{accountId ? '' : ' (all accounts)'}</div>
                     <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text1)' }}>{books != null ? fmtMoney(books) : '—'}</div>
                   </div>
                   <div style={{ fontSize: 13 }}>
-                    {booksBalance && booksBalance.hasOpening && diff == null && <span style={{ color: 'var(--text3)' }}>More than one bank account? Type the total of all of them.</span>}
+                    {booksBalance && booksBalance.hasOpening && diff == null && !accountId && <span style={{ color: 'var(--text3)' }}>More than one bank account? Add them above to check each one.</span>}
                     {booksBalance && !booksBalance.hasOpening && <span style={{ color: 'var(--text3)' }}>Set this year's opening balance in Finance to see the MaraeHub balance.</span>}
                     {diff != null && (diff === 0
                       ? <span style={{ color: 'var(--brand)', fontWeight: 600 }}>✅ Balances agree</span>
@@ -1079,7 +1194,7 @@ export default function BankReconciliation() {
                               <div style={{ fontSize: 13, fontWeight: 600, color: '#1a4a3a' }}>↔ Transfer{ln.account ? ` — ${ln.account}` : ''}</div>
                               <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>Not counted as income or expense.</div>
                               <div style={{ marginTop: 6 }}>
-                                <button type="button" style={linkBtn} onClick={() => setTransferKeys(prev => { const x = { ...prev }; delete x[ln.i]; return x; })}>Undo</button>
+                                <button type="button" style={linkBtn} onClick={() => undoTransfer(ln.i)}>Undo</button>
                               </div>
                             </div>
                           </div>
@@ -1207,18 +1322,37 @@ export default function BankReconciliation() {
                                 </div>
                               );
                             })()}
-                            {tab === 'transfer' && (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                <div style={{ fontSize: 12, color: 'var(--text2)' }}>Money moved between your own accounts. It is ticked off here and not counted as income or expense.</div>
-                                <div>
-                                  <div style={label}>To or from which account</div>
-                                  <input className="form-input" style={field} placeholder="e.g. Savings" value={draft.transferTo || ''} onChange={e => setDraft(i, t, { transferTo: e.target.value })} />
+                            {tab === 'transfer' && (() => {
+                              const others = bankAccounts.filter(a => a.id !== accountId);
+                              const useList = accountId && others.length > 0;
+                              const chosen = draft.transferTo || '';
+                              const other = useList ? others.find(a => a.id === chosen) : null;
+                              return (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                  <div style={{ fontSize: 12, color: 'var(--text2)' }}>Money moved between your own accounts. It is ticked off here and not counted as income or expense.</div>
+                                  <div>
+                                    <div style={label}>{t.amount < 0 ? 'Moved to which account' : 'Moved from which account'}</div>
+                                    {useList ? (
+                                      <select className="form-input" style={field} value={chosen} onChange={e => setDraft(i, t, { transferTo: e.target.value })}>
+                                        <option value="">Choose the other account…</option>
+                                        {others.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                                      </select>
+                                    ) : (
+                                      <input className="form-input" style={field} placeholder="e.g. Savings" value={chosen} onChange={e => setDraft(i, t, { transferTo: e.target.value })} />
+                                    )}
+                                  </div>
+                                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                    <button
+                                      type="button"
+                                      className="btn-primary"
+                                      style={{ padding: '6px 24px', fontSize: 12, cursor: 'pointer' }}
+                                      disabled={useList && !other}
+                                      onClick={() => (useList ? markTransfer(i, t, other.id, other.name) : markTransfer(i, t, '', chosen.trim()))}
+                                    >OK</button>
+                                  </div>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                                  <button type="button" className="btn-primary" style={{ padding: '6px 24px', fontSize: 12, cursor: 'pointer' }} onClick={() => setTransferKeys(prev => ({ ...prev, [i]: { account: (draft.transferTo || '').trim() } }))}>OK</button>
-                                </div>
-                              </div>
-                            )}
+                              );
+                            })()}
                             {rowAddErrors[i] && (
                               <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 6 }}>{rowAddErrors[i]}</div>
                             )}
