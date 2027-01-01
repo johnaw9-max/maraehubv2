@@ -160,6 +160,8 @@ export default function BankReconciliation() {
   const [undoingKeys, setUndoingKeys] = useState(new Set());
   const [bulkRunning, setBulkRunning] = useState(false);
   const [stmtBalance, setStmtBalance] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [gstRegistered, setGstRegistered] = useState(false);
   const [booksBalance, setBooksBalance] = useState(null);
   const [cardTab, setCardTab] = useState({});
   const [matchSearch, setMatchSearch] = useState({});
@@ -179,9 +181,10 @@ export default function BankReconciliation() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from('marae_settings').select('id, bank_csv_mapping').limit(1).single();
+      const { data } = await supabase.from('marae_settings').select('id, bank_csv_mapping, gst_registered').limit(1).single();
       if (data) {
         setSettingsId(data.id);
+        setGstRegistered(data.gst_registered === true);
         if (data.bank_csv_mapping) setSavedMapping(data.bank_csv_mapping);
       }
     })();
@@ -307,7 +310,7 @@ export default function BankReconciliation() {
     if (!override && !mappingConfirmed) return;
     setRunning(true); setRunError(''); setResults(null);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setBooksBalance(null);
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setAccountName(''); setBooksBalance(null);
     setAddedRefs({}); setSaveError(''); setSavedAt(null);
     const { normalized, unparsed } = override ? normalizeRows(override.rows, override.map) : normalizeRows();
     if (normalized.length === 0) {
@@ -578,6 +581,7 @@ export default function BankReconciliation() {
       });
     });
     if (String(stmtBalance).trim() !== '') rows.push({ group: 'balance', statementBalance: String(stmtBalance).trim() });
+    if (accountName.trim()) rows.push({ group: 'account', name: accountName.trim() });
     results.unparsed.forEach(u => {
       rows.push({ group: 'unparsed', description: u.description, reason: u.reason });
     });
@@ -641,6 +645,7 @@ export default function BankReconciliation() {
     const newTransfers = {};
     transferRows.forEach((r, j) => { newTransfers[bankOnlyRows.length + j] = { account: r.account || '' }; });
     const balRow = savedRows.find(r => r.group === 'balance');
+    const acctRow = savedRows.find(r => r.group === 'account');
     const booksOnly = savedRows.filter(r => r.group === 'books_only').map(r => ({
       date: r.date, amount: r.amount, description: r.description, category: r.category, _kind: r.kind, payee: r.payee,
     }));
@@ -662,7 +667,7 @@ export default function BankReconciliation() {
     setAddedRefs(newRefs);
     setAddingKeys(new Set());
     setRowAddErrors({});
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys(newTransfers); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(balRow ? balRow.statementBalance : ''); setBooksBalance(null);
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys(newTransfers); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(balRow ? balRow.statementBalance : ''); setAccountName(acctRow ? acctRow.name : ''); setBooksBalance(null);
     loadBooksBalance(full.statement_end_date);
     setActiveFilename(full.filename);
     setRunError('');
@@ -679,7 +684,7 @@ export default function BankReconciliation() {
     setShowConfirmBar(false); setMapping(EMPTY_MAPPING);
     setRowDrafts({}); setAddingKeys(new Set()); setJustAddedKeys(new Set()); setRemovedKeys(new Set()); setRowAddErrors({});
     setActiveFilename(''); setAddedRefs({}); setSaveError(''); setSavedAt(null);
-    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setBooksBalance(null);
+    setManualMatches({}); setCardTab({}); setMatchSearch({}); setSearch(''); setFilterMode('all'); setTransferKeys({}); setDetailsOpen({}); setUndoingKeys(new Set()); setStmtBalance(''); setAccountName(''); setBooksBalance(null);
     if (fileRef.current) fileRef.current.value = '';
   }
 
@@ -933,14 +938,19 @@ export default function BankReconciliation() {
               <div className="panel" style={{ marginBottom: 20 }}>
                 <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                   <div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Bank account</div>
+                    <input className="form-input" style={{ width: 170, padding: '6px 10px', fontSize: 14 }} placeholder="e.g. Main account" value={accountName} onChange={e => setAccountName(e.target.value)} />
+                  </div>
+                  <div>
                     <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Statement balance{results ? ` on ${fmt(results.maxDate)}` : ''}</div>
                     <input className="form-input" style={{ width: 160, padding: '6px 10px', fontSize: 14 }} inputMode="decimal" placeholder="From your bank" value={stmtBalance} onChange={e => setStmtBalance(e.target.value)} />
                   </div>
                   <div>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Balance in MaraeHub</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 3 }}>Balance in MaraeHub (all accounts)</div>
                     <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text1)' }}>{books != null ? fmtMoney(books) : '—'}</div>
                   </div>
                   <div style={{ fontSize: 13 }}>
+                    {booksBalance && booksBalance.hasOpening && diff == null && <span style={{ color: 'var(--text3)' }}>More than one bank account? Type the total of all of them.</span>}
                     {booksBalance && !booksBalance.hasOpening && <span style={{ color: 'var(--text3)' }}>Set this year's opening balance in Finance to see the MaraeHub balance.</span>}
                     {diff != null && (diff === 0
                       ? <span style={{ color: 'var(--brand)', fontWeight: 600 }}>✅ Balances agree</span>
@@ -1104,7 +1114,7 @@ export default function BankReconciliation() {
                           {bankSide(ln, t.description)}
                           <div style={{ ...rightBox, background: '#faeae7', borderLeft: '3px solid var(--danger)' }}>
                             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                              {[['create', 'Create'], ['match', 'Match'], ['split', 'Split'], ['transfer', 'Transfer'], ['note', 'Note']].map(([k, lbl]) => (
+                              {[['create', 'Create'], ['match', 'Match'], ['split', 'Split'], ['transfer', 'Transfer']].map(([k, lbl]) => (
                                 <button key={k} type="button" style={tabBtn(tab === k)} onClick={() => setCardTab(prev => ({ ...prev, [i]: k }))}>{lbl}</button>
                               ))}
                             </div>
@@ -1135,14 +1145,18 @@ export default function BankReconciliation() {
                                     <div style={{ marginTop: 8 }}>
                                       <div style={label}>Reference</div>
                                       <input className="form-input" style={field} placeholder={t.description || 'Reference'} value={draft.ref || ''} onChange={e => setDraft(i, t, { ref: e.target.value })} />
+                                      <div style={{ ...label, marginTop: 8 }}>Note</div>
+                                      <textarea className="form-input" style={{ ...field, minHeight: 56 }} value={draft.note || ''} onChange={e => setDraft(i, t, { note: e.target.value })} />
                                     </div>
                                   )}
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                                  <select className="form-input" style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }} value={draft.gst || 'none'} onChange={e => setDraft(i, t, { gst: e.target.value })}>
-                                    <option value="none">No GST</option>
-                                    <option value="incl">GST included (15%)</option>
-                                  </select>
+                                  {gstRegistered ? (
+                                    <select className="form-input" style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }} value={draft.gst || 'none'} onChange={e => setDraft(i, t, { gst: e.target.value })}>
+                                      <option value="none">No GST</option>
+                                      <option value="incl">GST included (15%)</option>
+                                    </select>
+                                  ) : <span />}
                                   <button type="button" onClick={() => addBankRowToFinance(i, t)} disabled={adding} className="btn-primary" style={{ padding: '6px 24px', fontSize: 12, cursor: adding ? 'not-allowed' : 'pointer' }}>
                                     {adding ? 'Adding…' : 'OK'}
                                   </button>
@@ -1203,12 +1217,6 @@ export default function BankReconciliation() {
                                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                                   <button type="button" className="btn-primary" style={{ padding: '6px 24px', fontSize: 12, cursor: 'pointer' }} onClick={() => setTransferKeys(prev => ({ ...prev, [i]: { account: (draft.transferTo || '').trim() } }))}>OK</button>
                                 </div>
-                              </div>
-                            )}
-                            {tab === 'note' && (
-                              <div>
-                                <div style={label}>Note (kept on the Finance record)</div>
-                                <textarea className="form-input" style={{ ...field, minHeight: 70 }} value={draft.note || ''} onChange={e => setDraft(i, t, { note: e.target.value })} />
                               </div>
                             )}
                             {rowAddErrors[i] && (
