@@ -320,7 +320,9 @@ export default function BoardDashboard({ onNavigate, onStartWorkflow, isAdmin, m
   const [showMoreWorkflows, setShowMoreWorkflows] = useState(false);
   const [showAllWorkload, setShowAllWorkload] = useState(false);
   const [showWorkload, setShowWorkload] = useState(false);
-  const [showMine, setShowMine] = useState(false);
+  // Open by default: a volunteer should see what is theirs without a tap. Top three first, the rest one tap away.
+  const [showMine, setShowMine] = useState(true);
+  const [showAllMine, setShowAllMine] = useState(false);
   const [copied, setCopied]       = useState(false);
   const [expandedComments, setExpandedComments] = useState(new Set());
   const [showAllFull, setShowAllFull] = useState(false);
@@ -1815,6 +1817,7 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                 <div style={{ fontSize: 14, color: 'var(--text2)' }}>Nothing is assigned to you right now.</div>
               ) : [...myRow.items]
                   .sort((x, y) => (y.overdue - x.overdue) || String(x.dueDate || '9999').localeCompare(String(y.dueDate || '9999')))
+                  .slice(0, showAllMine ? undefined : 3)
                   .map(it => (
                 <div key={it.module + it.id}
                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
@@ -1830,6 +1833,12 @@ ${reportAssets.length === 0 ? '<p style="font-size:13px;color:#666">No physical 
                           style={{ fontSize: 13, padding: '4px 10px' }}>Open →</button>
                 </div>
               ))}
+              {myRow && myRow.items.length > 3 && (
+                <button type="button" onClick={() => setShowAllMine(v => !v)}
+                  style={{ marginTop: 8, fontSize: 14, fontWeight: 600, color: 'var(--brand)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  {showAllMine ? 'Show fewer' : `Show all ${myRow.items.length}`}
+                </button>
+              )}
               {unownedCount > 0 && (
                 <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)' }}>
                   ⚠️ {unownedCount} open item{unownedCount === 1 ? ' has' : 's have'} no owner, so
