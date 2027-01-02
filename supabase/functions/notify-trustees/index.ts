@@ -178,7 +178,7 @@ serve(async (req) => {
     const name   = (trustee.full_name as string | null) ?? 'Trustee';
 
     // ── 1. Booking reminders (48h) ─────────────────────────────────────────────
-    if (prefs.bookings !== false) {
+    if (!remindersPaused && prefs.bookings !== false) {
       for (const b of bookings) {
         if (wasSent(log, 'booking_reminder', b.id, id)) continue;
         await sendEmail(
@@ -219,7 +219,7 @@ serve(async (req) => {
     }
 
     // ── 3a. Grant deadlines — 30-day early warning ────────────────────────────
-    if (prefs.grants !== false) {
+    if (!remindersPaused && prefs.grants !== false) {
       const fresh30 = grants30.filter(g => !wasSent(log, 'grant_deadline', g.id, id, '30d'));
       if (fresh30.length > 0) {
         const rows = fresh30.map(g => {
@@ -241,7 +241,7 @@ serve(async (req) => {
     }
 
     // ── 3b. Grant deadlines — 14-day action reminder ──────────────────────────
-    if (prefs.grants !== false) {
+    if (!remindersPaused && prefs.grants !== false) {
       const fresh14 = grants14.filter(g => !wasSent(log, 'grant_deadline', g.id, id, '14d'));
       if (fresh14.length > 0) {
         const rows = fresh14.map(g => {
@@ -264,7 +264,7 @@ serve(async (req) => {
     }
 
     // ── 3c. Grant deadlines — 7-day critical reminder (not yet submitted) ─────
-    if (prefs.grants !== false) {
+    if (!remindersPaused && prefs.grants !== false) {
       const fresh7 = grants7.filter(g => !wasSent(log, 'grant_deadline', g.id, id, '7d'));
       if (fresh7.length > 0) {
         const rows = fresh7.map(g => {
@@ -321,7 +321,7 @@ serve(async (req) => {
     }
 
     // ── 5. Goal status changes (at_risk / completed) ───────────────────────────
-    if (prefs.goals !== false) {
+    if (!remindersPaused && prefs.goals !== false) {
       for (const g of goals) {
         // entity_key = status so we notify once per status value per goal
         if (wasSent(log, 'goal_status', g.id, id, g.status)) continue;

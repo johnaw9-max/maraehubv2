@@ -1078,16 +1078,16 @@ export default function MaraeSettings({ profile, isAdmin }) {
       {isAdmin && (
         <div className="panel" style={{ marginTop: 20 }}>
           <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 16, fontWeight: 600, marginBottom: 4, paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
-            Compliance & Overdue-Action Emails
+            Reminder emails to trustees
           </div>
           <p style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>
-            Controls whether compliance and overdue-action reminder emails go out to trustees at all, marae-wide. This is separate from the personal preferences above — those only apply once this is switched on.
+            Turn off to stop all reminder emails to trustees (grants, services, compliance, actions, bookings, goals). Personal choices above only apply when this is on.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', background: 'var(--surface2)', borderRadius: 8, border: '1px solid var(--border)' }}>
             <div>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text1)' }}>Send these emails</div>
               <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 1 }}>
-                {form.reminders_paused ? 'Currently off — no compliance or overdue-action emails are being sent.' : 'Currently on — compliance and overdue-action emails send daily as normal.'}
+                {form.reminders_paused ? 'Off — no reminder emails are sent to trustees.' : 'On — reminder emails send daily.'}
               </div>
             </div>
             <label style={{ position: 'relative', display: 'inline-block', width: 44, height: 24, flexShrink: 0, cursor: 'pointer' }}>

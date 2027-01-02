@@ -241,8 +241,10 @@ serve(async (req) => {
 
   const trusteeEmails = (trustees ?? []).map((t: { email: string }) => t.email).filter(Boolean);
 
-  // Admin-controlled pause (same flag notify-trustees reads) -- guards only
-  // the overdue-action block below, not the other checks in this function.
+  // Admin-controlled pause (same flag notify-trustees reads). When it is on,
+  // NO trustee-facing reminder is sent from this function: grants, service
+  // reminders, overdue actions and overdue compliance. Admin-only alerts
+  // (security, backup, drift checks) are not trustee emails and still send.
   const { data: settingsRow } = await db.from('marae_settings').select('reminders_paused').limit(1).single();
   const remindersPaused = settingsRow?.reminders_paused === true;
 
@@ -253,7 +255,7 @@ serve(async (req) => {
     .eq('deadline', dueDate)
     .not('status', 'in', '("approved","declined")');
 
-  for (const g of grants ?? []) {
+  for (const g of remindersPaused ? [] : (grants ?? [])) {
     const body =
       `Tēnā koutou,\n\n` +
       `This is a reminder that the following grant deadline is in 7 days.\n\n` +
@@ -274,7 +276,7 @@ serve(async (req) => {
     .select('type, due_date, notes, assets(name)')
     .eq('due_date', dueDate);
 
-  for (const r of reminders ?? []) {
+  for (const r of remindersPaused ? [] : (reminders ?? [])) {
     const assetName = (r.assets as { name: string } | null)?.name ?? 'Unknown asset';
     const body =
       `Tēnā koutou,\n\n` +
@@ -427,7 +429,7 @@ serve(async (req) => {
   const complianceReminderLog: string[] = [];
   const complianceSkippedLog:  string[] = [];
 
-  for (const item of overdueCompliance ?? []) {
+  for (const item of remindersPaused ? [] : (overdueCompliance ?? [])) {
     const categoryLabel = (item.category as string ?? 'other').replace(/_/g, ' ');
 
     if (!item.responsible_name) {
