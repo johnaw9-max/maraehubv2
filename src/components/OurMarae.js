@@ -9,15 +9,10 @@ import { summariseMaintenance } from '../lib/maintenanceSummary';
 import { formatDay } from '../lib/complianceEvidence';
 import ComplianceTracker from './ComplianceTracker';
 import RoleNotes from './RoleNotes';
-import { pickYoursToDo } from '../lib/yoursToDo';
 
 // Maintenance and compliance summary card. Switched on per app with REACT_APP_OUR_MARAE_COMPLIANCE_CARD=on.
 const COMPLIANCE_CARD = process.env.REACT_APP_OUR_MARAE_COMPLIANCE_CARD === 'on';
 const SCHEDULE_NAME = process.env.REACT_APP_COMPLIANCE_LABEL || 'Compliance';
-
-// "Yours to do": the few jobs and compliance items that have this trustee as the owner.
-// Switched on per app with REACT_APP_YOURS_TO_DO=on (test app first). Read only.
-const YOURS_TO_DO_ON = process.env.REACT_APP_YOURS_TO_DO === 'on';
 
 // Role notes and handover pack. Switched on per app with REACT_APP_ROLE_NOTES=on.
 const ROLE_NOTES_ON = process.env.REACT_APP_ROLE_NOTES === 'on';
@@ -89,7 +84,7 @@ function isUpcoming(dateStr) {
   return new Date(dateStr) >= new Date(new Date().toDateString());
 }
 
-export default function OurMarae({ isAdmin, onNavigate, myName }) {
+export default function OurMarae({ isAdmin, onNavigate }) {
   const [profiles, setProfiles] = useState([]);
   const [meetings, setMeetings] = useState([]);
   const [documents, setDocuments] = useState([]);
@@ -112,20 +107,6 @@ export default function OurMarae({ isAdmin, onNavigate, myName }) {
     supabase.from('compliance_items').select('name, due_date, last_checked_date, not_applicable_at')
       .then(({ data }) => setComplianceItems(data || []));
   }, []);
-
-  const [mine, setMine] = useState(null);
-  useEffect(() => {
-    if (!YOURS_TO_DO_ON || !myName) return;
-    let cancelled = false;
-    Promise.all([
-      supabase.from('tasks').select('title, due_date, status, assigned_to, parent_task_id, workflow_instance_id').neq('status', 'completed').neq('status', 'cancelled'),
-      supabase.from('compliance_items').select('name, due_date, last_checked_date, not_applicable_at, responsible_name'),
-    ]).then(([t, c]) => {
-      if (cancelled || t.error || c.error) return;
-      setMine(pickYoursToDo({ tasks: t.data, complianceItems: c.data, myName }));
-    });
-    return () => { cancelled = true; };
-  }, [myName]);
 
   useEffect(() => {
     async function load() {
@@ -177,39 +158,6 @@ export default function OurMarae({ isAdmin, onNavigate, myName }) {
           </p>
         )}
       </div>
-
-      {/* YOURS TO DO */}
-      {YOURS_TO_DO_ON && mine && (
-        <SECTION icon="✅" title="Yours to do">
-          <CARD>
-            {mine.items.length === 0 ? (
-              <div style={{ fontSize: 15, color: '#1a4a3a', fontWeight: 600 }}>All clear. Nothing is waiting on you.</div>
-            ) : (
-              <>
-                {mine.items.map((it, i) => (
-                  <div key={it.kind + it.name + i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderTop: i ? '1px solid #eef0ee' : 'none' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 15, fontWeight: 600 }}>{it.name}</div>
-                      <div style={{ fontSize: 13, color: it.overdue ? '#d9534f' : '#555', fontWeight: it.overdue ? 700 : 500 }}>
-                        {it.due_date ? (it.overdue ? 'Overdue, was due ' : 'Due ') + formatDay(it.due_date) : 'No date yet'}
-                      </div>
-                    </div>
-                    {onNavigate && (
-                      <button type="button" className="btn" style={{ minHeight: 40, flexShrink: 0 }}
-                        onClick={() => (it.kind === 'compliance' ? onNavigate('compliance', { search: it.name }) : onNavigate('tasks'))}>
-                        Open
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {mine.total > mine.items.length && (
-                  <div style={{ fontSize: 13, color: '#555', marginTop: 6 }}>And {mine.total - mine.items.length} more.</div>
-                )}
-              </>
-            )}
-          </CARD>
-        </SECTION>
-      )}
 
       {/* MAINTENANCE AND COMPLIANCE AT A GLANCE */}
       {COMPLIANCE_CARD && complianceItems && complianceItems.length > 0 && (() => {
